@@ -1,0 +1,305 @@
+<!--
+  src/components/PdfAnnotatorViewer.vue
+  THE built-in viewer. It owns no logic of its own: it creates an annotator
+  INSTANCE (src/core/createPdfAnnotator.js) and renders it.
+
+    core instance (all state + methods + events)
+          |
+          v
+    PdfAnnotatorViewer   props  -> instance setters      (source: 'sync')
+                     clicks -> instance methods      (source: 'user')
+                     instance events -> Vue events   (same names, same payloads)
+          |
+          +-- PdfHeader           title + panel toggles
+          +-- PdfToolbar          page, zoom, layout, tools       (building block)
+          +-- PdfSidebar          tabs: PdfThumbnails, PdfOutline (building blocks)
+          +-- PdfPages            the pages, drawing, keys        (building block)
+          +-- PdfAnnotationList   annotation list                 (building block)
+
+  The building blocks are exported too: developers can place them in their
+  own layout around their own createPdfAnnotator() instance.
+
+  SLOTS: replace one part, keep the rest (all optional).
+    #header-actions                       extra buttons in the header
+    #toolbar="{ annotator, state }"        the whole toolbar
+    #sidebar="{ annotator, state }"        the whole left panel
+    #annotation-panel="{ annotator, state }"  the whole right panel
+    #annotation-item="{ annotation, selected, locked, label, icon, snippet, select, remove }"
+                                          one row of the annotation list
+    #empty-annotations="{ readOnly }"     the list's "no annotations" message
+    #loading                              while the PDF opens
+    #password-prompt="{ incorrect, submit, cancel }"  your own box for a protected PDF's password
+    #error="{ message, passwordCancelled, retryPassword }"  when it failed
+    #empty                                when no PDF is given
+  `annotator` is the instance (same as the template ref's `instance`),
+  `state` is annotator.state.
+
+  Developers reach the same instance through a template ref:
+    <PdfAnnotatorViewer ref="viewer" />   ->   viewer.value.instance.on('annotation-created', ...)
+-->
+<script setup>
+import { provide, ref, toRaw, watch } from 'vue'
+import PdfHeader from './PdfHeader.vue'
+import PdfToolbar from './PdfToolbar.vue'
+import PdfStyleBar from './PdfStyleBar.vue'
+import PdfSidebar from './PdfSidebar.vue'
+import PdfPages from './PdfPages.vue'
+import PdfAnnotationList from './PdfAnnotationList.vue'
+import { createPdfAnnotator, INTERNAL } from '../core/createPdfAnnotator.js'
+import { provideAnnotator, THEME_ROOT_KEY } from '../core/context.js'
+import { EVENTS } from '../core/events.js'
+import { handleAnnotationKey } from '../utils/annotationKeys.js'
+import { isSameSource } from '../pdf/pdfSource.js'
+import { sanitizeList } from '../annotations/annotationModel.js'
+import { LAYOUTS, DEFAULT_LAYOUT } from '../layouts.js'
+import { THEMES, ZOOM_DEFAULT } from '../constants.js'
+
+// ----- Public props (the developer's "settings") -----
+const props = defineProps({
+  // The PDF. Any of:
+  //   "/sample.pdf" or a URL object          a URL
+  //   file (from <input type="file">)        a File / Blob
+  //   new Uint8Array(...) / an ArrayBuffer    the bytes (your array is never emptied)
+  //   { url, httpHeaders, withCredentials }   a URL that needs a login header / cookies
+  // Change it and the new PDF opens. (See src/pdf/pdfSource.js.)
+  src: { type: [String, Object], default: '' },
+  // OPTIONAL: URL of the PDF.js worker file. Leave empty to use the one bundled
+  // with this library. It must be the same version as the library's PDF.js
+  // (see `pdfjsVersion`), or the viewer shows a "version mismatch" error.
+  workerSrc: { type: String, default: '' },
+  // OPTIONAL: the password of `src`, if it is protected. Missing or wrong: the
+  // viewer asks for it (or your #password-prompt slot does). Kept in memory only.
+  password: { type: String, default: '' },
+  // For a URL: download only the parts of the PDF the viewed pages need (HTTP range
+  // requests), not the whole file. The server must support ranges. Read once.
+  loadOnDemand: { type: Boolean, default: false },
+  // Text shown in the header.
+  title: { type: String, default: '' },
+  // Color theme: 'light' | 'dark' | 'amber'.
+  theme: { type: String, default: 'light', validator: (value) => THEMES.includes(value) },
+  // The person using the viewer: { id, name }. Stored as `author` on every
+  // annotation they draw. Leave empty and `author` is null.
+  user: { type: Object, default: null },
+  // true = nobody can draw, move, resize, edit or delete annotations in the
+  // interface (they are still shown and can be selected). Code calls such as
+  // deleteAnnotation(id) keep working. This is NOT security: check on your server too.
+  readOnly: { type: Boolean, default: false },
+  // Page to open first (1-based).
+  initialPage: { type: Number, default: 1 },
+  // Starting zoom: a number (1 = 100%) or 'fit-width' / 'fit-page'.
+  initialZoom: { type: [Number, String], default: ZOOM_DEFAULT },
+  // Page layout: 'single' | 'continuous' | 'facing' | 'continuous-facing'.
+  // Works with v-model:layout-mode. It can also be changed with setLayoutMode().
+  layoutMode: {
+    type: String,
+    default: DEFAULT_LAYOUT,
+    validator: (value) => LAYOUTS.some((layout) => layout.id === value),
+  },
+  // The annotations. Use v-model:annotations to keep your own list in sync:
+  // the viewer adds the shapes the user draws, and shows any you put in.
+  // (Invalid items are ignored; see src/annotations/annotationModel.js.)
+  annotations: { type: Array, default: () => [] },
+  // Before-hooks: decide about a change BEFORE it happens (allow, change or
+  // cancel it, or wait for your server). Read ONCE when the viewer is created:
+  //   :hooks="{ beforeDelete: (annotation, { user }) => annotation.author?.id === user?.id }"
+  // To add or remove hooks later, use viewer.value.instance.addHook(...).
+  // See src/core/hooks.js.
+  hooks: { type: Object, default: null },
+  // The look of NEW annotations, per type. Read ONCE, when the viewer is created:
+  //   :tool-styles="{ rectangle: { strokeColor: '#2563eb' }, text: { fontSize: 18 } }"
+  // Later: viewer.value.instance.setToolStyle(type, style).
+  toolStyles: { type: Object, default: null },
+  // OPTIONAL: the tools in the toolbar, in this order: ['select', 'rectangle', 'text-select', 'comment'].
+  // Others are hidden and refused by setTool(). 'select' is always there. null = all.
+  // Code-only tools ('highlight', 'underline', 'strikeout', 'replace', 'insert') get a button when listed.
+  tools: { type: Array, default: null },
+  // Show the style bar (colors, widths, fonts) under the toolbar.
+  showStyleBar: { type: Boolean, default: true },
+  // The colors the style bar and the selection menu offer (any CSS colors). Empty = the default palette.
+  colors: { type: Array, default: null },
+  // Show the floating menu (Color, Delete) next to the selected annotation.
+  // Replace its buttons with #selection-menu, or all of it with #selection-popover.
+  showSelectionMenu: { type: Boolean, default: true },
+  // Whether the left panel (thumbnails / outline) starts open.
+  defaultShowSidebar: { type: Boolean, default: true },
+  // Whether the right panel (annotations) starts open.
+  defaultShowAnnotationsSidebar: { type: Boolean, default: true },
+  // Extra inline styles for the outer box, e.g. { height: '600px' }.
+  layoutStyle: { type: Object, default: () => ({}) },
+})
+
+// ----- Public events -----
+// Every instance event (see src/core/events.js) is re-emitted with the same
+// name and the same two arguments: (payload, meta). Plus the v-model updates.
+const emit = defineEmits([...EVENTS, 'update:annotations', 'update:layoutMode'])
+
+// ----- The instance: all the logic lives here -----
+// Created inside this component, so it is destroyed automatically on unmount.
+const instance = createPdfAnnotator({
+  src: props.src,
+  workerSrc: props.workerSrc,
+  password: props.password,
+  loadOnDemand: props.loadOnDemand,
+  user: props.user,
+  readOnly: props.readOnly,
+  initialPage: props.initialPage,
+  initialZoom: props.initialZoom,
+  layoutMode: props.layoutMode,
+  annotations: props.annotations,
+  hooks: props.hooks,
+  toolStyles: props.toolStyles,
+  tools: props.tools,
+})
+const internal = instance[INTERNAL]
+const state = instance.state
+
+// Every building block inside finds the instance by itself, and inherits the
+// viewer's theme instead of starting its own.
+provideAnnotator(instance)
+provide(THEME_ROOT_KEY, true)
+
+// Raw ref (template refs at the top level auto-unwrap).
+const { annotations } = internal
+
+// ----- Instance events -> Vue events -----
+for (const name of EVENTS) instance.on(name, (payload, meta) => emit(name, payload, meta))
+instance.on('annotations-change', (list) => emit('update:annotations', list))
+instance.on('layout-change', (mode) => emit('update:layoutMode', mode))
+
+// ----- Props -> instance (source: 'sync') -----
+const asSync = (fn) => (value) => internal.act('sync', () => fn(value))
+// Reload only for a DIFFERENT document: :src="{ url, httpHeaders }" written in a
+// template is a new object on every render, but the same PDF.
+watch(
+  () => props.src,
+  (next, previous) => {
+    if (!isSameSource(next, previous)) internal.act('sync', () => instance.load(next, { password: props.password }))
+  },
+)
+// A new password while the viewer asks for one (e.g. fetched from your server): try it.
+watch(
+  () => props.password,
+  (password) => {
+    if (password && state.passwordPrompt) internal.act('sync', () => instance.submitPassword(password))
+  },
+)
+watch(() => props.workerSrc, asSync(instance.setWorkerSrc))
+// By content: :tools="['select', 'arrow']" written inline is a new array on every render.
+watch(() => (props.tools ? props.tools.join(',') : null), () => internal.act('sync', () => instance.setTools(props.tools)))
+watch(() => props.user, asSync(instance.setUser))
+watch(() => props.readOnly, asSync(instance.setReadOnly))
+watch(() => props.layoutMode, asSync(instance.setLayoutMode))
+
+// Annotations, parent -> viewer: the parent gave a different list, so adopt it.
+// If it is the very list we just emitted, there is nothing to do: this check is
+// what prevents an endless update loop (viewer emits -> parent stores -> prop
+// changes -> viewer emits again...).
+// IMPORTANT: compare with toRaw(). A parent that keeps the list in a `ref([])`
+// hands it back wrapped in a reactive Proxy, which is never === to our own array.
+// Without toRaw() every emit would be adopted as "new", re-emitted, and so on,
+// until Vue aborts with "Maximum recursive updates exceeded".
+// A parent that stores a COPY of the list (`list = [...$event]`) hands back an
+// equal but different array: also nothing to adopt. (Adopting it would clear
+// the undo history after every change.)
+watch(
+  () => props.annotations,
+  (next) => {
+    if (toRaw(next) === annotations.value) return
+    if (JSON.stringify(sanitizeList(next)) === JSON.stringify(annotations.value)) return
+    internal.act('sync', () => instance.setAnnotations(next))
+  },
+)
+
+// ----- Keyboard -----
+// <PdfPages> and <PdfAnnotationList> handle Delete / Esc themselves. This
+// catches the key when focus is elsewhere in the viewer (header, toolbar...);
+// a key a block already handled is skipped (it called preventDefault).
+const onKeydown = (event) => handleAnnotationKey(event, internal)
+
+// ----- UI-only state -----
+const showSidebar = ref(props.defaultShowSidebar)
+const showAnnotations = ref(props.defaultShowAnnotationsSidebar)
+
+// ----- Public methods (template ref) -----
+// `instance` gives the full API. The shortcuts below are kept so existing code
+// (viewer.value.addAnnotation(...)) keeps working.
+defineExpose({
+  /** The annotator instance: state, methods and events (see src/core/createPdfAnnotator.js). */
+  instance,
+  setLayoutMode: instance.setLayoutMode,
+  getLayoutMode: () => state.layoutMode,
+  setTool: instance.setTool,
+  addAnnotation: instance.addAnnotation,
+  updateAnnotation: instance.updateAnnotation,
+  selectAnnotation: instance.selectAnnotation,
+  getSelectedAnnotation: instance.getSelectedAnnotation,
+  deleteAnnotation: instance.deleteAnnotation,
+  clearAnnotations: instance.clearAnnotations,
+  exportAnnotations: instance.exportAnnotations,
+  undo: instance.undo,
+  redo: instance.redo,
+})
+</script>
+
+<template>
+  <div class="pdfpv" :data-theme="theme" :style="layoutStyle" tabindex="-1" @keydown="onKeydown">
+    <!--
+      tabindex="-1" (above): the box can receive focus from code, not from the Tab key.
+      That is how it hears the Delete key after you click an annotation.
+      NOTE: never put a comment ABOVE this root <div>. Vue would then see two root
+      nodes and could not pass class/style from the parent down to the viewer.
+    -->
+    <PdfHeader
+      :title="title"
+      :sidebar-open="showSidebar"
+      :annotations-open="showAnnotations"
+      :annotation-count="annotations.length"
+      @toggle-sidebar="showSidebar = !showSidebar"
+      @toggle-annotations="showAnnotations = !showAnnotations"
+    >
+      <!-- Pass the developer's header buttons through: <template #header-actions> -->
+      <template #actions><slot name="header-actions" /></template>
+    </PdfHeader>
+
+    <slot name="toolbar" :annotator="instance" :state="state">
+      <PdfToolbar />
+    </slot>
+
+    <!-- Hidden while read-only: there is nothing the user could change -->
+    <template v-if="showStyleBar && !state.readOnly">
+      <slot name="style-bar" :annotator="instance" :state="state">
+        <PdfStyleBar v-bind="colors?.length ? { colors } : {}" />
+      </slot>
+    </template>
+
+    <div class="pdfpv__main">
+      <!-- v-show keeps panels alive (scroll position, tab, loaded thumbnails) while hidden -->
+      <div v-if="$slots.sidebar" v-show="showSidebar" class="pdfpv-slot-panel pdfpv-slot-panel--left">
+        <slot name="sidebar" :annotator="instance" :state="state" />
+      </div>
+      <PdfSidebar v-else v-show="showSidebar" />
+
+      <PdfPages class="pdfpv__stage" :selection-menu="showSelectionMenu" v-bind="colors?.length ? { colors } : {}">
+        <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->
+        <template v-if="$slots.loading" #loading><slot name="loading" /></template>
+        <template v-if="$slots['password-prompt']" #password-prompt="prompt"><slot name="password-prompt" v-bind="prompt" /></template>
+        <template v-if="$slots.error" #error="error"><slot name="error" v-bind="error" /></template>
+        <template v-if="$slots.empty" #empty><slot name="empty" /></template>
+        <template v-if="$slots['selection-menu']" #selection-menu="menu"><slot name="selection-menu" v-bind="menu" /></template>
+        <template v-if="$slots['selection-popover']" #selection-popover="menu"><slot name="selection-popover" v-bind="menu" /></template>
+        <template v-if="$slots['text-selection-menu']" #text-selection-menu="menu"><slot name="text-selection-menu" v-bind="menu" /></template>
+        <template v-if="$slots['text-insert-menu']" #text-insert-menu="menu"><slot name="text-insert-menu" v-bind="menu" /></template>
+      </PdfPages>
+
+      <div v-if="$slots['annotation-panel']" v-show="showAnnotations" class="pdfpv-slot-panel pdfpv-slot-panel--right">
+        <slot name="annotation-panel" :annotator="instance" :state="state" />
+      </div>
+      <PdfAnnotationList v-else v-show="showAnnotations">
+        <template v-if="$slots['annotation-item']" #item="item"><slot name="annotation-item" v-bind="item" /></template>
+        <template v-if="$slots['empty-annotations']" #empty="{ readOnly }">
+          <slot name="empty-annotations" :read-only="readOnly" />
+        </template>
+      </PdfAnnotationList>
+    </div>
+  </div>
+</template>

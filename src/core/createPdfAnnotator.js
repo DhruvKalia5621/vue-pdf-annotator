@@ -1,0 +1,1246 @@
+// src/core/createPdfAnnotator.js
+// ---------------------------------------------------------------------------
+// THE CORE. One "annotator instance" owns everything that is not drawing:
+// the PDF document, page, zoom, layout, tools, annotations and selection.
+//
+//   const annotator = createPdfAnnotator({ src: '/file.pdf', user: { id: '7', name: 'Ana' } })
+//   annotator.on('annotation-created', (annotation, { source }) => save(annotation))
+//   annotator.goToPage(3)
+//   annotator.state.currentPage   // 3 (reactive, read-only)
+//   annotator.destroy()           // free the PDF and the listeners
+//
+// The built-in <PdfAnnotatorViewer> creates one of these and only RENDERS it, so
+// everything the viewer can do, a developer can do with the same instance.
+//
+// Layers (each only talks to the one below):
+//
+//   UI (components)  ->  core instance (this file)  ->  composables / store  ->  src/pdf
+//
+// HOW `meta.source` IS KNOWN
+// Every change runs inside act(source, fn). Event watchers run synchronously
+// (flush: 'sync'), so while fn runs they can read the current source:
+//   public methods        -> 'api'  (unless already inside another act)
+//   viewer UI handlers    -> act('user', ...)
+//   viewer prop watchers  -> act('sync', ...)
+//   anything else         -> 'system' (async results, resizes, ...)
+// ---------------------------------------------------------------------------
+import { computed, effectScope, getCurrentScope, nextTick, onScopeDispose, reactive, readonly, shallowRef, watch } from 'vue'
+import { usePdfDocument } from '../composables/usePdfDocument.js'
+import { usePageBaseSize } from '../composables/usePageBaseSize.js'
+import { useLayoutMode } from '../composables/useLayoutMode.js'
+import { usePagination } from '../composables/usePagination.js'
+import { useZoom } from '../composables/useZoom.js'
+import { useAnnotationStore } from '../annotations/annotationStore.js'
+import { ANNOTATION_TYPES, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance } from '../annotations/annotationModel.js'
+import { TOOLS } from '../tools.js'
+import { DEFAULT_LAYOUT } from '../layouts.js'
+import { PIN_SIZE, ZOOM_DEFAULT } from '../constants.js'
+import { createEmitter } from './emitter.js'
+import { EVENTS } from './events.js'
+import { PdfAnnotatorError } from './errors.js'
+import { createThumbnailService } from './thumbnails.js'
+import { normalizeSource } from '../pdf/pdfSource.js'
+import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
+import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
+
+/**
+ * Key of the PRIVATE part of an instance, used only by the library's own
+ * components (raw refs, UI-only actions). Not part of the public API: it may
+ * change in any release.
+ */
+export const INTERNAL = Symbol('pdfpv-internal')
+
+/** A plain object (not null, not an array)? */
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** Copy of an annotation for the outside world, or null. */
+const copyOrNull = (annotation) => (annotation ? cloneAnnotation(annotation) : null)
+
+/**
+ * Create an annotator instance.
+ *
+ * @param {object} [options]
+ * @param {string|URL|File|Blob|ArrayBuffer|Uint8Array|{url?: string|URL, data?: any, httpHeaders?: object, withCredentials?: boolean}} [options.src='']
+ *                                              The PDF: a URL, a File, bytes, or a URL with headers
+ *                                              (see src/pdf/pdfSource.js). Loaded right away (on the next
+ *                                              microtask, so listeners added just after creation hear every event).
+ * @param {string}  [options.workerSrc='']      Custom PDF.js worker URL (see pdfWorker.js).
+ * @param {string}  [options.password='']       Password of the starting PDF, if it is protected. Wrong or
+ *                                              missing: the load waits for submitPassword() (state.passwordPrompt).
+ * @param {boolean} [options.loadOnDemand=false] For PDFs opened by URL: download only the parts of the file
+ *                                              the viewed pages need (HTTP range requests), not the whole file.
+ * @param {{id: string|number, name?: string}|null} [options.user=null]  Becomes `author` of what the user draws.
+ * @param {boolean} [options.readOnly=false]    true = the user cannot draw, move, resize or delete.
+ * @param {number}  [options.initialPage=1]     Page shown when a document opens.
+ * @param {number|'fit-width'|'fit-page'} [options.initialZoom='fit-width']
+ * @param {string}  [options.layoutMode='continuous']  'single' | 'continuous' | 'facing' | 'continuous-facing'
+ * @param {object[]} [options.annotations=[]]   Annotations to start with (invalid ones are dropped).
+ * @param {{beforeCreate?: Function, beforeUpdate?: Function, beforeDelete?: Function}} [options.hooks]
+ *                                              Before-hooks to add right away (same as addHook(); see src/core/hooks.js).
+ * @param {object} [options.toolStyles]          The look of NEW annotations, per type:
+ *                                              { rectangle: { strokeColor: '#2563eb' }, text: { fontSize: 18 } }.
+ *                                              Missing values keep the defaults. Change later with setToolStyle().
+ * @param {{limit?: number}|false} [options.history]  Undo / redo: how many steps to keep (default 100),
+ *                                              or false to turn it off (see src/core/history.js).
+ * @param {string[]|null} [options.tools=null]  The tools offered, in toolbar order: ['select', 'rectangle', 'comment'].
+ *                                              Others are hidden AND refused by setTool(). 'select' is always
+ *                                              included (added first if missing). null = all (see src/tools.js).
+ *                                              Change later with setTools().
+ */
+export function createPdfAnnotator(options = {}) {
+  const {
+    src = '',
+    workerSrc = '',
+    password = '',
+    loadOnDemand = false,
+    user = null,
+    readOnly = false,
+    initialPage = 1,
+    initialZoom = ZOOM_DEFAULT,
+    layoutMode = DEFAULT_LAYOUT,
+    annotations = [],
+    hooks = null,
+    history: historyOption = {},
+    toolStyles: toolStylesOption = null,
+    tools: toolsOption = null,
+  } = options
+
+  const emitter = createEmitter(EVENTS)
+  const hookRegistry = createHookRegistry()
+  if (isPlainObject(hooks)) {
+    for (const [key, fn] of Object.entries(hooks)) {
+      if (fn == null) continue
+      if (!HOOK_OPTION_NAMES[key]) {
+        console.warn(`[vue-pdf-annotator] Unknown hook option "${key}". Known: ${Object.keys(HOOK_OPTION_NAMES).join(', ')}.`)
+        continue
+      }
+      hookRegistry.add(HOOK_OPTION_NAMES[key], fn)
+    }
+  }
+  let destroyed = false
+
+  // ----- Who is causing the current change? (see the header) -----
+  let activeSource = null
+  // 'undo' | 'redo' while a history step is applied; added to `meta` as `cause`.
+  let activeCause = null
+
+  /** Run `fn` with `source` as the cause of every event it triggers. */
+  function act(source, fn) {
+    const previous = activeSource
+    activeSource = source
+    try {
+      return fn()
+    } finally {
+      activeSource = previous
+    }
+  }
+
+  const meta = () => (activeCause ? { source: activeSource ?? 'system', cause: activeCause } : { source: activeSource ?? 'system' })
+
+  /** Emit a public event with the current source. */
+  const emit = (name, payload) => emitter.emit(name, payload, meta())
+
+  // A DETACHED effect scope: it owns every watcher and computed below, and is
+  // stopped only by destroy(). (Not tied to whichever component happens to be
+  // running, so the instance can also live outside any component.)
+  const scope = effectScope(true)
+
+  const instance = scope.run(() => {
+    // ===================================================================
+    // State
+    // ===================================================================
+    // What is open, as a LABEL for display: the URL, the file name or
+    // '(data, 245 KB)'. The source itself (bytes, headers) stays private.
+    const currentSrc = shallowRef('')
+    /** The prepared source of the current document (kept so a reload works, even for bytes). */
+    let currentSource = null
+    const currentWorkerSrc = shallowRef(workerSrc || '')
+    // The password of the current document (memory only: never in state, events or exports).
+    // Kept so a reload (setWorkerSrc) does not ask again.
+    let currentPassword = typeof password === 'string' ? password : ''
+    const currentUser = shallowRef(isPlainObject(user) ? user : null)
+    const isReadOnly = shallowRef(Boolean(readOnly))
+
+    // Document loading. Async callbacks cannot see `activeSource` any more,
+    // so the source of the load() call is remembered for its events.
+    let loadSource = 'system'
+    const loadMeta = () => ({ source: loadSource })
+    const doc = usePdfDocument({
+      onLoading: (info) => emitter.emit('document-loading', info, loadMeta()),
+      onLoaded: (info) => emitter.emit('document-loaded', info, loadMeta()),
+      onError: (info) => emitter.emit('error', info, loadMeta()),
+    })
+
+    const { baseSize, isReady: isSizeReady } = usePageBaseSize(doc.pdfDocument)
+    const layout = useLayoutMode(layoutMode)
+    const pagination = usePagination(doc.totalPages, initialPage, layout.columns)
+
+    // The size of the visible area, reported by the view. "Fit" zoom needs it;
+    // without a view it stays 0 x 0 and fit modes fall back to 100%.
+    const viewportSize = shallowRef({ width: 0, height: 0 })
+    const zoom = useZoom({ initial: initialZoom, viewportSize, baseSize, columns: layout.columns })
+
+    const store = useAnnotationStore(annotations)
+
+    // Tool styles: the look of the NEXT annotation drawn with each tool,
+    // per annotation type. Not part of the undo history (a preference, not data).
+    const toolStyles = shallowRef(
+      Object.fromEntries(ANNOTATION_TYPES.map((type) => [type, resolveAppearance(type, toolStylesOption?.[type])])),
+    )
+
+    // Undo / redo (see src/core/history.js). `history: false` turns it off.
+    const historyEnabled = historyOption !== false
+    const historyLimit = Number.isInteger(historyOption?.limit) && historyOption.limit > 0 ? historyOption.limit : DEFAULT_HISTORY_LIMIT
+    const history = createHistory({ limit: historyLimit })
+
+    /** The annotation type being drawn, or null. Always null in a read-only instance. */
+    const effectiveDrawingType = computed(() => (isReadOnly.value ? null : store.drawingType.value))
+
+    /** true once a document is open AND its page size is known (the view can render). */
+    const isReady = computed(() => Boolean(doc.pdfDocument.value) && isSizeReady.value)
+
+    // Thumbnails (images of pages). Any change of document cancels pending
+    // renders, empties the cache and revokes the managed URLs.
+    const thumbnails = createThumbnailService({ getDocument: () => doc.pdfDocument.value })
+    watch(doc.pdfDocument, () => thumbnails.onDocumentChange(), { flush: 'sync' })
+
+    // Pages a view has drawn. With loadOnDemand, their data is downloaded, so
+    // <PdfThumbnails> draws a thumbnail only for these (a placeholder for the
+    // rest), instead of downloading pages nobody has opened.
+    const drawnPages = shallowRef(new Set())
+    watch(doc.pdfDocument, () => (drawnPages.value = new Set()), { flush: 'sync' })
+
+    // ===================================================================
+    // Events driven by state (sync, so they see the current source)
+    // ===================================================================
+    const SYNC = { flush: 'sync' }
+    watch(pagination.currentPage, (page) => emit('page-change', page), SYNC)
+    watch([zoom.mode, zoom.scale], ([mode, scale]) => emit('zoom-change', { mode, scale }), SYNC)
+    watch(layout.layoutMode, (mode) => emit('layout-change', mode), SYNC)
+    watch(store.activeTool, (toolId) => emit('tool-change', toolId), SYNC)
+    watch(store.selectedId, () => emit('annotation-selected', copyOrNull(store.selectedAnnotation.value)), SYNC)
+
+    // ===================================================================
+    // Document
+    // ===================================================================
+    let loadRequested = false
+
+    /**
+     * Prepare a source. An unusable one becomes a `{ error }` (reported by
+     * openSource), so a bad `src` never throws out of createPdfAnnotator().
+     */
+    function prepare(input) {
+      try {
+        return normalizeSource(input)
+      } catch (error) {
+        return { error }
+      }
+    }
+
+    /** Open a prepared source (or report why it cannot be opened). */
+    function openSource(prepared) {
+      loadRequested = true
+      loadSource = meta().source
+      if (prepared.error) {
+        currentSource = null
+        currentSrc.value = ''
+        const { error } = prepared
+        return doc.fail(error.message, error, error.code ?? 'invalid-options')
+      }
+      currentSource = prepared
+      currentSrc.value = prepared.label
+      return doc.load(prepared, {
+        workerSrc: currentWorkerSrc.value,
+        password: currentPassword || undefined,
+        loadOnDemand: Boolean(loadOnDemand),
+      })
+    }
+
+    /**
+     * Open a PDF: a URL, a File / Blob, bytes (Uint8Array, ArrayBuffer), or
+     * { url, httpHeaders, withCredentials }. '' / null closes the current one.
+     * Bytes are copied: your array is never emptied or changed.
+     * A protected PDF: `password` is tried first; wrong or missing, the load
+     * waits for submitPassword() (see state.passwordPrompt).
+     * @param {{ password?: string }} [options]
+     * @returns {Promise<boolean>} true when this document opened (after the password, if one was asked).
+     */
+    function load(input, { password } = {}) {
+      forgetHistory() // a new document: the old steps no longer make sense
+      currentPassword = typeof password === 'string' ? password : ''
+      return openSource(prepare(input))
+    }
+
+    /**
+     * Answer the password question of the PDF being opened (state.passwordPrompt).
+     * The download is not repeated.
+     * @returns {Promise<boolean>} true when the PDF opened; false when the password was
+     *          wrong (state.passwordPrompt becomes 'incorrect'), or nothing was asked.
+     */
+    function submitPassword(value) {
+      if (!doc.passwordPrompt.value) return Promise.resolve(false)
+      // What follows ('password-incorrect' or 'document-loaded') is caused by THIS call.
+      loadSource = meta().source
+      currentPassword = typeof value === 'string' ? value : String(value ?? '')
+      return doc.submitPassword(currentPassword)
+    }
+
+    /**
+     * Give up on the PDF that waits for a password: it stays closed
+     * (state.errorMessage says why). @returns {boolean} false when nothing was asked.
+     */
+    function cancelPassword() {
+      currentPassword = ''
+      return doc.cancelPassword()
+    }
+
+    /**
+     * After cancelPassword(): ask for the password of the same PDF again
+     * (state.passwordPrompt becomes 'required'). Bytes and files are not asked for again.
+     * @returns {Promise<boolean>} true when the PDF opened (after the password);
+     *          false when it was not cancelled, or it fails / is cancelled again.
+     */
+    function retryPassword() {
+      if (!doc.passwordCancelled.value || !currentSource) return Promise.resolve(false)
+      return openSource(currentSource)
+    }
+
+    /** Change the PDF.js worker URL and reload the current document with it. */
+    function setWorkerSrc(url) {
+      const next = typeof url === 'string' ? url : ''
+      if (next === currentWorkerSrc.value) return Promise.resolve(Boolean(doc.pdfDocument.value))
+      currentWorkerSrc.value = next
+      return currentSource ? openSource(currentSource) : Promise.resolve(false)
+    }
+
+    // The starting source is prepared NOW (bytes copied right away), opened
+    // on the next microtask (see the end of this function).
+    const initialSource = prepare(src)
+    if (!initialSource.error) currentSrc.value = initialSource.label
+
+    // ===================================================================
+    // Navigation
+    // ===================================================================
+    /** The attached view ({ scrollToPage }), or null when nothing renders the instance. */
+    let view = null
+
+    /** After Vue re-rendered (a paged layout may show a new row), bring the current page into view. */
+    function revealCurrentPage() {
+      annotationScroll++
+      nextTick(() => view?.scrollToPage(pagination.currentPage.value))
+    }
+
+    /**
+     * Go to a page and scroll it into view. Out-of-range numbers are corrected.
+     * @returns {number} The page now current.
+     */
+    function goToPage(page) {
+      const number = Number(page)
+      if (Number.isFinite(number) && doc.totalPages.value > 0) {
+        pagination.goToPage(number)
+        revealCurrentPage()
+      }
+      return pagination.currentPage.value
+    }
+
+    /** Next page (or next row of two pages in facing layouts). @returns {number} */
+    function nextPage() {
+      if (pagination.canGoNext.value) {
+        pagination.nextPage()
+        revealCurrentPage()
+      }
+      return pagination.currentPage.value
+    }
+
+    /** Previous page (or row). @returns {number} */
+    function prevPage() {
+      if (pagination.canGoPrev.value) {
+        pagination.prevPage()
+        revealCurrentPage()
+      }
+      return pagination.currentPage.value
+    }
+
+    // ===================================================================
+    // Zoom and layout
+    // ===================================================================
+    const getZoom = () => ({ mode: zoom.mode.value, scale: zoom.scale.value })
+
+    /** A number (1 = 100%, limited to 25%-400%) or 'fit-width' / 'fit-page'. @returns {{mode, scale}} */
+    function setZoom(value) {
+      zoom.setZoom(value)
+      return getZoom()
+    }
+    function zoomIn() {
+      zoom.zoomIn()
+      return getZoom()
+    }
+    function zoomOut() {
+      zoom.zoomOut()
+      return getZoom()
+    }
+
+    // ===================================================================
+    // Tools, user, read-only
+    // ===================================================================
+    /**
+     * Activate a tool. Unknown or not-yet-available tools are refused, and so
+     * are drawing tools while the instance is read-only.
+     * @returns {boolean} true if the tool is now active.
+     */
+    function setTool(toolId) {
+      const tool = TOOLS.find((item) => item.id === toolId)
+      if (isReadOnly.value && tool?.annotationType) return false
+      if (!offeredTools.value.includes(toolId)) return false // left out with `tools`
+      return store.setTool(toolId)
+    }
+
+    /**
+     * Clean a `tools` list: known ids only (unknown ones warned about), no
+     * duplicates, 'select' always there. null / undefined = every tool.
+     * @returns {string[]|null}
+     */
+    function resolveTools(ids, label) {
+      if (ids == null) return null
+      if (!Array.isArray(ids)) {
+        console.warn(`[vue-pdf-annotator] ${label}: expected an array of tool ids or null; all tools are offered.`)
+        return null
+      }
+      const known = TOOLS.map((tool) => tool.id)
+      const unknown = ids.filter((id) => !known.includes(id))
+      if (unknown.length) console.warn(`[vue-pdf-annotator] ${label}: unknown tool(s) ${unknown.join(', ')}. Known: ${known.join(', ')}.`)
+      const list = [...new Set(ids.filter((id) => known.includes(id)))]
+      return list.includes('select') ? list : ['select', ...list] // without it nothing could be selected or deleted
+    }
+
+    // The tools the developer chose (null = all). Private: state.tools is the resolved list.
+    const chosenTools = shallowRef(resolveTools(toolsOption, 'tools option'))
+    /** The tools offered, in order. All: the toolbar's tools PLUS the code-only ones (setTool works for them). */
+    const offeredTools = computed(() => chosenTools.value ?? TOOLS.map((tool) => tool.id))
+    /** What a toolbar shows: the chosen list as given; without one, the tools not marked code-only. */
+    const toolbarTools = computed(() => chosenTools.value ?? TOOLS.filter((tool) => tool.toolbar !== false).map((tool) => tool.id))
+
+    /**
+     * Choose the tools offered (toolbar buttons, in this order, and what setTool() accepts).
+     * null = all. If the active tool is left out, the Select tool becomes active.
+     * @param {string[]|null} ids
+     * @returns {string[]} The tools now in the toolbar.
+     */
+    function setTools(ids) {
+      chosenTools.value = resolveTools(ids, 'setTools()')
+      if (!offeredTools.value.includes(store.activeTool.value)) store.setTool('select')
+      return [...toolbarTools.value]
+    }
+    if (chosenTools.value && !chosenTools.value.includes(store.activeTool.value)) store.setTool('select')
+
+    /** Lock or unlock the interface. Becoming read-only switches back to the Select tool. */
+    function setReadOnly(value) {
+      isReadOnly.value = Boolean(value)
+      if (isReadOnly.value) store.setTool('select')
+    }
+
+    /** The person using the viewer ({ id, name }), or null. Becomes `author` of what they draw. */
+    function setUser(value) {
+      currentUser.value = isPlainObject(value) ? value : null
+    }
+
+    // ===================================================================
+    // Annotations
+    // ===================================================================
+    const findAnnotation = (id) => store.annotations.value.find((annotation) => annotation.id === id) ?? null
+    const announceList = () => emit('annotations-change', store.annotations.value)
+
+    /**
+     * Is this annotation locked for the USER (instance read-only, or the annotation itself)?
+     * @param {string|object} idOrAnnotation
+     */
+    function isLocked(idOrAnnotation) {
+      const annotation = typeof idOrAnnotation === 'string' ? findAnnotation(idOrAnnotation) : idOrAnnotation
+      return isAnnotationLocked(annotation, isReadOnly.value)
+    }
+
+    // ----- Before-hooks (src/core/hooks.js) -----
+    // Every change below goes: validate -> hooks decide -> apply -> events.
+    // With no async hook, all of it happens before the method returns; the
+    // returned Promise is then already settled. With an async hook, the change
+    // is applied (and its events fire) when the hooks are done, still with the
+    // `source` of the original call.
+
+    /**
+     * What every hook gets as its second argument. `user.id` is a STRING, like
+     * `annotation.author.id` (the model stores ids as strings), so
+     * `annotation.author?.id === user?.id` works even if the app passed a number.
+     */
+    const hookContext = (source, extra) => ({
+      source,
+      user: currentUser.value ? { ...currentUser.value, id: String(currentUser.value.id) } : null,
+      ...extra,
+    })
+
+    /**
+     * Ask the hooks. Returns the final value or CANCEL, synchronously when it
+     * can. A failing hook cancels and emits `error` (code 'hook-failed').
+     */
+    function decide(hookName, draft, context) {
+      const fail = (error) => {
+        console.error(`[vue-pdf-annotator] A "${hookName}" hook failed; the change was cancelled.`, error)
+        if (!destroyed) {
+          emitter.emit(
+            'error',
+            { code: 'hook-failed', hook: hookName, message: `A "${hookName}" hook failed; the change was cancelled.`, error },
+            { source: context.source },
+          )
+        }
+        return CANCEL
+      }
+      try {
+        const outcome = runHooks(hookRegistry.list(hookName), draft, context)
+        return isThenable(outcome) ? outcome.then((value) => value, fail) : outcome
+      } catch (error) {
+        return fail(error)
+      }
+    }
+
+    /**
+     * decide(), then apply(finalValue) unless cancelled or destroyed meanwhile.
+     * @returns {Promise} Resolves with apply's result, or `cancelled`.
+     */
+    function guarded(hookName, draft, extraContext, apply, cancelled) {
+      const source = meta().source
+      const outcome = decide(hookName, draft, hookContext(source, extraContext))
+      const finish = (value) => (value === CANCEL || destroyed ? cancelled : act(source, () => apply(value)))
+      return isThenable(outcome) ? outcome.then(finish) : Promise.resolve(finish(outcome))
+    }
+
+    /**
+     * Add an annotation (missing fields get defaults). Runs the `before-create` hooks.
+     * @returns {Promise<object|null>} A copy of the stored annotation, or null if the
+     *          input was invalid, the id exists, or a hook cancelled it.
+     */
+    function addAnnotation(input) {
+      const draft = createAnnotation(input)
+      if (!draft || findAnnotation(draft.id)) return Promise.resolve(null)
+      return guarded('before-create', cloneAnnotation(draft), {}, (final) => {
+        const created = store.addAnnotation(final) // validated again (a hook may have replaced it)
+        if (!created) {
+          console.warn('[vue-pdf-annotator] Nothing was created: the annotation is invalid or its id already exists.')
+          return null
+        }
+        emit('annotation-created', cloneAnnotation(created))
+        announceList()
+        record([{ before: null, after: cloneAnnotation(created), index: indexOf(created.id) }])
+        return cloneAnnotation(created)
+      }, null)
+    }
+
+    /**
+     * updateAnnotation(id, { geometry: { x: 0.3 } }). Runs the `before-update` hooks,
+     * which receive the RESULT of the change (and `previous`, `patch` in the context).
+     * @returns {Promise<object|null>} A copy of the result, or null (unknown id, invalid
+     *          result, cancelled, or deleted while an async hook ran).
+     */
+    function updateAnnotation(id, patch) {
+      const previous = findAnnotation(id)
+      const next = previous ? patchAnnotation(previous, patch) : null
+      if (!next) return Promise.resolve(null)
+      const extra = { previous: cloneAnnotation(previous), patch }
+      return guarded('before-update', cloneAnnotation(next), extra, (final) => {
+        const before = findAnnotation(id) // now (an async hook may have taken a while)
+        const updated = store.replaceAnnotation(id, final)
+        if (!updated) return null
+        emit('annotation-updated', cloneAnnotation(updated))
+        announceList()
+        // A "change" that changed nothing (a click without a drag) is not worth an undo step.
+        if (before && !sameContent(before, updated)) {
+          record([{ before: cloneAnnotation(before), after: cloneAnnotation(updated), index: indexOf(id) }])
+        }
+        return cloneAnnotation(updated)
+      }, null)
+    }
+
+    /**
+     * Remove an annotation. Runs the `before-delete` hooks.
+     * @returns {Promise<boolean>} true if it was removed.
+     */
+    function deleteAnnotation(id) {
+      const annotation = findAnnotation(id)
+      if (!annotation) return Promise.resolve(false)
+      return guarded('before-delete', cloneAnnotation(annotation), {}, () => {
+        const index = indexOf(id)
+        const before = index >= 0 ? cloneAnnotation(store.annotations.value[index]) : null
+        if (!store.deleteAnnotation(id)) return false
+        emit('annotation-deleted', id)
+        announceList()
+        store.dropStaleSelection()
+        record([{ before, after: null, index }])
+        return true
+      }, false)
+    }
+
+    /**
+     * Remove every annotation the `before-delete` hooks allow (they run once per
+     * annotation; refused ones stay). One `annotation-deleted` event per item.
+     * @returns {Promise<number>} How many were removed.
+     */
+    function clearAnnotations() {
+      const source = meta().source
+      const list = store.annotations.value
+      if (!list.length) return Promise.resolve(0)
+      const outcomes = list.map((annotation) => decide('before-delete', cloneAnnotation(annotation), hookContext(source)))
+      const finish = (values) => {
+        if (destroyed) return 0
+        const approved = list.filter((_, index) => values[index] !== CANCEL).map((annotation) => annotation.id)
+        return act(source, () => {
+          // Remember them (with their places) BEFORE removing: the whole clear is ONE undo step.
+          const wanted = new Set(approved)
+          const changes = store.annotations.value
+            .map((annotation, index) => ({ before: cloneAnnotation(annotation), after: null, index }))
+            .filter((change) => wanted.has(change.before.id))
+            .reverse() // last place first, so undo puts them back first place first (see restore order)
+          const removed = store.deleteAnnotations(approved)
+          if (!removed.length) return 0
+          for (const id of removed) emit('annotation-deleted', id)
+          announceList()
+          store.dropStaleSelection()
+          record(changes)
+          return removed.length
+        })
+      }
+      return outcomes.some(isThenable) ? Promise.all(outcomes).then(finish) : Promise.resolve(finish(outcomes))
+    }
+
+    /**
+     * Replace the whole list (invalid items are dropped). Fires only `annotations-change`.
+     * Does NOT run hooks: it is "this is the data", used for loading and v-model.
+     * Clears the undo history (its steps were about the old list).
+     */
+    function setAnnotations(list) {
+      store.setAnnotations(list)
+      announceList()
+      store.dropStaleSelection()
+      forgetHistory()
+    }
+
+    // ===================================================================
+    // Where annotations are on screen (to place your own menus / cards)
+    // ===================================================================
+
+    /**
+     * Where an annotation is on screen now, in CSS pixels relative to the
+     * browser window (like element.getBoundingClientRect()):
+     *   { pageNumber, left, top, right, bottom, width, height, visible }
+     * `visible`: at least partly inside the scrolling area. null when nothing
+     * renders the instance, the id is unknown, or its page is not shown
+     * (a paged layout showing another row).
+     */
+    function getAnnotationRect(id) {
+      return rectOf(findAnnotation(id))
+    }
+
+    /** The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). */
+    function rectOf(annotation) {
+      if (!annotation?.geometry || !view?.getPageLayer) return null
+      const layer = view.getPageLayer(annotation.pageNumber)
+      const area = view.getScrollElement?.()
+      if (!layer || !area) return null
+      const page = layer.getBoundingClientRect()
+      const { x, y, width, height } = annotation.geometry
+      const left = page.left + x * page.width
+      const top = page.top + y * page.height
+      const rect =
+        annotation.type === 'comment'
+          ? // The pin: a constant-size square whose bottom-left corner (its tip) is the point.
+            { pageNumber: annotation.pageNumber, left, top: top - PIN_SIZE, width: PIN_SIZE, height: PIN_SIZE }
+          : { pageNumber: annotation.pageNumber, left, top, width: width * page.width, height: height * page.height }
+      rect.right = rect.left + rect.width
+      rect.bottom = rect.top + rect.height
+      const box = area.getBoundingClientRect()
+      rect.visible = rect.right > box.left && rect.left < box.right && rect.bottom > box.top && rect.top < box.bottom
+      return rect
+    }
+
+    /** Stop functions of every running trackAnnotationRect() (all stopped by destroy()). */
+    const trackers = new Set()
+    onScopeDispose(() => [...trackers].forEach((stop) => stop()))
+
+    /**
+     * Call `callback(rect)` now and whenever the annotation moves on screen
+     * (scrolling, zoom, layout, resizing, the annotation changing...), at most
+     * once per frame and only when the rect really changed. `target` is an id,
+     * or a function returning one (e.g. () => annotator.state.selectedId); no
+     * id or no rect gives `callback(null)`.
+     * @returns {() => void} Stop tracking.
+     */
+    function trackAnnotationRect(target, callback) {
+      const idOf = typeof target === 'function' ? target : () => target
+      return trackRect(() => {
+        const id = idOf()
+        return typeof id === 'string' && id ? findAnnotation(id) : null
+      }, callback)
+    }
+
+    /** trackAnnotationRect, for any annotation-like target (internal: comment drafts are not saved yet). */
+    function trackRect(target, callback) {
+      if (typeof callback !== 'function') throw new TypeError('[vue-pdf-annotator] trackAnnotationRect(target, callback): callback must be a function.')
+      const idOf = target
+      let frame = 0
+      let last
+      let observed = null
+      const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null
+
+      function update() {
+        frame = 0
+        // The scrolling area can be replaced (new document): watch the current one for size changes.
+        const area = view?.getScrollElement?.() ?? null
+        if (area !== observed && resizes) {
+          resizes.disconnect()
+          if (area) resizes.observe(area)
+          observed = area
+        }
+        const rect = rectOf(idOf())
+        const key = JSON.stringify(rect)
+        if (key === last) return
+        last = key
+        try {
+          callback(rect)
+        } catch (error) {
+          console.error('[vue-pdf-annotator] A trackAnnotationRect() callback threw an error:', error)
+        }
+      }
+      function schedule() {
+        if (!frame) frame = requestAnimationFrame(update)
+      }
+
+      // Scrolling anywhere (capture: the page area's own scroll does not bubble), window size,
+      // and every change that moves annotations or pages.
+      window.addEventListener('scroll', schedule, { capture: true, passive: true })
+      window.addEventListener('resize', schedule)
+      const offs = [
+        'document-loaded', 'page-change', 'zoom-change', 'layout-change', 'annotation-created',
+        'annotation-updated', 'annotation-deleted', 'annotation-selected', 'annotations-change',
+      ].map((name) => emitter.on(name, schedule))
+      schedule()
+
+      function stop() {
+        if (!trackers.delete(stop)) return
+        cancelAnimationFrame(frame)
+        window.removeEventListener('scroll', schedule, { capture: true })
+        window.removeEventListener('resize', schedule)
+        resizes?.disconnect()
+        offs.forEach((off) => off())
+      }
+      trackers.add(stop)
+      return stop
+    }
+
+    /** Counts the scrollToAnnotation() calls and page jumps: an older one must not scroll after a newer one. */
+    let annotationScroll = 0
+
+    /**
+     * Bring an annotation into view: go to its page, then center it in the
+     * visible area. Selects it too, unless `{ select: false }`.
+     * @returns {Promise<boolean>} true when it is on screen; false for an
+     *          unknown id or when nothing renders the instance.
+     */
+    async function scrollToAnnotation(id, options = {}) {
+      const annotation = findAnnotation(id)
+      if (!annotation) return false
+      if (options?.select !== false) store.selectAnnotation(id)
+      if (!view) return false
+      goToPage(annotation.pageNumber)
+      // Wait until the page is shown at its place (a paged layout renders the new row first).
+      let rect = null
+      for (let frame = 0; frame < 6 && !rect; frame++) {
+        await nextTick()
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (destroyed || !view) return false
+        rect = getAnnotationRect(id)
+      }
+      const area = view.getScrollElement?.()
+      if (!rect || !area) return false
+      const center = () => {
+        const target = getAnnotationRect(id)
+        if (!target) return
+        const box = area.getBoundingClientRect()
+        area.scrollTop += target.top + target.height / 2 - (box.top + box.height / 2)
+        // Sideways only when needed (a page wider than the view).
+        if (target.left < box.left || target.right > box.right) {
+          area.scrollLeft += target.left + target.width / 2 - (box.left + box.width / 2)
+        }
+      }
+      center()
+
+      // A page never shown before has an ESTIMATED size (that of page 1). When its real
+      // size differs, the annotation moves: center again, unless the user took over.
+      const myScroll = ++annotationScroll
+      let interrupted = false
+      const interrupt = () => (interrupted = true)
+      const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+      inputs.forEach((name) => area.addEventListener(name, interrupt, { passive: true }))
+      try {
+        if (await pageHasRealSize(annotation.pageNumber)) {
+          if (!destroyed && !interrupted && myScroll === annotationScroll) center()
+        }
+      } finally {
+        inputs.forEach((name) => area.removeEventListener(name, interrupt))
+      }
+      return !destroyed
+    }
+
+    /** Wait until a shown page has its real size on screen. @returns {Promise<boolean>} false when it does not get it. */
+    async function pageHasRealSize(pageNumber) {
+      const pdf = doc.pdfDocument.value
+      try {
+        const size = (await pdf.getPage(pageNumber)).getViewport({ scale: 1 })
+        for (let frame = 0; frame < 20; frame++) {
+          const layer = !destroyed && doc.pdfDocument.value === pdf ? view?.getPageLayer?.(pageNumber) : null
+          if (!layer) return false
+          const box = layer.getBoundingClientRect()
+          const isReal = Math.abs(box.width - size.width * zoom.scale.value) < 2 && Math.abs(box.height - size.height * zoom.scale.value) < 2
+          if (isReal) return true
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      } catch {
+        /* the page can not be read: its own error is reported when it is drawn */
+      }
+      return false
+    }
+
+    // ===================================================================
+    // Tool styles
+    // ===================================================================
+
+    /**
+     * Change the look of NEW annotations of a type (what the next drawing gets).
+     * setToolStyle('rectangle', { strokeColor: '#2563eb' })  merges with the current style;
+     * setToolStyle('rectangle', null)                         goes back to the defaults.
+     * Bad values are replaced by the defaults, unknown keys dropped.
+     * @returns {object|null} The full new style (a copy), or null for an unknown type.
+     */
+    function setToolStyle(type, style) {
+      if (!ANNOTATION_TYPES.includes(type)) {
+        console.warn(`[vue-pdf-annotator] setToolStyle(): unknown type "${type}". Known: ${ANNOTATION_TYPES.join(', ')}.`)
+        return null
+      }
+      const current = toolStyles.value[type]
+      const next = style === null ? defaultAppearance(type) : resolveAppearance(type, { ...current, ...(isPlainObject(style) ? style : {}) })
+      if (JSON.stringify(next) !== JSON.stringify(current)) {
+        toolStyles.value = { ...toolStyles.value, [type]: next }
+        emit('tool-style-change', { type, appearance: { ...next } })
+      }
+      return { ...next }
+    }
+
+    /** The current style for new annotations of a type (a copy), or null for an unknown type. */
+    function getToolStyle(type) {
+      return toolStyles.value[type] ? { ...toolStyles.value[type] } : null
+    }
+
+    // ===================================================================
+    // Undo / redo (the stacks live in src/core/history.js)
+    // ===================================================================
+    // RECORDED: changes by the user and by code ('user', 'api'), as they are
+    // applied (after the hooks). NOT recorded: setAnnotations() / v-model
+    // (that is "the data", and it clears the history), and undo/redo themselves.
+    // Undo and redo do NOT run before-hooks: they put back states your hooks
+    // already allowed. Their events carry meta.cause = 'undo' | 'redo'.
+    const RECORDED_SOURCES = ['user', 'api']
+
+    const indexOf = (id) => store.annotations.value.findIndex((annotation) => annotation.id === id)
+
+    /** Equal apart from `updatedAt`? */
+    const sameContent = (a, b) => JSON.stringify({ ...a, updatedAt: '' }) === JSON.stringify({ ...b, updatedAt: '' })
+
+    const announceHistory = () => emit('history-change', history.info())
+
+    /** Add one undo step (called right after a change was applied). */
+    function record(changes) {
+      if (!historyEnabled || activeCause || !changes.length) return
+      if (!RECORDED_SOURCES.includes(meta().source)) return
+      history.push({ changes })
+      announceHistory()
+    }
+
+    /** Forget every step (new document, new data, or clearHistory()). */
+    function forgetHistory() {
+      if (history.clear()) announceHistory()
+    }
+
+    /**
+     * What applying one change in `direction` would do NOW, or null when it
+     * cannot (or need not) be done. A change is skipped when its annotation is
+     * no longer where the step left it, e.g. it was deleted by code or by
+     * setAnnotations() in the meantime: undo never brings back or overwrites
+     * something it does not know about.
+     */
+    function planChange(change, direction) {
+      const target = direction === 'undo' ? change.before : change.after
+      const origin = direction === 'undo' ? change.after : change.before
+      const id = (change.before ?? change.after).id
+      const current = findAnnotation(id)
+      if (Boolean(current) !== Boolean(origin)) return null // not in the state the step expects
+      if (!target) return { kind: 'remove', id, current }
+      if (!origin) return { kind: 'restore', target, index: change.index }
+      if (sameContent(current, target)) return null // already like that
+      return { kind: 'replace', id, target, current }
+    }
+
+    /**
+     * Apply the next undo or redo step.
+     * @param {'undo'|'redo'} direction
+     * @param {{ asUser?: boolean }} [options] - asUser: refuse steps touching a locked annotation.
+     * @returns {boolean} true if something changed.
+     */
+    function step(direction, { asUser = false } = {}) {
+      let stackChanged = false
+      let applied = false
+      for (let entry = history.peek(direction); entry && !applied; entry = history.peek(direction)) {
+        // Undo goes back through the changes in reverse order; redo replays them in order.
+        const ordered = direction === 'undo' ? [...entry.changes].reverse() : entry.changes
+        const plan = ordered.map((change) => planChange(change, direction)).filter(Boolean)
+        if (!plan.length) {
+          history.discard(direction) // nothing left to do: a stale step, try the one before it
+          stackChanged = true
+          continue
+        }
+        // A user may not change a locked annotation through undo either.
+        if (asUser && plan.some((item) => item.current && isLocked(item.current))) break
+        history.move(direction)
+        stackChanged = applied = true
+        activeCause = direction
+        try {
+          for (const item of plan) {
+            if (item.kind === 'remove') {
+              if (store.deleteAnnotation(item.id)) emit('annotation-deleted', item.id)
+            } else if (item.kind === 'restore') {
+              const restored = store.insertAnnotation(item.target, item.index)
+              if (restored) emit('annotation-created', cloneAnnotation(restored))
+            } else {
+              const replaced = store.replaceAnnotation(item.id, item.target)
+              if (replaced) emit('annotation-updated', cloneAnnotation(replaced))
+            }
+          }
+          announceList()
+          store.dropStaleSelection()
+        } finally {
+          activeCause = null
+        }
+      }
+      if (stackChanged) {
+        activeCause = applied ? direction : null
+        try {
+          announceHistory()
+        } finally {
+          activeCause = null
+        }
+      }
+      return applied
+    }
+
+    // ===================================================================
+    // Read-only views of the state
+    // ===================================================================
+
+    /**
+     * Reactive and read-only. In Vue, use it in templates and computed();
+     * outside Vue, read it whenever you need the current value.
+     * (`annotations` / `selectedAnnotation` are the live internal objects:
+     * read them, never change them; use the methods instead.)
+     */
+    const state = readonly(
+      reactive({
+        src: currentSrc,
+        isLoading: doc.isLoading,
+        errorMessage: doc.errorMessage,
+        passwordPrompt: doc.passwordPrompt,
+        passwordCancelled: doc.passwordCancelled,
+        isReady,
+        totalPages: doc.totalPages,
+        currentPage: pagination.currentPage,
+        canGoPrev: pagination.canGoPrev,
+        canGoNext: pagination.canGoNext,
+        zoomMode: zoom.mode,
+        scale: zoom.scale,
+        canZoomIn: zoom.canZoomIn,
+        canZoomOut: zoom.canZoomOut,
+        layoutMode: layout.layoutMode,
+        columns: layout.columns,
+        isPaged: layout.isPaged,
+        activeTool: store.activeTool,
+        tools: toolbarTools,
+        readOnly: isReadOnly,
+        user: currentUser,
+        annotations: store.annotations,
+        selectedId: store.selectedId,
+        selectedAnnotation: store.selectedAnnotation,
+        canUndo: history.canUndo,
+        canRedo: history.canRedo,
+        toolStyles,
+      }),
+    )
+
+    /** A plain, non-reactive snapshot of the state (safe to log, store or send). */
+    function getState() {
+      return {
+        src: currentSrc.value,
+        isLoading: doc.isLoading.value,
+        errorMessage: doc.errorMessage.value,
+        passwordPrompt: doc.passwordPrompt.value,
+        passwordCancelled: doc.passwordCancelled.value,
+        isReady: isReady.value,
+        totalPages: doc.totalPages.value,
+        currentPage: pagination.currentPage.value,
+        canGoPrev: pagination.canGoPrev.value,
+        canGoNext: pagination.canGoNext.value,
+        zoomMode: zoom.mode.value,
+        scale: zoom.scale.value,
+        canZoomIn: zoom.canZoomIn.value,
+        canZoomOut: zoom.canZoomOut.value,
+        layoutMode: layout.layoutMode.value,
+        columns: layout.columns.value,
+        isPaged: layout.isPaged.value,
+        activeTool: store.activeTool.value,
+        tools: [...toolbarTools.value],
+        readOnly: isReadOnly.value,
+        user: currentUser.value ? { ...currentUser.value } : null,
+        annotations: store.exportAnnotations(),
+        selectedId: store.selectedId.value,
+        selectedAnnotation: copyOrNull(store.selectedAnnotation.value),
+        canUndo: history.canUndo.value,
+        canRedo: history.canRedo.value,
+        toolStyles: JSON.parse(JSON.stringify(toolStyles.value)),
+      }
+    }
+
+    // ===================================================================
+    // PRIVATE: for the library's own components only
+    // ===================================================================
+    const internal = {
+      act,
+      // Raw refs the components render from (no read-only proxies around PDF.js objects).
+      pdfDocument: doc.pdfDocument,
+      baseSize,
+      isSizeReady,
+      zoomOptions: zoom.zoomOptions,
+      zoomSelectValue: zoom.selectValue,
+      annotations: store.annotations,
+      annotationsByPage: store.annotationsByPage,
+      selectedId: store.selectedId,
+      drawingType: effectiveDrawingType,
+
+      /** The view renders this instance and can scroll: { scrollToPage(n) } or null. */
+      attachView(nextView) {
+        view = nextView ?? null
+      },
+      /** A view went away. Only forgets it if it is still the attached one (another <PdfPages> may have taken over). */
+      detachView(oldView) {
+        if (view === oldView) view = null
+      },
+      /** The view measured its visible area (drives "fit" zoom). */
+      setViewportSize(size) {
+        act('system', () => (viewportSize.value = { width: size.width, height: size.height }))
+      },
+      /** The user scrolled: this page is now being read. Does NOT scroll again. */
+      setVisiblePage(page) {
+        act('user', () => pagination.goToPage(page))
+      },
+      /** Opened with loadOnDemand (thumbnails then wait for their page: see drawnPages). */
+      loadOnDemand: Boolean(loadOnDemand),
+      drawnPages,
+      /** A view drew this page (so its data is downloaded). */
+      markPageDrawn(pageNumber) {
+        if (drawnPages.value.has(pageNumber)) return
+        drawnPages.value = new Set(drawnPages.value).add(pageNumber)
+      },
+      /** A page failed to draw ({ error, pageNumber } from PdfPage). */
+      reportRenderError({ error, pageNumber }) {
+        act('system', () =>
+          emit('error', { code: 'render-failed', message: `Page ${pageNumber} could not be drawn.`, error, pageNumber }),
+        )
+      },
+
+      // ----- What the USER does in the interface: lock rules are applied here -----
+      toolStyles,
+      /**
+       * The user saved something typed in the note box (a comment, a replacement,
+       * an insertion). Not tied to the active tool: the text is typed after the
+       * click, and the tool may have changed since.
+       */
+      createNoted(shape) {
+        if (destroyed || isReadOnly.value) return undefined
+        const appearance = { ...toolStyles.value[shape.type], ...shape.appearance }
+        return act('user', () => addAnnotation({ ...shape, appearance, author: currentUser.value }))
+      },
+      /** Placement of comment drafts and their editor. */
+      trackRect: (target, callback) => (destroyed ? () => {} : trackRect(target, callback)),
+      drawEnd(shape) {
+        if (!effectiveDrawingType.value) return
+        // The look comes from the tool style; the shape may override parts of it.
+        const appearance = { ...toolStyles.value[shape.type], ...shape.appearance }
+        return act('user', () => addAnnotation({ ...shape, appearance, author: currentUser.value }))
+      },
+      /**
+       * A text box's rendered size no longer matches its stored size (its font
+       * changed). Correct the box. Source 'system': not an undo step of its own.
+       */
+      fitTextBox(id, size) {
+        const annotation = findAnnotation(id)
+        if (!annotation || annotation.type !== 'text') return
+        const { width, height } = annotation.geometry
+        if (Math.abs(size.width - width) < 1e-3 && Math.abs(size.height - height) < 1e-3) return
+        act('system', () => updateAnnotation(id, { geometry: { width: size.width, height: size.height } }))
+      },
+      /** @returns the updateAnnotation Promise, or undefined when refused. */
+      userUpdate(id, patch) {
+        const annotation = findAnnotation(id)
+        if (!annotation || isLocked(annotation)) return undefined
+        return act('user', () => updateAnnotation(id, patch))
+      },
+      userDelete(id) {
+        const annotation = findAnnotation(id)
+        if (!annotation || isLocked(annotation)) return
+        act('user', () => deleteAnnotation(id))
+      },
+      userSelect(id) {
+        act('user', () => store.selectAnnotation(id))
+      },
+      /** Ctrl+Z / the toolbar. Refused in a read-only instance and for locked annotations. */
+      userUndo() {
+        if (destroyed || isReadOnly.value) return false
+        return act('user', () => step('undo', { asUser: true }))
+      },
+      userRedo() {
+        if (destroyed || isReadOnly.value) return false
+        return act('user', () => step('redo', { asUser: true }))
+      },
+    }
+
+    // ===================================================================
+    // Public methods
+    // ===================================================================
+
+    /** Wrap a method: refuse after destroy(), and default the source to 'api'. */
+    const method = (fn) =>
+      (...args) => {
+        if (destroyed) {
+          console.warn('[vue-pdf-annotator] This instance was destroyed; the call is ignored.')
+          return undefined
+        }
+        return activeSource ? fn(...args) : act('api', () => fn(...args))
+      }
+
+    // First load on the next microtask, so `annotator.on(...)` written right
+    // after createPdfAnnotator() still hears `document-loading`.
+    queueMicrotask(() => {
+      if (!destroyed && !loadRequested) act('system', () => openSource(initialSource))
+    })
+
+    return {
+      /** Reactive, read-only state (see above). */
+      state,
+      getState,
+
+      // Events
+      on: emitter.on,
+      off: emitter.off,
+      once: emitter.once,
+
+      // Before-hooks: addHook('before-delete', fn) -> remove(). See src/core/hooks.js.
+      addHook: (name, fn) => hookRegistry.add(name, fn),
+
+      // Document
+      load: method(load),
+      submitPassword: method(submitPassword),
+      cancelPassword: method(cancelPassword),
+      retryPassword: method(retryPassword),
+      setWorkerSrc: method(setWorkerSrc),
+
+      // Navigation
+      goToPage: method(goToPage),
+      nextPage: method(nextPage),
+      prevPage: method(prevPage),
+
+      // Zoom and layout
+      setZoom: method(setZoom),
+      zoomIn: method(zoomIn),
+      zoomOut: method(zoomOut),
+      getZoom,
+      setLayoutMode: method((mode) => layout.setLayoutMode(mode)),
+
+      // Tools, user, read-only
+      setTool: method(setTool),
+      setTools: method(setTools),
+      setReadOnly: method(setReadOnly),
+      setUser: method(setUser),
+
+      // Annotations
+      addAnnotation: method(addAnnotation),
+      updateAnnotation: method(updateAnnotation),
+      deleteAnnotation: method(deleteAnnotation),
+      clearAnnotations: method(clearAnnotations),
+      setAnnotations: method(setAnnotations),
+      selectAnnotation: method((id) => store.selectAnnotation(id)),
+      getAnnotation: (id) => copyOrNull(findAnnotation(id)),
+      getSelectedAnnotation: () => copyOrNull(store.selectedAnnotation.value),
+      exportAnnotations: () => store.exportAnnotations(),
+      isAnnotationLocked: isLocked,
+
+      // Undo / redo (no hooks run; events carry meta.cause = 'undo' | 'redo')
+      /** Go back one step. @returns {boolean} true if something changed. */
+      undo: method(() => step('undo')),
+      /** Go forward again. @returns {boolean} true if something changed. */
+      redo: method(() => step('redo')),
+      /** Forget every step, e.g. after saving. */
+      clearHistory: method(forgetHistory),
+
+      // Where annotations are on screen (to place your own UI next to them)
+      getAnnotationRect,
+      // After destroy() it tracks nothing but still returns a stop function (safe to call).
+      trackAnnotationRect: (target, callback) => (destroyed ? () => {} : trackAnnotationRect(target, callback)),
+      scrollToAnnotation: method(scrollToAnnotation),
+
+      // Tool styles (the look of NEW annotations; not part of undo)
+      setToolStyle: method(setToolStyle),
+      getToolStyle,
+
+      // Thumbnails (no annotations are drawn on them; see src/core/thumbnails.js)
+      /**
+       * renderThumbnail({ pageNumber, maxWidth?, maxHeight?, pixelRatio?, type?, quality?, signal? })
+       * -> Promise<{ pageNumber, blob, type, width, height, pixelWidth, pixelHeight }>
+       * You own any object URL you create from `blob`.
+       */
+      renderThumbnail: (options) => thumbnails.renderThumbnail(options),
+      /**
+       * Same options. -> Promise<{ ...thumbnail, url, revoke() }>
+       * The URL is revoked automatically when the document changes or the instance is destroyed.
+       */
+      createThumbnailUrl: (options) => thumbnails.createThumbnailUrl(options),
+
+      // Life-cycle
+      destroy,
+      isDestroyed: () => destroyed,
+
+      [INTERNAL]: { ...internal, disposeThumbnails: thumbnails.dispose },
+    }
+  })
+
+  /**
+   * Free everything: cancel loading, release the PDF and its worker, stop all
+   * watchers and remove all listeners. Safe to call twice.
+   */
+  function destroy() {
+    if (destroyed) return
+    destroyed = true
+    instance[INTERNAL].attachView(null)
+    instance[INTERNAL].disposeThumbnails() // rejects pending renders with 'destroyed', revokes managed URLs
+    scope.stop() // runs onScopeDispose: releases the PDF document
+    emitter.clear()
+    hookRegistry.clear() // changes still waiting for an async hook resolve as cancelled
+  }
+
+  // Created inside a component (or another effect scope)? Then clean up
+  // automatically when it goes away. Outside of one, call destroy() yourself.
+  if (getCurrentScope()) onScopeDispose(destroy)
+
+  return instance
+}

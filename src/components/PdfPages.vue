@@ -1,0 +1,697 @@
+<!--
+  src/components/PdfPages.vue
+  BUILDING BLOCK: the pages of an annotator instance, with everything that
+  happens on them: rendering, drawing, selecting, moving, text editing,
+  highlighting, the Delete / Esc keys, and the loading / error / empty states.
+
+    const annotator = createPdfAnnotator({ src: '/file.pdf' })
+    <PdfPages :annotator="annotator" style="height: 600px" />
+
+  It fills its parent's height: give the parent (or the block) a height.
+  Layout, zoom, page and tool all come from the instance, so change them with
+  its methods (annotator.setZoom(1.5), annotator.setTool('arrow'), ...).
+
+  Slots (all optional):
+    #loading                  while the PDF opens
+    #password-prompt="{ incorrect, submit, cancel }"
+                              a protected PDF waits for its password: your own
+                              box instead of ours (submit(password), cancel())
+    #error="{ message, passwordCancelled, retryPassword }"
+                              when it failed (passwordCancelled: the password
+                              question was cancelled; retryPassword() asks again)
+    #empty                    when no PDF is given
+    #selection-menu="{ annotation, locked, readOnly, placement, update, preview, remove, close, editNote }"
+                              the buttons of the floating menu next to the
+                              selected annotation (our box stays around them)
+    #selection-popover="{ ...same }"
+                              your own component instead of the whole menu:
+                              we only place it (below, or above when there is no room)
+
+    #text-selection-menu="{ text, pages, highlight, underline, strikeout, replace, close }"
+                              the buttons of the menu over text picked with
+                              the Select text tool (our box stays around them)
+    #text-insert-menu="{ pageNumber, before, after, insert, close }"
+                              the same, after a click BETWEEN words (ours has one
+                              button: Insert text). With your own
+                              #text-selection-menu and without this slot, a click
+                              between words offers nothing.
+
+  Replace / Insert text: the new words are typed in the same small box as a
+  comment's note; nothing is created until it is saved.
+
+  Comments: with the Comment tool a click places a pin, and a small box asks
+  for its note (it is created only when saved). Double-click a pin, or click
+  it with the Comment tool, to edit the note. The box sits where the menu does.
+
+  Several <PdfPages> may show the same instance; goToPage() scrolls the one
+  created last.
+-->
+<script setup>
+import { computed, onBeforeUnmount, provide, reactive, readonly, ref, shallowRef, useSlots, watch } from 'vue'
+import PdfScrollView from './PdfScrollView.vue'
+import PdfSelectionMenu from './PdfSelectionMenu.vue'
+import PdfCommentEditor from './PdfCommentEditor.vue'
+import PdfTextSelectionMenu from './PdfTextSelectionMenu.vue'
+import PdfPasswordPrompt from './PdfPasswordPrompt.vue'
+import PdfIcon from './PdfIcon.vue'
+import { unionBounds } from '../annotations/geometry.js'
+import { NOTE_TYPES } from '../annotations/annotationModel.js'
+import { DEFAULT_COLORS } from '../constants.js'
+import { INTERNAL } from '../core/createPdfAnnotator.js'
+import { useBlockTheme, useAnnotator } from '../core/context.js'
+import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
+import { handleAnnotationKey } from '../utils/annotationKeys.js'
+
+const props = defineProps({
+  // The instance to show. Optional when a parent called provideAnnotator().
+  annotator: { type: Object, default: null },
+  // 'light' | 'dark' | 'amber'. Ignored inside <PdfAnnotatorViewer> (it has its own).
+  theme: { type: String, default: 'light' },
+  // Show the floating menu next to the selected annotation.
+  selectionMenu: { type: Boolean, default: true },
+  // The colors its Color button offers (any CSS colors).
+  colors: { type: Array, default: () => DEFAULT_COLORS },
+})
+
+const slots = useSlots()
+const annotator = useAnnotator(props.annotator, '<PdfPages>')
+const internal = annotator[INTERNAL]
+const state = annotator.state
+
+// A protected PDF: what the password box (ours or #password-prompt) gets.
+const passwordProps = computed(() => ({
+  incorrect: state.passwordPrompt === 'incorrect',
+  submit: (password) => internal.act('user', () => annotator.submitPassword(password)),
+  cancel: () => internal.act('user', () => annotator.cancelPassword()),
+}))
+
+// What the error message (ours or #error) gets. After a cancelled password: a way back.
+const errorProps = computed(() => ({
+  message: state.errorMessage,
+  passwordCancelled: state.passwordCancelled,
+  retryPassword: () => internal.act('user', () => annotator.retryPassword()),
+}))
+const themeAttrs = useBlockTheme(props)
+
+// Raw refs (no read-only proxies around PDF.js objects).
+const { pdfDocument, baseSize, isSizeReady } = internal
+
+// Every page's annotation and text layer reads this (provide/inject), so the
+// scroll view and the pages do not pass it down by hand. The user's actions
+// go through the instance, which applies the lock rules and the hooks.
+// A look shown on the page but not saved yet (a slider being dragged in the
+// selection menu): { id, appearance } or null. Gone when the selection changes.
+const lookPreview = shallowRef(null)
+watch(
+  () => state.selectedId,
+  () => (lookPreview.value = null),
+  { flush: 'sync' }, // also when deselected and selected again in one go
+)
+
+// ---------------------------------------------------------------------------
+// The note box: for typing a comment's note, or the new words of a
+// replacement / insertion
+// ---------------------------------------------------------------------------
+/**
+ * What the box edits, or null:
+ *   { mode: 'edit', id }
+ *   { mode: 'new', type, parts, done? }
+ *       parts: what saving creates: [{ type, pageNumber, geometry, content?, appearance? }]. The typed
+ *              text goes into the first one. (One part; a replacement across pages has one per page.)
+ *       done:  called once with the new annotations ([] when nothing was created)
+ */
+const note = shallowRef(null)
+const noteEditorRef = ref(null)
+
+/** The unsaved pin / struck words / caret (the layer of each page draws its own). */
+const noteDrafts = computed(() => {
+  const n = note.value
+  if (n?.mode !== 'new') return []
+  return n.parts.map(({ pageNumber, geometry }) => ({
+    type: n.type,
+    pageNumber,
+    geometry: geometry.rects ? { ...unionBounds(geometry.rects), ...geometry } : geometry,
+    appearance: internal.toolStyles.value[n.type],
+    content: { text: '' },
+  }))
+})
+
+/** The Comment tool clicked an empty spot: a pin there, and the box for its note. */
+function startComment(pageNumber, point) {
+  if (state.readOnly) return
+  internal.userSelect(null)
+  const geometry = { x: point.x, y: point.y, width: 0, height: 0 }
+  note.value = { mode: 'new', type: 'comment', parts: [{ type: 'comment', pageNumber, geometry }] }
+}
+
+/**
+ * What a replacement of selected words is made of. Across pages the new words
+ * go on the first page; the words on the next pages are only struck out (in
+ * the same color), so the new text does not appear twice.
+ */
+function replacementParts(pages) {
+  const { strokeColor, opacity } = internal.toolStyles.value.replace
+  return pages.map(({ pageNumber, rects, quote, rotation }, index) => ({
+    type: index === 0 ? 'replace' : 'strikeout',
+    pageNumber,
+    geometry: { rects, rotation },
+    content: { quote },
+    ...(index === 0 ? {} : { appearance: { strokeColor, opacity } }),
+  }))
+}
+const insertionPart = ({ pageNumber, geometry, before, after }) => ({ type: 'insert', pageNumber, geometry, content: { before, after } })
+
+/** Create the parts, with this text in the first one. Resolves with the new annotations (null = refused by a hook). */
+function createParts(parts, text) {
+  const results = parts.map((part, index) =>
+    internal.createNoted(index === 0 ? { ...part, content: { ...part.content, text } } : part),
+  )
+  return Promise.all(results.map((result) => Promise.resolve(result).catch(() => null)))
+}
+
+/** With text: create it now. Without: open the box and wait for what the user does. */
+function createOrAsk(type, parts, text) {
+  if (state.readOnly) return Promise.resolve([])
+  const clean = typeof text === 'string' ? text.trim() : ''
+  if (clean) {
+    focusPages()
+    return createParts(parts, clean)
+  }
+  internal.userSelect(null)
+  return new Promise((done) => (note.value = { mode: 'new', type, parts, done }))
+}
+
+/** The Replace tool picked words / the Insert tool a spot: ask for the new words at once. */
+const startReplace = (pages) => createOrAsk('replace', replacementParts(pages))
+const startInsert = (spot) => createOrAsk('insert', [insertionPart(spot)])
+
+// The box closed without saving: whoever waits for the result gets an empty list.
+watch(
+  note,
+  (_, previous) => {
+    if (previous && !previous.saved) previous.done?.([])
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(() => note.value?.done?.([]))
+
+/** Open the box for an existing comment, replacement or insertion. @returns {boolean} false when it can not be edited. */
+function editNote(id) {
+  const annotation = annotator.getAnnotation(id)
+  if (!annotation || !NOTE_TYPES.includes(annotation.type) || annotator.isAnnotationLocked(annotation)) return false
+  internal.userSelect(id)
+  note.value = { mode: 'edit', id }
+  return true
+}
+
+const focusPages = () => rootRef.value?.focus({ preventScroll: true }) // Delete, Ctrl+Z reach the pages again
+
+/** Save what was typed. A new annotation is created only now (one undo step); empty text saves nothing. */
+function saveNote(text) {
+  const current = note.value
+  const clean = typeof text === 'string' ? text.trim() : ''
+  if (current && clean) current.saved = true
+  note.value = null
+  focusPages()
+  if (!current || !clean) return
+  if (current.mode === 'new') {
+    createParts(current.parts, clean).then((made) => {
+      // Select a comment, so its note shows in the menu. (The new words of a text edit show on the page.)
+      if (current.type === 'comment' && made[0]) internal.userSelect(made[0].id)
+      current.done?.(made)
+    })
+    return
+  }
+  const annotation = annotator.getAnnotation(current.id)
+  if (annotation && annotation.content.text !== clean) internal.userUpdate(current.id, { content: { text: clean } })
+}
+
+function cancelNote() {
+  note.value = null
+  focusPages()
+}
+
+// The box closes when what it edits goes away.
+watch(
+  () => note.value?.mode === 'edit' && !state.annotations.some((a) => a.id === note.value.id),
+  (gone) => gone && (note.value = null),
+)
+watch(
+  () => [state.readOnly, pdfDocument.value],
+  () => (note.value = null),
+)
+
+/** A click outside the box saves it. On the pages, that click does nothing else (like ending a text edit). */
+function onNoteOutside(event) {
+  if (menuRef.value?.contains(event.target)) return
+  saveNote(noteEditorRef.value?.getText() ?? '')
+  if (rootRef.value?.contains(event.target)) {
+    event.stopPropagation()
+    event.preventDefault()
+  }
+}
+watch(
+  () => Boolean(note.value),
+  (open) => {
+    if (open) document.addEventListener('pointerdown', onNoteOutside, true)
+    else document.removeEventListener('pointerdown', onNoteOutside, true)
+  },
+)
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onNoteOutside, true))
+
+// ---------------------------------------------------------------------------
+// Select text tool: words picked, waiting for Highlight / Underline / Strikeout /
+// Replace; or a spot between words, waiting for Insert text
+// ---------------------------------------------------------------------------
+/**
+ * { pages: [{ pageNumber, rects, quote, rotation }], text }                    selected words
+ * { pages: [], text: '', insertion: { pageNumber, geometry, before, after } }  a spot between words
+ * or null. Nothing is saved until a button is clicked.
+ */
+const textSelection = shallowRef(null)
+
+/** The text layer picked some words. */
+function offerTextSelection(pages) {
+  const usable = Array.isArray(pages) ? pages.filter((page) => page?.rects?.length) : []
+  if (!usable.length || state.readOnly) {
+    textSelection.value = null
+    return
+  }
+  internal.userSelect(null)
+  const text = usable.map((page) => page.quote).filter(Boolean).join(' ')
+  textSelection.value = { pages: usable, text }
+}
+
+/** The text layer: a click between words. */
+function offerInsertion(insertion) {
+  // Your own menu for selected words, and none for this: your menu decides what is offered.
+  if (state.readOnly || (slots['text-selection-menu'] && !slots['text-insert-menu'])) return
+  internal.userSelect(null)
+  textSelection.value = { pages: [], text: '', insertion }
+}
+
+const closeTextSelection = () => (textSelection.value = null)
+
+/** The Replace / Insert text buttons. @param {string} [text] - Given by a slot: no box is shown. */
+function replaceText(text) {
+  const pages = textSelection.value?.pages ?? []
+  textSelection.value = null
+  return pages.length ? createOrAsk('replace', replacementParts(pages), text) : Promise.resolve([])
+}
+function insertText(text) {
+  const insertion = textSelection.value?.insertion
+  textSelection.value = null
+  return insertion ? createOrAsk('insert', [insertionPart(insertion)], text) : Promise.resolve([])
+}
+
+/** Turn the selection into one mark per page (each its own undo step). */
+function markText(type) {
+  const current = textSelection.value
+  textSelection.value = null
+  focusPages()
+  if (!current) return Promise.resolve([])
+  const results = current.pages.map(({ pageNumber, rects, quote, rotation }) =>
+    internal.drawEnd({ type, pageNumber, geometry: { rects, rotation }, content: { quote } }),
+  )
+  return Promise.all(results.map((result) => Promise.resolve(result).catch(() => null)))
+}
+
+// It goes away with: Esc, a click anywhere else (which may start a new
+// selection), another tool, read-only, another document.
+function onTextSelectionKey(event) {
+  if (event.key !== 'Escape') return
+  event.stopPropagation()
+  closeTextSelection()
+}
+function onTextSelectionOutside(event) {
+  if (!menuRef.value?.contains(event.target)) closeTextSelection()
+}
+watch(
+  () => Boolean(textSelection.value),
+  (open) => {
+    const method = open ? 'addEventListener' : 'removeEventListener'
+    document[method]('keydown', onTextSelectionKey, true)
+    document[method]('pointerdown', onTextSelectionOutside, true)
+  },
+)
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onTextSelectionKey, true)
+  document.removeEventListener('pointerdown', onTextSelectionOutside, true)
+})
+watch(
+  () => [state.activeTool, state.readOnly, pdfDocument.value],
+  closeTextSelection,
+)
+
+provide(ANNOTATIONS_KEY, {
+  lookPreview,
+  textSelection,
+  offerTextSelection,
+  offerInsertion,
+  startReplace,
+  startInsert,
+  noteDrafts,
+  startComment,
+  editNote,
+  annotationsByPage: internal.annotationsByPage,
+  drawingType: internal.drawingType,
+  selectedId: internal.selectedId,
+  isLocked: annotator.isAnnotationLocked,
+  onDrawEnd: internal.drawEnd,
+  onSelect: internal.userSelect,
+  onUpdate: internal.userUpdate,
+  onDelete: internal.userDelete,
+  // The look of new annotations (drawing previews), and text boxes whose font changed.
+  toolStyles: internal.toolStyles,
+  onFitText: internal.fitTextBox,
+  // A page reports that the user is dragging / drawing / typing on it.
+  setBusy(pageNumber, value) {
+    if (value) busyPages.add(pageNumber)
+    else busyPages.delete(pageNumber)
+  },
+})
+
+// The scroll view registers itself, so goToPage() from anywhere (a toolbar,
+// thumbnails, the developer's code) can scroll it. It exists only while a
+// document is shown, hence the watch.
+const scrollView = ref(null)
+watch(scrollView, (next, previous) => {
+  if (previous) internal.detachView(previous)
+  if (next) internal.attachView(next)
+})
+onBeforeUnmount(() => {
+  if (scrollView.value) internal.detachView(scrollView.value)
+})
+
+const onKeydown = (event) => handleAnnotationKey(event, internal)
+
+// Clicking a page must give the block keyboard focus, so Delete / Esc reach
+// it even if a button outside (a toolbar) had focus. Drawing calls
+// preventDefault() on pointerdown, which stops the browser from moving focus
+// by itself, hence this. Focus already inside (a text being edited) is kept.
+const rootRef = ref(null)
+function onPointerDown() {
+  const root = rootRef.value
+  if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true })
+}
+
+// ---------------------------------------------------------------------------
+// The floating menu next to the selected annotation
+// ---------------------------------------------------------------------------
+const busyPages = reactive(new Set())
+const MENU_GAP = 12 // px between the annotation (and its handles) and the menu
+const EDGE = 8 // px kept free at the edges of the visible area
+
+/** What the floating box sits next to: what is being typed, else the selected words / spot, else the selected annotation. */
+function anchorTarget() {
+  const n = note.value
+  if (n?.mode === 'new') return noteDrafts.value[0]
+  if (!n && textSelection.value) {
+    if (textSelection.value.insertion) return { type: 'insert', ...textSelection.value.insertion }
+    // The menu sits over the start of the selection: its first page's lines.
+    const { pageNumber, rects } = textSelection.value.pages[0]
+    return { type: 'highlight', pageNumber, geometry: unionBounds(rects) }
+  }
+  const id = n?.mode === 'edit' ? n.id : state.selectedId
+  return id ? (state.annotations.find((a) => a.id === id) ?? null) : null
+}
+
+/** Where that is, relative to this block: { anchor, area } or null. */
+const placementInput = ref(null)
+let stopTracking = () => {}
+function track() {
+  stopTracking()
+  stopTracking = internal.trackRect(anchorTarget, onAnchorRect)
+}
+function onAnchorRect(rect) {
+  const root = rootRef.value?.getBoundingClientRect()
+  const area = scrollView.value?.getScrollElement()?.getBoundingClientRect()
+  if (!rect?.visible || !root || !area) {
+    placementInput.value = null
+    return
+  }
+  const relative = (box) => ({ left: box.left - root.left, top: box.top - root.top, right: box.right - root.left, bottom: box.bottom - root.top })
+  placementInput.value = { anchor: relative(rect), area: relative(area) }
+}
+track()
+watch([note, textSelection], track) // a new target: start again (the tracker only follows instance events by itself)
+onBeforeUnmount(() => stopTracking())
+
+const menuRef = ref(null)
+const menuSize = ref({ width: 0, height: 0 })
+let menuObserver = null
+watch(menuRef, (element) => {
+  menuObserver?.disconnect()
+  menuObserver = null
+  if (!element || typeof ResizeObserver !== 'function') return
+  menuObserver = new ResizeObserver(() => (menuSize.value = { width: element.offsetWidth, height: element.offsetHeight }))
+  menuObserver.observe(element)
+})
+onBeforeUnmount(() => menuObserver?.disconnect())
+
+const hasCustomMenu = computed(() => Boolean(slots['selection-menu'] || slots['selection-popover']))
+
+/** Is there anything to show? (The built-in buttons are pointless while read-only; your slots may not be.) */
+const showMenu = computed(
+  () =>
+    !note.value &&
+    !textSelection.value &&
+    props.selectionMenu &&
+    Boolean(state.selectedAnnotation) &&
+    Boolean(placementInput.value) &&
+    busyPages.size === 0 &&
+    // Read-only: only your slots, and what has a text to read (a note, the new words).
+    (hasCustomMenu.value || !state.readOnly || NOTE_TYPES.includes(state.selectedAnnotation.type)),
+)
+
+/** The note box is shown (it does not depend on the selectionMenu prop: comments need it). */
+const showNote = computed(() => Boolean(note.value) && Boolean(placementInput.value) && busyPages.size === 0)
+/** The menu over selected text, or over a spot between words (Select text tool). */
+const showText = computed(() => !note.value && Boolean(textSelection.value) && Boolean(placementInput.value) && busyPages.size === 0)
+
+/** What the #text-selection-menu slot receives. */
+const textMenuProps = computed(() => {
+  const current = textSelection.value
+  if (!current || current.insertion) return null
+  return {
+    text: current.text,
+    pages: current.pages.map((page) => ({ pageNumber: page.pageNumber, quote: page.quote, rects: page.rects.map((r) => ({ ...r })), rotation: page.rotation })),
+    highlight: () => markText('highlight'),
+    underline: () => markText('underline'),
+    strikeout: () => markText('strikeout'),
+    replace: replaceText,
+    close: closeTextSelection,
+  }
+})
+
+/** What the #text-insert-menu slot receives. */
+const insertMenuProps = computed(() => {
+  const spot = textSelection.value?.insertion
+  if (!spot) return null
+  return { pageNumber: spot.pageNumber, before: spot.before, after: spot.after, insert: insertText, close: closeTextSelection }
+})
+
+/** The note box: its text and labels. */
+const noteBox = computed(() => {
+  const n = note.value
+  if (!n) return null
+  const target = n.mode === 'new' ? n.parts[0] : state.annotations.find((a) => a.id === n.id)
+  const key = n.mode === 'new' ? `new:${JSON.stringify(target.geometry)}` : `edit:${n.id}`
+  const common = { key, text: target?.content?.text ?? '' }
+  if (target?.type === 'replace') {
+    return { ...common, label: 'Replace text', heading: `Replace “${target.content.quote}” with:`, placeholder: 'New text…' }
+  }
+  if (target?.type === 'insert') {
+    const { before, after } = target.content
+    const where = before ? ` after “${before}”` : after ? ` before “${after}”` : ''
+    return { ...common, label: 'Insert text', heading: `Insert${where}:`, placeholder: 'New text…' }
+  }
+  return { ...common, label: n.mode === 'new' ? 'New comment' : 'Edit comment', heading: '', placeholder: 'Add a comment…' }
+})
+
+/** Below the annotation; above when there is no room below; always inside the visible area. */
+const menuPlacement = computed(() => {
+  const input = placementInput.value
+  if (!input) return null
+  const { anchor, area } = input
+  const { width, height } = menuSize.value
+  const below = anchor.bottom + MENU_GAP
+  const above = anchor.top - MENU_GAP - height
+  const fits = { below: below + height <= area.bottom - EDGE, above: above >= area.top + EDGE }
+  // Menus sit below; the text menu sits ABOVE the words (like a browser's), so it hides none of the next lines.
+  let placement = showText.value ? 'above' : 'below'
+  const other = placement === 'above' ? 'below' : 'above'
+  if (!fits[placement] && fits[other]) placement = other
+  let top = placement === 'above' ? above : below
+  if (!fits[placement]) top = Math.max(area.top + EDGE, Math.min(top, area.bottom - EDGE - height)) // no room either way: stay visible
+  const centered = (anchor.left + anchor.right) / 2 - width / 2
+  const left = Math.min(Math.max(centered, area.left + EDGE), Math.max(area.left + EDGE, area.right - EDGE - width))
+  return { placement, top, left }
+})
+
+const menuStyle = computed(() => ({
+  top: `${menuPlacement.value?.top ?? 0}px`,
+  left: `${menuPlacement.value?.left ?? 0}px`,
+  // Measured before it is shown, so it never jumps into place. (Not visibility:
+  // hidden: the note box must be able to take focus right away.)
+  ...(menuSize.value.width ? {} : { opacity: 0, pointerEvents: 'none' }),
+}))
+
+/** What the menu slots receive. */
+const menuProps = computed(() => {
+  const annotation = state.selectedAnnotation
+  if (!annotation) return null
+  const id = annotation.id
+  return {
+    annotation: readonly(annotation),
+    locked: annotator.isAnnotationLocked(annotation),
+    readOnly: state.readOnly,
+    placement: menuPlacement.value?.placement ?? 'below',
+    // Saving ends the preview (once saved, so the look never jumps back in between).
+    update: (patch) => {
+      const pending = lookPreview.value
+      const result = internal.userUpdate(id, patch)
+      Promise.resolve(result)
+        .catch(() => {})
+        .finally(() => {
+          if (lookPreview.value === pending) lookPreview.value = null
+        })
+      return result
+    },
+    preview: (appearance) => {
+      const allowed = appearance && typeof appearance === 'object' && !annotator.isAnnotationLocked(id)
+      lookPreview.value = allowed ? { id, appearance: { ...appearance } } : null
+    },
+    remove: () => internal.userDelete(id),
+    close: () => internal.userSelect(null),
+    editNote: () => editNote(id),
+  }
+})
+
+defineExpose({
+  /** Scroll THIS view to a page (without changing the current page). */
+  scrollToPage: (pageNumber) => scrollView.value?.scrollToPage(pageNumber),
+})
+</script>
+
+<template>
+  <!-- tabindex="-1": focusable by clicks and code (to hear Delete / Esc), not by Tab -->
+  <div
+    ref="rootRef"
+    class="pdfpv-pages"
+    v-bind="themeAttrs"
+    tabindex="-1"
+    @keydown="onKeydown"
+    @pointerdown.capture="onPointerDown"
+  >
+    <div v-if="state.passwordPrompt" class="pdfpv__status">
+      <slot name="password-prompt" v-bind="passwordProps">
+        <PdfPasswordPrompt :incorrect="passwordProps.incorrect" :submit="passwordProps.submit" :cancel="passwordProps.cancel" />
+      </slot>
+    </div>
+
+    <div v-else-if="state.isLoading || (pdfDocument && !isSizeReady)" class="pdfpv__status" role="status">
+      <slot name="loading">
+        <span class="pdfpv-spinner" aria-hidden="true" />
+        Loading PDF…
+      </slot>
+    </div>
+
+    <div
+      v-else-if="state.errorMessage"
+      class="pdfpv__status pdfpv__status--error"
+      :class="{ 'pdfpv__status--locked': state.passwordCancelled }"
+      role="alert"
+    >
+      <slot name="error" v-bind="errorProps">
+        <template v-if="state.passwordCancelled">
+          <span class="pdfpv-password__icon" aria-hidden="true"><PdfIcon name="lock" :size="20" /></span>
+          <span>{{ state.errorMessage }}</span>
+          <button
+            type="button"
+            class="pdfpv-password__btn pdfpv-password__btn--primary"
+            data-password-action="retry"
+            @click="errorProps.retryPassword()"
+          >
+            Enter password
+          </button>
+        </template>
+        <template v-else>{{ state.errorMessage }}</template>
+      </slot>
+    </div>
+
+    <PdfScrollView
+      v-else-if="pdfDocument"
+      ref="scrollView"
+      :pdf-document="pdfDocument"
+      :total-pages="state.totalPages"
+      :scale="state.scale"
+      :base-size="baseSize"
+      :current-page="state.currentPage"
+      :columns="state.columns"
+      :paged="state.isPaged"
+      @page-visible="internal.setVisiblePage"
+      @resize="internal.setViewportSize"
+      @render-error="internal.reportRenderError"
+      @page-rendered="internal.markPageDrawn"
+    />
+
+    <div v-else class="pdfpv__status">
+      <slot name="empty">No PDF selected.</slot>
+    </div>
+
+    <!-- The floating box next to the selected annotation: the menu, or the note of a comment being typed -->
+    <div
+      v-if="showNote || showText || (showMenu && menuProps)"
+      ref="menuRef"
+      class="pdfpv-selmenu-anchor"
+      :data-placement="menuPlacement?.placement ?? 'below'"
+      :style="menuStyle"
+    >
+      <PdfCommentEditor
+        v-if="showNote"
+        :key="noteBox.key"
+        ref="noteEditorRef"
+        :text="noteBox.text"
+        :label="noteBox.label"
+        :heading="noteBox.heading"
+        :placeholder="noteBox.placeholder"
+        @save="saveNote"
+        @cancel="cancelNote"
+      />
+      <div v-else-if="showText && insertMenuProps" class="pdfpv-selmenu" role="toolbar" aria-label="Between words">
+        <slot name="text-insert-menu" v-bind="insertMenuProps">
+          <button type="button" class="pdfpv-selmenu__btn" data-text-action="insert" @click="insertMenuProps.insert()">
+            <PdfIcon name="text-insert" :size="16" />
+            <span>Insert text</span>
+          </button>
+        </slot>
+      </div>
+      <div v-else-if="showText" class="pdfpv-selmenu" role="toolbar" aria-label="Selected text">
+        <slot name="text-selection-menu" v-bind="textMenuProps">
+          <PdfTextSelectionMenu
+            :highlight="textMenuProps.highlight"
+            :underline="textMenuProps.underline"
+            :strikeout="textMenuProps.strikeout"
+            :replace="textMenuProps.replace"
+          />
+        </slot>
+      </div>
+      <slot v-else name="selection-popover" v-bind="menuProps">
+        <div class="pdfpv-selmenu" role="toolbar" aria-label="Selected annotation">
+          <slot name="selection-menu" v-bind="menuProps">
+            <PdfSelectionMenu
+              :annotation="menuProps.annotation"
+              :locked="menuProps.locked"
+              :colors="colors"
+              :update="menuProps.update"
+              :remove="menuProps.remove"
+              :preview="menuProps.preview"
+              :edit-note="menuProps.editNote"
+            />
+          </slot>
+        </div>
+      </slot>
+    </div>
+  </div>
+</template>

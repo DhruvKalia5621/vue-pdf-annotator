@@ -1,0 +1,17 @@
+{
+  // For the EDITOR only (autocomplete and hover docs in the playground).
+  // Vite resolves 'vue-pdf-annotator' through its alias (vite.config.js);
+  // this tells the editor the same thing, so it finds src/index.d.ts.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "checkJs": false,
+    "paths": {
+      "vue-pdf-annotator": ["../src/index"],
+      "vue-pdf-annotator/core": ["../src/core"]
+    }
+  },
+  "include": ["./**/*.js", "./**/*.vue"]
+}

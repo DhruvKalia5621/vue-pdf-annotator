@@ -1,0 +1,1054 @@
+# Headless API: the annotator instance
+
+Everything the built-in viewer can do runs on one **annotator instance**. You can use it in two ways:
+
+```js
+// 1) From the built-in viewer (template ref)
+const viewer = ref(null)            // <PdfAnnotatorViewer ref="viewer" src="/file.pdf" />
+onMounted(() => {
+  const annotator = viewer.value.instance
+  annotator.on('annotation-created', (annotation, { source }) => save(annotation))
+})
+
+// 2) On its own, without any component
+import { createPdfAnnotator } from 'vue-pdf-annotator'
+const annotator = createPdfAnnotator({ src: '/file.pdf', user: { id: '7', name: 'Ana' } })
+annotator.on('document-loaded', ({ totalPages }) => console.log(totalPages))
+// ...later
+annotator.destroy()
+```
+
+There are three levels; pick the one that fits:
+
+| Level | You write | You get |
+| --- | --- | --- |
+| Full viewer | `<PdfAnnotatorViewer src="..." />` | Everything, in our layout; [slots](#viewer-slots) replace single parts |
+| [Building blocks](#building-blocks) | `createPdfAnnotator()` + `<PdfPages>`, `<PdfToolbar>`, ... | Our parts, in **your** layout, mixed with your own UI |
+| Headless | `createPdfAnnotator()` only | State, methods, events, hooks, thumbnails; no UI at all |
+
+---
+
+## Installing
+
+```bash
+npm install vue-pdf-annotator      # vue 3.4+ must be installed in your app (it is a peer dependency)
+```
+
+```js
+// main.js
+import { createApp } from 'vue'
+import VuePdfAnnotator from 'vue-pdf-annotator'   // optional plugin: registers <PdfAnnotatorViewer> globally
+import 'vue-pdf-annotator/style.css'             // the styles (needed by every component)
+
+createApp(App).use(VuePdfAnnotator).mount('#app')
+```
+
+| Import | What you get |
+| --- | --- |
+| `'vue-pdf-annotator'` | Everything: the components and the headless API |
+| `'vue-pdf-annotator/core'` | **Only** the headless API (`createPdfAnnotator`, `EVENTS`, errors...). No components are downloaded. Still needs `vue`. |
+| `'vue-pdf-annotator/style.css'` | The styles. Not needed for `core` alone. |
+
+Types come with the package: nothing extra to install (see [TypeScript](#typescript)).
+
+**The PDF.js worker.** PDF.js reads PDFs in a background thread (a worker file). There is nothing to set up: your bundler finds the worker in the installed `pdfjs-dist` and serves it, always with the matching version. Tested with **Vite**, in development and in production builds. Other bundlers that understand `new URL('...', import.meta.url)` should work the same way but are not tested yet; server-side rendering (Nuxt, SSR) is not supported yet. Using a CDN, a strict Content Security Policy or your own asset folder? Point to your own copy, which must be the same version as `pdfjsVersion`:
+
+```js
+import { configurePdfWorker } from 'vue-pdf-annotator'
+configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at app start
+// or per viewer: <PdfAnnotatorViewer worker-src="/assets/pdf.worker.min.mjs" />
+```
+
+**Working on the library itself:** `npm run build` writes the package to `dist/`, and `npm pack` makes the exact file npm would publish (`vue-pdf-annotator-0.1.0.tgz`). It can be installed in any app with `npm install path/to/vue-pdf-annotator-0.1.0.tgz`. The package is still marked `"private": true`, so it cannot be published by accident. Remove that line when you decide to publish.
+
+---
+
+## Creating and destroying
+
+`createPdfAnnotator(options)` returns an instance. All options are optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `src` | URL, File, bytes, `{ url, httpHeaders }` | `''` | The PDF, see [Opening PDFs](#opening-pdfs). Loaded on the next microtask, so listeners added right after creation hear every event. |
+| `workerSrc` | `string` | `''` | Custom PDF.js worker URL. |
+| `password` | `string` | `''` | Password of `src`, if it is protected. See [Password-protected PDFs](#password-protected-pdfs). |
+| `loadOnDemand` | `boolean` | `false` | A URL: download only the parts of the file the viewed pages need. See [Large PDFs](#large-pdfs-load-on-demand). |
+| `user` | `{ id, name } \| null` | `null` | Becomes `author` of what the user draws. |
+| `readOnly` | `boolean` | `false` | The user cannot draw, move, resize or delete. Code calls still work. |
+| `initialPage` | `number` | `1` | Page shown when a document opens. |
+| `initialZoom` | `number \| 'fit-width' \| 'fit-page'` | `'fit-width'` | `1` = 100%. Fit modes need a view to measure; without one they behave as 100%. |
+| `layoutMode` | `string` | `'continuous'` | `'single' \| 'continuous' \| 'facing' \| 'continuous-facing'` |
+| `annotations` | `object[]` | `[]` | Starting annotations. Invalid ones are dropped. |
+| `hooks` | `{ beforeCreate?, beforeUpdate?, beforeDelete? }` | `null` | [Before-hooks](#before-hooks) to add right away. `<PdfAnnotatorViewer :hooks="...">` passes them through (read once). |
+| `tools` | `string[] \| null` | `null` (all) | The tools offered, in toolbar order. See [Choosing the tools](#choosing-the-tools). |
+
+**Life-cycle**
+
+- Created inside a component's `setup()` → destroyed automatically when the component unmounts.
+- Created anywhere else → call `destroy()` yourself. It cancels loading, frees the PDF and its worker, stops all watchers and removes all listeners. Calling it twice is safe.
+- After `destroy()`, methods do nothing and log a warning. `isDestroyed()` tells you whether it happened.
+
+---
+
+## Events
+
+```js
+const stop = annotator.on('annotation-updated', (annotation, meta) => { ... })
+stop()                                   // or annotator.off(name, listener)
+annotator.once('document-loaded', fn)     // only the next time
+annotator.on('*', (name, payload, meta) => console.log(name, payload, meta.source)) // every event
+```
+
+Every listener gets `(payload, meta)`. **`meta.source`** says who caused the change:
+
+| `source` | Meaning |
+| --- | --- |
+| `user` | The person clicked, dragged, scrolled or pressed a key in the interface |
+| `api` | Your code called a method |
+| `sync` | A prop of `<PdfAnnotatorViewer>` changed (v-model, `src`, `read-only`, ...) |
+| `system` | The library did it itself (a load finished, a resize changed "fit width", ...) |
+
+| Event | Payload |
+| --- | --- |
+| `document-loading` | `{ src }`: a label (the URL, the file name, or `'(data, 245 KB)'`) |
+| `document-loaded` | `{ totalPages }` |
+| `error` | `{ code, message, error }` plus `status` (HTTP answers), `pageNumber` (`render-failed`) or `hook` (`hook-failed`). See [Errors](#errors). |
+| `page-change` | page number |
+| `zoom-change` | `{ mode, scale }` (`mode`: `'custom' \| 'fit-width' \| 'fit-page'`) |
+| `layout-change` | layout id |
+| `tool-change` | tool id |
+| `annotation-created` | a copy of the annotation |
+| `annotation-updated` | a copy of the annotation |
+| `annotation-deleted` | the id |
+| `annotation-selected` | a copy of the annotation, or `null` |
+| `annotations-change` | the full list (read-only, do not modify) |
+| `history-change` | `{ canUndo, canRedo, undoCount, redoCount }`. See [Undo / redo](#undo--redo). |
+| `tool-style-change` | `{ type, appearance }`: the look of **new** annotations of a type changed. See [Styles](#styles-and-the-style-bar). |
+
+Changes made by undo / redo carry **`meta.cause`**: `'undo'` or `'redo'` (it is absent otherwise).
+
+Rules:
+
+- Every single change fires its per-item event, **whoever made it**. `clearAnnotations()` fires one `annotation-deleted` per item.
+- Replacing the whole list (`setAnnotations()`, v-model) fires only `annotations-change`.
+- Deleting the selected annotation fires `annotation-deleted` → `annotations-change` → `annotation-selected(null)`, in that order.
+- A listener that throws is logged and never breaks the others. A misspelled event name logs a warning.
+- `<PdfAnnotatorViewer>` re-emits every event as a Vue event with the same name and arguments: `@annotation-created="(annotation, meta) => ..."`.
+
+---
+
+## Opening PDFs
+
+`src` (option or viewer prop) and `load()` accept the same things. `src` is where you start; `load()` switches later. In the viewer, change `:src` and the new PDF opens.
+
+| You have | Pass it as | Shown as (`state.src`) |
+| --- | --- | --- |
+| A URL | `'/file.pdf'`, `'https://…'`, `new URL(…)` | the URL |
+| A file from `<input type="file">` or a drop | `file` (the `File` itself) | the file name |
+| Bytes | `Uint8Array`, `ArrayBuffer`, any typed array, `{ data }` | `'(data, 245 KB)'` |
+| A URL that needs a login | `{ url, httpHeaders: { Authorization: '…' }, withCredentials: true }` | the URL (never the headers) |
+| Nothing | `''`, `null` | `''` |
+
+```js
+annotator.load('/files/brochure.pdf')
+annotator.load(fileInput.files[0])
+annotator.load(new Uint8Array(await file.arrayBuffer()))
+annotator.load(await (await fetch('/api/file/42', { headers })).arrayBuffer())
+annotator.load({ url: '/api/file/42', httpHeaders: { Authorization: `Bearer ${token}` } })
+```
+
+```vue
+<input type="file" accept="application/pdf" @change="pdf = $event.target.files[0]" />
+<PdfAnnotatorViewer :src="pdf" />
+```
+
+- **Your bytes are safe.** PDF.js normally empties the array it receives (it moves it to its worker). We copy it first, so your `Uint8Array` stays complete and you can still upload or save it. Changing it afterwards does not affect the open document.
+- **A `File` is read when loading starts**, so picking a large file stays instant.
+- **`{ url, httpHeaders }` written inline in a template** (`:src="{ url, httpHeaders: { … } }"`) creates a new object on every render; the viewer only reloads when the URL, headers or `withCredentials` actually change. Bytes and files reload when you pass a different array or file.
+- **Unusable input** (a number, empty bytes, an empty file, both `url` and `data`, headers that are not strings) does not throw. `load()` resolves `false`, `state.errorMessage` explains it, and `error` fires with `code: 'invalid-options'`.
+- **Not a PDF / damaged**: `'This file is not a valid PDF, or it is corrupted.'` A URL on another domain needs CORS on that server; otherwise fetch the bytes yourself and pass them.
+- **Memory**: the bytes of the open document stay in memory until another document is opened, `load('')`, or `destroy()`.
+- **Password protected**: see [Password-protected PDFs](#password-protected-pdfs).
+- **Large PDFs by URL**: see [Large PDFs](#large-pdfs-load-on-demand).
+
+### Large PDFs: load on demand
+
+By default, a PDF opened by URL shows its first page quickly (PDF.js fetches the parts it needs first, with HTTP range requests), **but the whole file keeps downloading in the background**, even if the user only reads page 1.
+
+With `loadOnDemand`, only the parts of the file that the viewed pages need are downloaded, when they are needed:
+
+```vue
+<PdfAnnotatorViewer src="https://cdn.example.com/catalogue.pdf" load-on-demand />
+```
+```js
+createPdfAnnotator({ src: 'https://cdn.example.com/catalogue.pdf', loadOnDemand: true })
+```
+
+Measured with a 100-page, 9.3 MB PDF (only page 1 viewed, then a jump to page 60):
+
+| | Default | `loadOnDemand` |
+| --- | --- | --- |
+| First page shown | ~0.5 s | ~0.5 s |
+| Reading page 1 only, after 15 s | 9.5 MB (the whole file) | **0.2 MB** |
+| After jumping to page 60 | already there | fetched then (a short wait), **0.3 MB** in all |
+
+| Good to know | |
+| --- | --- |
+| The server must support range requests | It answers `Accept-Ranges: bytes` with a `Content-Length`, and does not gzip the PDF. Without range support, PDF.js downloads the whole file (as without the option): nothing breaks. |
+| Another domain | Its CORS must expose `Accept-Ranges`, `Content-Range` and `Content-Length`. |
+| Vite's dev server | It answers range requests, but sends `Accept-Ranges: bytes` only on those: PDF.js then downloads the whole file. Add the header for `.pdf` answers with a small plugin (see `pdfAcceptRanges` in this repo's `vite.config.js`). |
+| Files and bytes | No effect: they are already in memory. (Fetching the bytes yourself and passing them downloads the whole file first.) |
+| "Fast Web View" (linearized) PDFs | Can help the first page: its data is grouped near the start of the file. PDF.js still reads the rest of the file index too, so expect a few requests, not one. |
+| The trade-off | A page the user jumps to is downloaded then, so it can take a moment on a slow network. |
+| Thumbnails | A thumbnail is a small picture of the real page, so drawing it would download that page. With `loadOnDemand`, `<PdfThumbnails>` (and the viewer's sidebar) shows a striped **placeholder** for pages not opened yet, and the picture once the page has been shown in the pages view. Clicking a placeholder opens its page. (`renderThumbnail()` / `createThumbnailUrl()` from code still draw any page you ask for, downloading it.) |
+| The viewer prop | Read once, when the viewer is created. |
+
+### Password-protected PDFs
+
+A protected PDF does not fail: its load **waits** for the password. Nothing is downloaded again.
+
+```
+load(src)  ->  PDF needs a password  ->  state.passwordPrompt = 'required'   ('error' event: password-required)
+               submitPassword('…')   ->  right: the PDF opens, load() resolves true
+                                     ->  wrong: state.passwordPrompt = 'incorrect'  ('error' event: password-incorrect)
+               cancelPassword()      ->  the PDF stays closed, load() resolves false, state.passwordCancelled = true
+                                         retryPassword()  ->  asks again ('required')
+```
+
+| Mode | What the user sees |
+| --- | --- |
+| Full viewer, building blocks (`<PdfPages>`) | Our box: "This PDF is protected", a password field, Cancel / Open. Enter opens, Esc cancels. A wrong password shows "Incorrect password. Try again." |
+| Your own box | The `#password-prompt="{ incorrect, submit, cancel }"` slot (on the viewer or on `<PdfPages>`) |
+| Headless | Nothing: read `state.passwordPrompt` (or listen for the `error` codes) and answer with the methods |
+
+**You know the password already:**
+
+```js
+createPdfAnnotator({ src: '/locked.pdf', password: 'secret' })
+annotator.load('/locked.pdf', { password: 'secret' })
+```
+```vue
+<PdfAnnotatorViewer src="/locked.pdf" :password="password" />
+```
+
+A wrong one is not an error you have to handle: the box simply asks again (`'incorrect'`). In the viewer, changing `:password` while it asks tries the new value (for a password fetched from your server).
+
+**Headless:**
+
+```js
+annotator.on('error', async ({ code }) => {
+  if (code !== 'password-required' && code !== 'password-incorrect') return
+  const password = await myDialog(code === 'password-incorrect' ? 'Wrong password, try again' : 'Password')
+  if (password) annotator.submitPassword(password)   // Promise<boolean>: true = opened
+  else annotator.cancelPassword()
+})
+```
+
+**Your own box in the viewer:**
+
+```vue
+<PdfAnnotatorViewer :src="file">
+  <template #password-prompt="{ incorrect, submit, cancel }">
+    <MyPasswordDialog :error="incorrect" @ok="submit" @cancel="cancel" />
+  </template>
+</PdfAnnotatorViewer>
+```
+
+- While it asks: `state.isLoading` is `false`, `state.totalPages` is `0`, the toolbar is disabled, and `load()` has not resolved yet.
+- The password stays **in memory only**: never in `state`, `getState()`, events or saved data. It is reused if the same document reloads (`setWorkerSrc()`), and forgotten when another one opens.
+- Opening another PDF while it asks drops the question.
+- After a cancel, `state.errorMessage` is "This PDF is password protected and was not opened." and `state.passwordCancelled` is `true`. The viewer and `<PdfPages>` show an **Enter password** button under it; `retryPassword()` does the same from code (the same PDF: a file or bytes are not asked for again). Rename or restyle the button with the `#error` slot:
+
+```vue
+<template #error="{ message, passwordCancelled, retryPassword }">
+  <p>{{ message }}</p>
+  <button v-if="passwordCancelled" @click="retryPassword()">Unlock PDF</button>
+</template>
+```
+- Events: `password-incorrect` and the final `document-loaded` carry the source of the `submitPassword()` call (`'user'` for our box).
+
+---
+
+## State
+
+**`annotator.state`** is reactive and read-only: use it in templates, `computed()` and `watch()`.
+**`annotator.getState()`** returns a plain snapshot (deep copies), safe to log, store or send.
+
+| Field | Meaning |
+| --- | --- |
+| `passwordPrompt` | `null`, or `'required'` / `'incorrect'` while a [protected PDF](#password-protected-pdfs) waits for its password. |
+| `passwordCancelled` | `true` after `cancelPassword()`, until another load: `retryPassword()` can ask again. |
+| `src`, `isLoading`, `errorMessage`, `isReady` | Document status. `src` is a label (URL, file name or `'(data, 245 KB)'`), never the bytes or headers. `isReady`: open and measured. |
+| `totalPages`, `currentPage`, `canGoPrev`, `canGoNext` | Navigation |
+| `zoomMode`, `scale`, `canZoomIn`, `canZoomOut` | Zoom |
+| `layoutMode`, `columns`, `isPaged` | Layout |
+| `activeTool`, `readOnly`, `user` | Interaction |
+| `tools` | The tools offered, in toolbar order (see [Choosing the tools](#choosing-the-tools)) |
+| `annotations`, `selectedId`, `selectedAnnotation` | Annotations (live objects in `state`: read, never modify) |
+| `canUndo`, `canRedo` | Undo / redo would change something |
+| `toolStyles` | The look of **new** annotations, per type: `toolStyles.rectangle.strokeColor`... |
+
+---
+
+## Methods
+
+| Method | Returns |
+| --- | --- |
+| `load(src, { password }?)` | `Promise<boolean>`: `true` when this document opened. Takes any [PDF source](#opening-pdfs); `''` or `null` closes the current one. `password` is optional (for a protected PDF). |
+| `submitPassword(password)` | `Promise<boolean>`: `true` when the [protected PDF](#password-protected-pdfs) opened, `false` when the password was wrong (it asks again) or nothing was asked. |
+| `cancelPassword()` | `boolean`: stop the PDF that waits for a password (it stays closed). `false` when nothing was asked. |
+| `retryPassword()` | `Promise<boolean>`: after a cancel, ask for the same PDF's password again. `true` when it opened; `false` when nothing was cancelled (or it fails / is cancelled again). |
+| `setWorkerSrc(url)` | `Promise<boolean>`: reloads the current document with the new worker. |
+| `goToPage(n)` · `nextPage()` · `prevPage()` | The page now current. Out-of-range values are corrected. In facing layouts next/prev move a whole row. |
+| `setZoom(value)` · `zoomIn()` · `zoomOut()` · `getZoom()` | `{ mode, scale }` |
+| `setLayoutMode(id)` | `false` for an unknown id |
+| `setTool(id)` | `false` if unknown, not available yet, or a drawing tool while read-only. Ids: `select`, `rectangle`, `ellipse`, `arrow`, `freehand`, `text-select`, `highlight` / `underline` / `strikeout` (code only: mark the words at once), `replace` / `insert` (code only: [correct the text](#correcting-text-replace-and-insert)), `text`, `comment`. Also `false` for a tool left out with [`tools`](#choosing-the-tools). |
+| `setTools(ids)` | Choose the tools offered (toolbar buttons in this order, and what `setTool()` accepts). `null` = all. Returns the list now offered. See [Choosing the tools](#choosing-the-tools). |
+| `setReadOnly(bool)` | Becoming read-only switches back to the Select tool |
+| `setUser({ id, name } \| null)` | |
+| `addAnnotation(input)` | `Promise<object \| null>`: a copy of the stored annotation, or `null` if invalid, the id exists, or a hook cancelled it |
+| `updateAnnotation(id, patch)` | `Promise<object \| null>`: a copy of the result, or `null`. `geometry`/`appearance` are merged; see `annotationModel.js`. |
+| `deleteAnnotation(id)` | `Promise<boolean>`: `true` if it was removed |
+| `clearAnnotations()` | `Promise<number>`: how many were removed (hooks may keep some) |
+| `setAnnotations(list)` | Replaces everything (invalid items dropped). **No hooks run.** |
+| `addHook(name, fn)` | A function that removes the hook again. See [Before-hooks](#before-hooks). |
+| `selectAnnotation(id \| null)` | `false` for an unknown id |
+| `getAnnotation(id)` · `getSelectedAnnotation()` | A copy, or `null` |
+| `exportAnnotations()` | Deep copies of all annotations, ready to save |
+| `isAnnotationLocked(idOrAnnotation)` | `true` if the **user** may not change it (read-only instance or locked annotation) |
+| `undo()` · `redo()` | `true` if something changed. See [Undo / redo](#undo--redo). |
+| `clearHistory()` | Forgets every undo step |
+| `setToolStyle(type, style \| null)` · `getToolStyle(type)` | The look of new annotations. See [Styles](#styles-and-the-style-bar). |
+| `getAnnotationRect(id)` · `trackAnnotationRect(target, callback)` | Where an annotation is on screen. See [Selection menu](#the-selection-menu). For a comment, this is its pin. |
+| `scrollToAnnotation(id, { select? })` | Goes to its page, centers it, selects it (unless `select: false`). `Promise<boolean>`. See [Comments](#comments). |
+| `renderThumbnail(options)` · `createThumbnailUrl(options)` | See [Thumbnails](#thumbnails) |
+| `destroy()` · `isDestroyed()` | See life-cycle |
+
+Everything returned or passed to listeners is a **copy** (except `annotations-change` and `state`), so changing it never changes the instance. To change data, call a method.
+
+Code calls are always allowed, even on locked annotations: `readOnly` stops the *user*, not your code. It is not security; check permissions on your server too.
+
+The four annotation-changing methods return a **Promise** because [before-hooks](#before-hooks) may wait (for a server, for example). Without an async hook the change is still applied, and its events fired, **before the method returns**; the Promise is then already settled.
+
+---
+
+## Undo / redo
+
+Every change to annotations is a **step** you can undo: drawing, moving, resizing, editing text, deleting. `clearAnnotations()` is **one** step, however many annotations it removed.
+
+```js
+annotator.undo()              // back one step     -> true if something changed
+annotator.redo()              // forward again
+annotator.clearHistory()      // forget all steps (e.g. after saving)
+
+annotator.state.canUndo       // reactive: enable / disable your buttons
+annotator.state.canRedo
+
+annotator.on('history-change', ({ canUndo, canRedo, undoCount, redoCount }) => {
+  undoButton.disabled = !canUndo
+  saveLabel.textContent = undoCount ? 'Unsaved changes' : 'Saved'
+})
+
+createPdfAnnotator({ history: { limit: 50 } })   // keep 50 steps (default 100)
+createPdfAnnotator({ history: false })           // no undo at all
+```
+
+In the interface: the toolbar has Undo / Redo buttons, and **Ctrl+Z** (Cmd+Z) undoes, **Ctrl+Y** or **Ctrl+Shift+Z** redoes, when the viewer has focus. While typing in a field, the field keeps its own undo.
+
+**What undo does.** It puts annotations back exactly as they were: same id, same dates, same place in the list (so drawing order is kept). It fires the normal events, so your server sync needs nothing special. Undoing a delete fires `annotation-created`, for example. Those events have `meta.cause = 'undo'` (or `'redo'`), and `meta.source` says who pressed it:
+
+```js
+annotator.on('annotation-created', (annotation, { cause }) => {
+  if (cause === 'undo') api.restore(annotation)   // it came back: same id as before
+  else api.create(annotation)
+})
+```
+
+**Rules:**
+
+| | |
+| --- | --- |
+| Recorded | Changes by the user and by your code (`add`, `update`, `delete`, `clear`) |
+| Not recorded | `setAnnotations()` and v-model: that is "the data", and it **clears** the history. `load()` clears it too. |
+| A new change after an undo | Drops what could be redone, like in any editor |
+| A change that changed nothing | Not a step (a click on a shape without moving it) |
+| Before-hooks | **Do not run** for undo / redo: they put back states your hooks already allowed. Use `meta.cause` in your events to react. |
+| Read-only / locked | The **user** cannot undo while the viewer is read-only, or when the step touches a locked annotation. `annotator.undo()` from code still works. |
+| Something changed meanwhile | If an annotation of a step was removed or replaced in a way the history did not record, that part is skipped, so undo never brings back or overwrites something it does not know about. |
+
+---
+
+## Styles and the style bar
+
+Every annotation stores its look in `appearance` (see [Annotation types](#annotation-types)). There are two things to change:
+
+**1. An existing annotation:** a normal update. It is one undo step, and hooks and lock rules apply.
+
+```js
+annotator.updateAnnotation(id, { appearance: { strokeColor: '#2563eb', strokeWidth: 4 } })
+```
+
+**2. The look of the next drawings** ("tool styles", like choosing a pen before drawing):
+
+```js
+annotator.setToolStyle('rectangle', { strokeColor: '#2563eb', fillColor: null })  // merged with the current style
+annotator.setToolStyle('rectangle', null)                                        // back to the defaults
+annotator.getToolStyle('text')            // { textColor, fontSize, fontFamily, bold, ... }
+annotator.state.toolStyles.text.fontSize  // reactive
+
+createPdfAnnotator({ toolStyles: { text: { fontSize: 18 }, highlight: { fillColor: '#22c55e' } } })
+annotator.on('tool-style-change', ({ type, appearance }) => localStorage.setItem(`style-${type}`, JSON.stringify(appearance)))
+```
+
+Tool styles are a preference, not data: they are **not** undo steps. Bad values fall back to the defaults, and unknown keys are dropped.
+
+**The style bar** (`<PdfStyleBar>`, shown by the viewer under the toolbar) does both. With an annotation selected it edits that annotation; with a drawing tool active it edits that tool's style (with a reset button). It shows only the controls that fit the type:
+
+| Type | Controls |
+| --- | --- |
+| Rectangle, ellipse | Line color, width, fill color (or none), fill strength, opacity |
+| Arrow | Color, width, arrowhead at start / end, opacity |
+| Freehand | Color, width, opacity |
+| Highlight | Color, strength |
+| Text | Text color, font, size, bold, italic, alignment, background, border, border width, opacity |
+
+- Each change is **one** undo step. The custom color reports when its dialog closes, not on every move.
+- A locked annotation is shown with its style, but the controls are disabled. In a read-only viewer the bar is hidden.
+- Text boxes resize to their new font by themselves. That correction has `meta.source = 'system'` and is not an undo step of its own.
+
+```vue
+<!-- Your palette only (a custom color can still be picked) -->
+<PdfAnnotatorViewer :colors="['#e11d48', '#2563eb', '#111827']" />
+<!-- Starting styles, read once -->
+<PdfAnnotatorViewer :tool-styles="{ rectangle: { strokeColor: '#2563eb' } }" />
+<!-- No style bar, or your own in its place -->
+<PdfAnnotatorViewer :show-style-bar="false" />
+<PdfAnnotatorViewer><template #style-bar="{ annotator, state }">...</template></PdfAnnotatorViewer>
+```
+
+---
+
+## The selection menu
+
+A small dark menu floats next to the selected annotation, with **Color** and **Delete**.
+
+- It sits **below** the annotation, or **above** it when there is no room below. It stays inside the pages area.
+- It hides while you drag, resize, draw or type in a text box, and when the annotation scrolls out of view.
+- **Color** opens a small style panel (‹ Back, Esc or a click outside returns to Color · Delete):
+
+| Type | In the panel |
+| --- | --- |
+| Rectangle, ellipse | Colors, **Stroke** (1–12 px), **Fill** on/off, **Opacity** |
+| Arrow, freehand | Colors, **Stroke**, **Opacity** |
+| Highlight | Colors, **Strength** (Light / Medium / Strong) |
+| Text | Colors, **Size** (− / +), **Opacity** |
+
+- The color is the annotation's main color: the line (rectangles and ellipses with a fill get the same fill), the highlight color, or the text color.
+- **Every change is one undo step.** Sliders show the change live while you drag, but save only when you let go (the arrow keys save each step). Nothing is sent to your events or hooks until then.
+- The panel and the style bar use the same list of values (`src/annotations/styleControls.js`), so they always show the same thing. Everything else (arrowheads, fonts, alignment, borders) stays in the style bar.
+- A locked annotation shows "🔒 Locked" instead of the buttons. In a read-only viewer the built-in menu is hidden.
+
+Three ways to change it:
+
+```vue
+<!-- 1. Off -->
+<PdfAnnotatorViewer :show-selection-menu="false" />
+
+<!-- 2. Your buttons, in our dark box -->
+<PdfAnnotatorViewer>
+  <template #selection-menu="{ annotation, locked, update, remove }">
+    <button :disabled="locked" @click="update({ appearance: { opacity: 0.5 } })">Fade</button>
+    <button :disabled="locked" @click="remove">Delete</button>
+  </template>
+</PdfAnnotatorViewer>
+
+<!-- 3. Your own component; we only place it next to the annotation -->
+<PdfAnnotatorViewer>
+  <template #selection-popover="{ annotation, placement, close }">
+    <MyCommentCard :annotation="annotation" :arrow="placement === 'below' ? 'up' : 'down'" @close="close" />
+  </template>
+</PdfAnnotatorViewer>
+```
+
+What both slots receive:
+
+| Prop | What it is |
+| --- | --- |
+| `annotation` | The selected annotation (read-only) |
+| `locked` | `true` if the user may not change it (locked annotation or read-only viewer) |
+| `readOnly` | The viewer is read-only. Your slot is still shown, so you can show information. |
+| `placement` | `'below'` or `'above'`: where it was placed (to point an arrow) |
+| `update(patch)` | Changes it like the user would: lock rules, before-hooks, one undo step, `source: 'user'`. Returns the Promise of `updateAnnotation` (or `undefined` when refused). |
+| `preview(appearance \| null)` | Shows a look on the page **without saving it** (no event, no undo step), for example while your slider is dragged. Save it once with `update()`, which also ends the preview. It is cleared when the selection changes too. |
+| `remove()` | Deletes it like the user would |
+| `close()` | Deselects it (the menu closes) |
+| `editNote()` | Comments, replacements and insertions: opens the box for editing the text. `false` if it can not be edited. |
+
+A slider of your own, live while dragging and one undo step on release:
+
+```vue
+<template #selection-menu="{ annotation, preview, update }">
+  <input
+    type="range" min="0.1" max="1" step="0.05"
+    :value="annotation.appearance.opacity"
+    @input="preview({ opacity: +$event.target.value })"
+    @change="update({ appearance: { opacity: +$event.target.value } })"
+  />
+</template>
+```
+
+- `#selection-popover` replaces the whole menu, so `#selection-menu` is not used when both are given.
+- Typing in an input inside your slot is safe: Delete, Backspace and Ctrl+Z work in the input and do not touch the annotation.
+- The same props and slots exist on the `<PdfPages>` block: `:selection-menu="false"`, `:colors`, `#selection-menu`, `#selection-popover`.
+
+**Headless: place your own UI.** Without our components, ask the instance where the annotation is:
+
+```js
+annotator.getAnnotationRect('a1')
+// { pageNumber: 1, left: 420, top: 310, right: 560, bottom: 380, width: 140, height: 70, visible: true }
+// or null (unknown id, page not shown, nothing renders the instance)
+
+// Follow it as the user scrolls or zooms (at most once per frame, only when it moved)
+const stop = annotator.trackAnnotationRect(() => annotator.state.selectedId, (rect) => {
+  if (!rect?.visible) return hideMyMenu()
+  showMyMenuAt(rect.left, rect.bottom + 8)
+})
+stop() // when you no longer need it (destroy() also stops it)
+```
+
+The numbers are window pixels, like `element.getBoundingClientRect()`, so they fit a `position: fixed` element directly.
+
+---
+
+## Before-hooks
+
+Events tell you **after** something happened. Hooks let you **decide before**: allow it, change it, cancel it, or wait for your server first.
+
+```js
+// Only the author may delete their markup in the interface
+annotator.addHook('before-delete', (annotation, { source, user }) => {
+  if (source === 'user' && annotation.author?.id !== user?.id) return false
+})
+
+// Save to the server first; cancel if that fails; store the server id
+annotator.addHook('before-create', async (annotation) => {
+  const response = await fetch('/api/markups', { method: 'POST', body: JSON.stringify(annotation) })
+  if (!response.ok) return false
+  annotation.custom.serverId = (await response.json()).id
+})
+
+// Keep moves inside the right half of the page
+const remove = annotator.addHook('before-update', (next, { previous, patch }) => {
+  next.geometry.x = Math.max(next.geometry.x, 0.5)
+})
+remove() // take the hook away again
+```
+
+| Hook | First argument | Context (second argument) |
+| --- | --- | --- |
+| `before-create` | the new annotation (a copy, with its id) | `{ source, user }` |
+| `before-update` | the annotation **after** the change | `{ source, user, previous, patch }` |
+| `before-delete` | the annotation (a copy) | `{ source, user }` |
+
+What a hook returns:
+
+| Return | Effect |
+| --- | --- |
+| `false` | Cancel the change. The method resolves with `null` (`false` for delete). No events fire. |
+| an annotation object | Use it instead (validated again; invalid means nothing happens). |
+| nothing / anything else | Go ahead, keeping any changes you made to the argument. |
+| a Promise of the above | The change waits for it. |
+
+Rules:
+
+- Hooks run for changes by the **user** and by **your code** (`api`). Check `source` to treat them differently, for example to block only the user.
+- They do **not** run for `setAnnotations()` or v-model updates: replacing the list means "this is the data".
+- Several hooks of one kind run in the order they were added; each gets the previous one's result. The first `false` stops the chain.
+- `before-update` cannot change `id`, `type`, `pageNumber` or `createdAt`.
+- `clearAnnotations()` asks `before-delete` once per annotation; the refused ones stay.
+- A hook that throws or rejects **cancels** the change and emits `error` with `code: 'hook-failed'`.
+- With an async hook, the change and its events happen when the hook finishes, still with the original `source`. Until then the interface shows the old state (a new shape appears when the hook is done). If the annotation is deleted while an update waits, the update is dropped. `destroy()` drops every pending change.
+- Hooks complement the user lock rules (`readOnly`, locked annotations); they run after them.
+
+---
+
+## Choosing the tools
+
+Show only the tools your workflow needs, in the order you want:
+
+```vue
+<PdfAnnotatorViewer :tools="['select', 'rectangle', 'text-select', 'comment']" />
+```
+```js
+createPdfAnnotator({ tools: ['select', 'arrow', 'comment'] })
+annotator.setTools(['select', 'highlight'])   // change later; null = all again
+annotator.state.tools                          // ['select', 'highlight']
+```
+
+| Rule | Why |
+| --- | --- |
+| Tools left out have no button, and `setTool()` refuses them (`false`) | So they cannot be reached another way |
+| `'select'` is always included (added first if you leave it out) | Without it nothing could be selected, moved or deleted |
+| Code-only tools (`'highlight'`, `'underline'`, `'strikeout'`, `'replace'`, `'insert'`) get a button when you list them | A one-click marker in your toolbar |
+| Unknown ids are ignored, with a console warning | A typo does not break the toolbar |
+| If the active tool is left out, the Select tool becomes active | |
+| Default `null`: every toolbar tool, and `setTool()` accepts the code-only ones too | Today's behavior |
+
+- It controls **tools** (making new annotations), not what is shown: existing annotations of every type still appear, can be selected, edited (a comment's note too) and deleted. The Select text menu still offers all its buttons.
+- The viewer's `:tools` can change at any time (compared by content, so an inline array is fine). `<PdfToolbar>` follows `state.tools`, so it works the same with building blocks.
+
+---
+
+## Annotation types
+
+Every annotation is plain JSON: `{ schemaVersion, id, type, pageNumber, geometry, appearance, content?, author, createdAt, updatedAt, readOnly, custom }`.
+All positions are **fractions of the page** (0 to 1), so they survive zoom, resize and layout changes. Every type has a bounding box `geometry: { x, y, width, height }`; some add more:
+
+| `type` | Extra `geometry` | `content` | `appearance` (defaults) |
+| --- | --- | --- | --- |
+| `rectangle`, `ellipse` | – | – | `strokeColor '#e11d48'`, `strokeWidth 2`, `fillColor '#e11d48'`, `fillOpacity 0.08`, `opacity 1` |
+| `arrow` | `points: [start, end]` | – | `strokeColor`, `strokeWidth 2`, `opacity`, `startStyle 'none'`, `endStyle 'arrow'` (`'none' \| 'arrow'`) |
+| `freehand` | `points: [{x, y}, ...]` | – | `strokeColor`, `strokeWidth 3`, `opacity` |
+| `highlight` | `rects: [{x, y, width, height}, ...]` (one per line) | `{ quote }` (the highlighted words) | `fillColor '#facc15'`, `fillOpacity 0.45`, `opacity` |
+| `underline` | `rects` (like a highlight) | `{ quote }` | `strokeColor '#2563eb'` (the line), `opacity 1` |
+| `strikeout` | `rects` (like a highlight) | `{ quote }` | `strokeColor '#e11d48'` (the line), `opacity 1` |
+| `replace` | `rects` (the old words, like a strikeout) | `{ quote, text }` (old words, new words) | `strokeColor '#e11d48'` (line and tag), `opacity 1` |
+| `insert` | a **spot** on a line of text: give `{ x, y, height }` (`height` = the line's; optional); stored with `width: 0` | `{ text, before, after }` (the new words, and up to 3 words on each side) | `strokeColor '#2563eb'` (caret and tag), `opacity 1` |
+| `text` | – | `{ text, autoSize }` | `textColor '#000000'`, `fontSize 14` (PDF points), `fontFamily 'sans' \| 'serif' \| 'mono'`, `bold`, `italic`, `textAlign`, `fillColor null` (background), `strokeColor null` (border), `strokeWidth 1`, `opacity` |
+| `comment` | a **point**: give `{ x, y }` (the pin's tip); stored as `{ x, y, width: 0, height: 0 }` | `{ text }` (the note) | `fillColor '#f59e0b'` (the pin; never `null`), `opacity 1` |
+
+- For `arrow`, `freehand` and `highlight`, the box is **derived** from the points / rects. To move or scale one from code, patch the box and the points follow: `updateAnnotation(id, { geometry: { x: 0.4 } })`.
+- `text.autoSize: true` means the box grows with the text (made by a click); `false` means a fixed width where text wraps (made by dragging, or after resizing). The height always follows the text.
+- Marks and corrections on **turned text** (a page stored rotated, or a sideways label) also have `geometry.rotation`: `90`, `180` or `270`, clockwise. It is left out for normal text. From code, give it to draw the line / tag along such text.
+- **Colors** must be real CSS colors: `#e11d48`, `red`, `rgb(...)`, `hsl(...)`, `oklch(...)`, or your own `var(--brand)`. Anything else (such as `url(...)`, which would make every reader's browser contact that address) falls back to the default. `strokeWidth` is limited to 100 and `fontSize` to 1000.
+- Unknown appearance keys are dropped and invalid values fall back to the default; use `custom` for your own data.
+- A comment pin has the same size on screen at every zoom (28 px), like a map marker. It is moved, never resized.
+
+**In the interface:**
+
+| Tool | Draw | Select tool |
+| --- | --- | --- |
+| Arrow | drag from tail to tip | click the line; drag an end to re-aim, the line to move |
+| Freehand | draw; the line is smoothed and simplified | click on the stroke; move, 8 handles scale it |
+| Select text | drag across words (several lines or pages). A menu appears **above** them (below when there is no room): **Highlight · Underline · Strikeout · Replace**. A mark is made per page, each one undo step. Esc, another tool or a click elsewhere = nothing made. It works on the PDF's text only: empty space (or a scanned page without text) does nothing. | click on the words to select a mark, Delete to remove. Marks do not move. |
+| *(code only)* `setTool('highlight')`, `setTool('underline')`, `setTool('strikeout')` | drag across words: marked at once, no menu (one mark per page, each one undo step). Text only: empty space does nothing. The style bar shows that mark's color. | |
+| Select text, a click *between* words | a small caret appears with one button: **Insert text**. See [Correcting text](#correcting-text-replace-and-insert). | click the tag, caret or old words to select; double-click, or Edit, to change the new text. Not moved or resized. |
+| *(code only)* `setTool('replace')`, `setTool('insert')` | drag across words / click between words: the box for the new text opens at once | |
+| Text | click (box grows) or drag (fixed width), then type. Enter = new line; Esc, Ctrl/Cmd+Enter or click outside = done. Empty = not created. | double-click to edit (emptying deletes it); left/right handles set the width; with the Text tool, a click on a text edits it |
+| Comment | click: a pin appears and a box asks for the note. Enter or Save = create it (one undo step); Shift+Enter = new line; Esc or Cancel = nothing created; click outside = save (an empty note creates nothing). | click to select (the menu shows the note with Edit · Color · Delete); drag to move; double-click, or Edit, to change the note. With the Comment tool, a click on a pin edits it. |
+
+---
+
+## Selecting text: highlight, underline, strikeout
+
+With the **Select text** tool, the user selects words and then chooses what to do with them:
+
+```
+  ┌──────────────────────────────────────────────────────┐
+  │ 🖍 Highlight   U Underline   S Strikeout   ⇄ Replace │
+  └──────────────────────────────────────────────────────┘
+        Viewer Features
+```
+
+- Nothing is created until a button is clicked. Each page of the selection gets its own mark (and undo step).
+- It works on the PDF's **text only**: dragging on empty space, or on a scanned page without text, does nothing. (To mark an area, draw a rectangle.)
+- The marks use their tool styles: with the Select text tool active, the style bar shows the color of each (`setToolStyle('underline', { strokeColor: '#16a34a' })` from code).
+- Underline and strikeout lines follow the text size, so they zoom with the page.
+
+**One mark, no menu.** For a "marker" button in your own toolbar, use one of the code-only tools. The words are marked as soon as the drag ends:
+
+```js
+annotator.setTool('underline')   // or 'highlight', 'strikeout'
+annotator.setToolStyle('underline', { strokeColor: '#16a34a' })   // optional: its color
+```
+
+These tools are not in our toolbar, and they also work on text only.
+
+Your own buttons in the same menu:
+
+```vue
+<PdfAnnotatorViewer>
+  <template #text-selection-menu="{ text, pages, highlight, strikeout, close }">
+    <button @click="highlight()">Highlight</button>
+    <button @click="strikeout()">Delete this</button>
+    <button @click="translate(text); close()">Translate</button>
+  </template>
+</PdfAnnotatorViewer>
+```
+
+| Slot prop | What it is |
+| --- | --- |
+| `text` | The selected words |
+| `pages` | `[{ pageNumber, quote, rects, rotation }]`: what was selected on each page |
+| `highlight()` · `underline()` · `strikeout()` | Make that mark (one per page) and close. Resolves with the new annotations (`null` where a hook refused). |
+| `replace(text?)` | Replace the words: with `text` at once, without it our box asks. Resolves with the new annotations (`[]` when cancelled). |
+| `close()` | Drop the selection; nothing is made |
+
+---
+
+## Correcting text: replace and insert
+
+Two annotations that say exactly what to change. They do **not** change the PDF file: they are instructions for whoever edits the document.
+
+| | Replace text | Insert text |
+| --- | --- | --- |
+| Meaning | "put this instead" | "add this here" |
+| With **Select text** | select words, click **Replace**, type | click between two words, click **Insert text**, type |
+| From code (box opens at once) | `annotator.setTool('replace')` | `annotator.setTool('insert')` |
+| On the page | a line through the old words, the new ones in a tag above | a caret between the words, the new ones in a tag below |
+| `content` | `{ quote: 'colour', text: 'color' }` | `{ text: 'very', before: 'this is', after: 'good' }` |
+
+- In the box: Enter or Save = create (one undo step); Shift+Enter = new line; Esc or Cancel = nothing created; a click outside saves (an empty box creates nothing).
+- A click inside a word means the nearest end of that word.
+- A replacement **across pages**: the new text goes on the first page, and the words on the next pages become strikeouts in the same color (one undo step per page).
+- A long new text is cut with "…" in its tag. Hovering the tag, selecting it, or the annotation list shows more; read-only viewers can select it too.
+
+From your own code:
+
+```js
+await annotator.addAnnotation({
+  type: 'replace',
+  pageNumber: 1,
+  geometry: { rects: [{ x: 0.1, y: 0.2, width: 0.08, height: 0.016 }] },
+  content: { quote: 'colour', text: 'color' },
+})
+
+// A list of corrections for the author
+const corrections = annotator.getState().annotations
+  .filter((a) => a.type === 'replace' || a.type === 'insert')
+  .map((a) => a.type === 'replace'
+    ? `p.${a.pageNumber}: "${a.content.quote}" -> "${a.content.text}"`
+    : `p.${a.pageNumber}: add "${a.content.text}" after "${a.content.before}"`)
+```
+
+Your own buttons after a click between words:
+
+```vue
+<PdfAnnotatorViewer>
+  <template #text-insert-menu="{ before, after, insert, close }">
+    <button @click="insert(',')">Add comma</button>  <!-- at once -->
+    <button @click="insert()">Add text…</button>     <!-- our box asks -->
+  </template>
+</PdfAnnotatorViewer>
+```
+
+If you replace `#text-selection-menu` but not `#text-insert-menu`, a click between words offers nothing: your menu decides what is available.
+
+---
+
+## Comments
+
+The library gives you **single comments**: a pin on the page with a short note. **Replies, Open/Resolved and notifications are not built in**: they belong to your app (your users, your server). Link them with `custom`:
+
+```js
+// Keep your own thread id on the pin
+annotator.addHook('before-create', async (annotation) => {
+  if (annotation.type !== 'comment') return
+  const thread = await api.createThread({ note: annotation.content.text })
+  annotation.custom.threadId = thread.id // saved with the pin
+})
+```
+
+```vue
+<!-- Show YOUR thread next to the selected pin -->
+<PdfAnnotatorViewer>
+  <template #selection-popover="{ annotation, close, editNote }">
+    <MyThread v-if="annotation.type === 'comment'" :thread-id="annotation.custom.threadId" @close="close" />
+    <MyMenu v-else :annotation="annotation" />
+  </template>
+</PdfAnnotatorViewer>
+```
+
+```js
+// Your own comment list: click = go to the pin
+annotator.scrollToAnnotation(comment.id) // goes to its page, centers it, selects it
+```
+
+- `custom` is any JSON you like. It is saved, copied and returned with the annotation, and never changed by the library.
+- `scrollToAnnotation(id, { select: false })` only scrolls. It returns a Promise: `true` when the annotation is on screen. The annotation list uses it too, so a click there centers the annotation.
+- In a read-only viewer, selecting a comment still shows its note, so reviewers can read it.
+
+---
+
+## Thumbnails
+
+Images of pages, for your own page picker, annotation list, report or email. Annotations are **not** drawn on them.
+
+**Option A: managed URL (simplest, no leaks).** The library revokes the URL when the document is replaced or the instance is destroyed:
+
+```js
+const thumb = await annotator.createThumbnailUrl({ pageNumber: 1, maxWidth: 160 })
+img.src = thumb.url
+img.width = thumb.width       // CSS size; the bitmap is sharper (pixelRatio)
+img.height = thumb.height
+
+// Optional: the image left your UI earlier than that
+thumb.revoke()
+```
+
+**Option B: raw Blob (you own the URL).** For uploading, caching in IndexedDB, or your own URL handling:
+
+```js
+const thumb = await annotator.renderThumbnail({ pageNumber: 1, maxWidth: 160 })
+const url = URL.createObjectURL(thumb.blob)
+// ...you must call URL.revokeObjectURL(url) when the image is removed,
+// when the document is replaced (listen to 'document-loading') and on teardown.
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `pageNumber` | *(required)* | 1-based, like the rest of the API |
+| `maxWidth` / `maxHeight` | `maxWidth: 132` when neither is given | The page is scaled to fit **inside** this box, keeping its proportions. Give both to fit mixed portrait / landscape pages into equal slots. |
+| `pixelRatio` | screen ratio, at most `2` | Bitmap pixels per CSS pixel. The bitmap's longest side is capped at 2048 px. |
+| `type` | `'image/png'` | `'image/png' \| 'image/jpeg' \| 'image/webp'`. The result's `type` is what the browser really produced. |
+| `quality` | `0.85` | 0–1, for jpeg / webp only |
+| `signal` | | An `AbortSignal`. Abort when the thumbnail scrolls out of view; a request still waiting never renders. |
+
+**Result:** `{ pageNumber, blob, type, width, height, pixelWidth, pixelHeight }` (+ `url`, `revoke()` for `createThumbnailUrl`). `width`/`height` are the display size in CSS pixels.
+
+**Built in:**
+- **Cache.** The same page with the same options returns the stored image (same Blob) instantly. Up to 100 per document; the least recently used are dropped first.
+- **Queue.** At most 2 pages render at once, so requesting every page at once is safe.
+- **Cancelling.** Your `signal` rejects with its reason (a `DOMException` named `AbortError`, like `fetch()`). Replacing the document rejects pending requests with code `document-changed`, and `destroy()` rejects them with `destroyed`.
+
+```js
+// Lazy thumbnails in a long list
+const controller = new AbortController()
+annotator.createThumbnailUrl({ pageNumber: n, maxWidth: 120, maxHeight: 160, signal: controller.signal })
+  .then((thumb) => (img.src = thumb.url))
+  .catch((error) => { if (error.name !== 'AbortError') console.error(error) })
+// scrolled away before it finished:
+controller.abort()
+```
+
+---
+
+## Errors
+
+Every error has a stable **`code`**. Branch on the code, never on the message: messages may be reworded (or you may want your own text), codes will not change.
+
+```js
+annotator.on('error', ({ code, message, status }) => {
+  switch (code) {
+    case 'not-found':         return showUploadAgain()
+    case 'access-denied':     return redirectToLogin()          // status 401 / 403
+    case 'network-error':     return toast('Check your connection')
+    case 'invalid-pdf':       return toast('That file is not a PDF')
+    case 'password-required': return askForPassword()      // the load waits: see Password-protected PDFs
+    default:                  return toast(message)
+  }
+})
+```
+
+**On the `error` event** (`{ code, message, error, ... }`; `error` is the original error, for logs):
+
+| `code` | When | Extra fields |
+| --- | --- | --- |
+| `not-found` | The server answered 404 (or 410) | `status` |
+| `access-denied` | The server answered 401 or 403 | `status` |
+| `network-error` | No answer: offline, server down, unknown host, or blocked by CORS | |
+| `invalid-pdf` | The data is not a PDF, or it is damaged | |
+| `password-required` | The PDF is password protected. Not a failure: the load waits for `submitPassword()` | |
+| `password-incorrect` | The password given was wrong. The load waits for another `submitPassword()` | |
+| `worker-mismatch` | The PDF.js worker file has another version | |
+| `file-unreadable` | The browser could not read a chosen `File` | |
+| `load-failed` | Opening failed for another reason (another HTTP status, unknown error) | `status` when there is one |
+| `invalid-options` | `src` / `load()` got something unusable | |
+| `render-failed` | A page could not be drawn | `pageNumber` |
+| `hook-failed` | A before-hook threw or rejected; the change was cancelled | `hook` |
+
+When opening fails, `load()` resolves `false` and `state.errorMessage` holds the message as well. (The two password codes are the exception: nothing failed yet, and `state.errorMessage` stays empty.)
+
+**On errors that methods throw or reject with** (`PdfAnnotatorError`, e.g. from `renderThumbnail()`):
+
+| `code` | When |
+| --- | --- |
+| `no-document` | No PDF is open (still loading, failed, or none given) |
+| `invalid-page` | Page number not an integer from 1 to the page count |
+| `invalid-options` | An option has a wrong type or value |
+| `document-changed` | The document was replaced or closed while the work was running |
+| `destroyed` | The instance was destroyed |
+| `render-failed` | PDF.js could not draw the page (see `error.cause`) |
+
+```js
+import { PdfAnnotatorError, ERROR_CODES } from 'vue-pdf-annotator'
+// ERROR_CODES: every code with a one-line description
+```
+
+---
+
+## Saved data and versions
+
+Every annotation carries **`schemaVersion`** (today `1`, exported as `SCHEMA_VERSION`). Save annotations exactly as you get them, one by one or as a list, and give them back later: the library reads the version and handles the rest.
+
+| Loaded data | What happens |
+| --- | --- |
+| Current version | Used as is |
+| Older version, or no `schemaVersion` (saved before versions existed, including the first flat format `{ x, y, width, height, color }`) | **Upgraded automatically**, step by step. Exports then carry the current version. |
+| A **newer** version (saved by a later release) | **Not loaded**, with one console warning asking to update the library, instead of being shown wrongly. `addAnnotation()` resolves `null`; lists skip it. |
+| An invalid version (not a whole number ≥ 0) | Not loaded, with a warning |
+
+The version is on **each** annotation, not around the list, because annotations are often stored one per row (for example from the `annotation-created` event). Updates and hooks cannot change it.
+
+---
+
+## Building blocks
+
+The full viewer is made of these parts. Use them in your own layout, around your own instance:
+
+```vue
+<script setup>
+import { createPdfAnnotator, provideAnnotator, PdfPages, PdfThumbnails, PdfToolbar } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: { id: '7', name: 'Ana' } }))
+</script>
+
+<template>
+  <PdfToolbar />
+  <div style="display: flex; height: 600px">
+    <PdfPages style="flex: 1" />
+    <PdfThumbnails style="width: 160px" />   <!-- on the right -->
+  </div>
+</template>
+```
+
+| Component | What it is |
+| --- | --- |
+| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`) and `colors`. Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`. Exposes `scrollToPage(n)`. |
+| `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
+| `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
+| `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
+| `<PdfStyleBar>` | Colors, widths and fonts for the selected annotation, or for the next drawing. Prop `colors` (your palette). See [Styles](#styles-and-the-style-bar). |
+| `<PdfAnnotationList>` | All annotations by page: click to select and jump, trash button to delete. Event `select(annotation)`. |
+
+**Giving them the instance.** Either pass it to each block (`<PdfPages :annotator="annotator" />`), or call `provideAnnotator(annotator)` once in a parent's `setup()` and leave the prop out. The prop wins when both exist. A block without an instance throws a clear error. The instance is read once, when the block is created.
+
+**Sizes.** `<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>` and `<PdfAnnotationList>` fill their box and scroll inside it, so give them (or their parent) a height.
+
+**Themes.** On its own, each block takes `theme="light | dark | amber"`. Inside `<PdfAnnotatorViewer>` they use the viewer's theme. All colors are CSS variables (`--pdfpv-accent`, ...) you can override on `.pdfpv-root`.
+
+**Everything goes through the instance.** The blocks have no special access: what they do, you can do with `annotator.state` and the methods. Their changes are reported with `source: 'user'`, and lock rules and before-hooks apply to them. So you can replace any block with your own (for example your own toolbar) and the rest keeps working.
+
+`useAnnotator()` is exported too, for your own components: `const annotator = useAnnotator()` returns the provided instance.
+
+---
+
+## Viewer slots
+
+Keep the full viewer and replace **one part** of it. Leave a slot out and the built-in part stays.
+
+```vue
+<PdfAnnotatorViewer src="/file.pdf" v-model:annotations="annotations">
+  <!-- your own toolbar -->
+  <template #toolbar="{ annotator, state }">
+    <button @click="annotator.setTool('arrow')">Arrow</button>
+    Page {{ state.currentPage }} / {{ state.totalPages }}
+  </template>
+
+  <!-- your own row in the annotation list -->
+  <template #annotation-item="{ annotation, label, snippet, selected, locked, select, remove }">
+    <div :class="{ active: selected }" @click="select">
+      {{ annotation.author?.name }} added a {{ label }} on page {{ annotation.pageNumber }}
+      <small v-if="snippet">{{ snippet }}</small>
+      <button :disabled="locked" @click.stop="remove">Remove</button>
+    </div>
+  </template>
+
+  <!-- your own messages -->
+  <template #loading>Opening your proof…</template>
+  <template #error="{ message }">Couldn't open the file. {{ message }}</template>
+  <template #empty-annotations>No comments yet.</template>
+</PdfAnnotatorViewer>
+```
+
+| Slot | Replaces | Slot props |
+| --- | --- | --- |
+| `#header-actions` | (adds) buttons on the right of the header | |
+| `#toolbar` | the whole toolbar | `{ annotator, state }` |
+| `#style-bar` | the style bar (not shown while read-only) | `{ annotator, state }` |
+| `#sidebar` | the whole left panel (thumbnails / outline) | `{ annotator, state }` |
+| `#annotation-panel` | the whole right panel | `{ annotator, state }` |
+| `#annotation-item` | one row of the annotation list (our `<li>` and its selected style stay around it) | `{ annotation, selected, locked, label, icon, snippet, select(), remove() }` |
+| `#empty-annotations` | the list's "No annotations yet" | `{ readOnly }` |
+| `#loading` | the "Loading PDF…" message | |
+| `#password-prompt` | the box asking for a [protected PDF's password](#password-protected-pdfs) | `{ incorrect, submit(password), cancel() }` |
+| `#error` | the error message (and the "Enter password" button after a cancelled password) | `{ message, passwordCancelled, retryPassword() }` |
+| `#empty` | "No PDF selected." | |
+| `#selection-menu` | the buttons of the menu next to the selected annotation (our box stays) | see [Selection menu](#the-selection-menu) |
+| `#selection-popover` | the whole menu next to the selected annotation (we only place it) | see [Selection menu](#the-selection-menu) |
+| `#text-selection-menu` | the buttons of the menu over selected text (Select text tool; our box stays) | `{ text, pages, highlight(), underline(), strikeout(), replace(text?), close() }` |
+| `#text-insert-menu` | the button after a click between words (Select text tool; our box stays) | `{ pageNumber, before, after, insert(text?), close() }` |
+
+- `annotator` is the instance and `state` is `annotator.state`, so your content can show anything and call any method.
+- `annotation` in `#annotation-item` is read-only. Use `select()` and `remove()`, or the instance's methods. `remove()` follows the same rules as the trash button (lock rules and before-hooks apply).
+- The header buttons still show and hide a replaced `#sidebar` / `#annotation-panel`.
+- To build your own panel quickly, put a building block in the slot: `<template #sidebar><PdfThumbnails :width="100" /></template>`. Blocks inside the viewer find its instance and theme by themselves.
+
+---
+
+## TypeScript
+
+The library is written in JavaScript and ships hand-written types in `src/index.d.ts`. They give autocomplete and hover docs in `.ts`, `.js` and `.vue` files, and in TypeScript they catch mistakes before the code runs:
+
+```ts
+import { createPdfAnnotator, type Annotation, type PdfAnnotatorErrorEvent } from 'vue-pdf-annotator'
+
+const annotator = createPdfAnnotator({ src: '/file.pdf', layoutMode: 'facing' })
+
+annotator.on('annotation-created', (annotation, meta) => {
+  if (annotation.type === 'text') annotation.content.text   // narrowed to a text annotation
+})
+annotator.on('*', (name, payload) => {
+  if (name === 'zoom-change') payload.scale                 // narrowed by the event name
+})
+
+annotator.on('annotation-create', () => {})   // ✗ error: unknown event
+annotator.setTool('laser')                    // ✗ error: unknown tool
+annotator.state.currentPage = 3               // ✗ error: state is read-only
+const a: Annotation = annotator.addAnnotation(input) // ✗ error: it returns a Promise
+```
+
+Components are typed too: props, `@event` handlers, slot props and template refs.
+
+```vue
+<script setup lang="ts">
+const viewer = ref<InstanceType<typeof PdfAnnotatorViewer> | null>(null)
+viewer.value?.instance.goToPage(2)
+</script>
+
+<template>
+  <PdfAnnotatorViewer ref="viewer" src="/file.pdf" @page-change="(page) => page + 1">
+    <template #annotation-item="{ annotation, label, select }">...</template>
+  </PdfAnnotatorViewer>
+</template>
+```
+
+Useful type names:
+
+| Type | What it is |
+|---|---|
+| `PdfAnnotator` | The instance |
+| `PdfAnnotatorOptions` | What `createPdfAnnotator()` accepts |
+| `PdfAnnotatorState` | `annotator.state` |
+| `Annotation` | A stored annotation: a union of the six types, narrowed by `type` (`TextAnnotation`, `ArrowAnnotation`...) |
+| `AnnotationInput` / `AnnotationPatch` | What `addAnnotation()` / `updateAnnotation()` accept |
+| `PdfSource` | Anything `src` / `load()` accept |
+| `PdfAnnotatorEventMap` / `EventName` / `EventMeta` | Every event with its payload |
+| `HookMap` / `HookName` | The before-hooks with their arguments |
+| `ErrorCode` / `PdfAnnotatorErrorEvent` | Error codes and the `error` payload |
+| `ThumbnailOptions` / `Thumbnail` / `ThumbnailUrl` | Thumbnails |
+| `PdfAnnotatorViewerProps` / `PdfAnnotatorViewerSlots` / `PdfAnnotatorViewerExposed` | The viewer |
+
+**Keeping them correct.** `npm run typecheck` does two things:
+
+1. Compiles `types-test/` (example code, with lines that **must** fail marked `@ts-expect-error`) against the types.
+2. Runs `scripts/check-types.mjs`, which compares the types with the real code: event names, error codes, hooks, tools, layouts, themes, annotation types and appearances, the instance's methods, every component's props and exposed methods, and the exports. If someone adds an error code or a prop and forgets the types, it fails and says what is missing.
+
+---
+
+## Not done yet (next steps)
+
+- More events (`page-rendered`, `annotation-hover`).
+- A "pending" look for shapes waiting on an async hook (today they appear when the hook is done).
+- Grouping several code changes into one undo step.

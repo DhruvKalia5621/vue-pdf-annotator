@@ -1,0 +1,28 @@
+# Installed packages (npm install brings them back)
+node_modules/
+
+# Build output (npm run build, npm run build:playground)
+dist/
+dist-playground/
+
+# Packages made by npm pack
+*.tgz
+
+# Logs
+*.log
+
+# Private settings and passwords
+.env
+.env.*
+!.env.example
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Private working notes
+NOTES.md
+
+# Large PDFs for the playground (npm run make:large-pdf makes large-sample.pdf)
+public/sample-drawings.pdf
+public/large-sample.pdf

@@ -1,0 +1,1184 @@
+// src/index.d.ts
+// ---------------------------------------------------------------------------
+// TYPE DEFINITIONS for everything src/index.js exports.
+//
+// The library itself is JavaScript; this file only DESCRIBES it, so editors
+// can offer autocomplete, show docs on hover and catch mistakes (in .ts files,
+// and in .js / .vue files too in editors like VS Code).
+//
+// KEEP IN SYNC: when the public API changes, change this file as well.
+// `npm run typecheck` checks it: it compiles types-test/ against it, and
+// compares its lists (events, error codes, tools...) with the real code.
+// ---------------------------------------------------------------------------
+import type { AllowedComponentProps, App, ComponentCustomProps, Plugin, VNodeProps } from 'vue'
+
+// ===========================================================================
+// Small shared types
+// ===========================================================================
+
+/** Who caused a change. See SOURCES. */
+export type EventSource = 'user' | 'api' | 'sync' | 'system'
+
+/** Color themes of the built-in components. */
+export type Theme = 'light' | 'dark' | 'amber'
+
+/** Page layouts. */
+export type LayoutMode = 'single' | 'continuous' | 'facing' | 'continuous-facing'
+
+/**
+ * The tools (setTool ids).
+ * 'text-select': select words (text only), then choose Highlight / Underline / Strikeout / Replace;
+ *   or click between two words, then Insert text.
+ * 'highlight' | 'underline' | 'strikeout': mark the selected words at once, no menu.
+ * 'replace': select words, then type the new ones. 'insert': click between words, then type.
+ *   Text only. These five are not shown in the toolbar: for code (setTool).
+ */
+export type ToolId =
+  | 'select' | 'rectangle' | 'ellipse' | 'arrow' | 'freehand'
+  | 'text-select' | 'highlight' | 'underline' | 'strikeout' | 'replace' | 'insert'
+  | 'text' | 'comment'
+
+/** How the zoom is chosen: a number ('custom') or fitted to the visible area. */
+export type ZoomMode = 'custom' | 'fit-width' | 'fit-page'
+
+/** A zoom value: a number (1 = 100%, limited to 0.25-4) or a fit mode. */
+export type ZoomValue = number | 'fit-width' | 'fit-page'
+
+/** The person using the viewer. Becomes `author` of what they draw. */
+export interface PdfAnnotatorUser {
+  id: string | number
+  name?: string
+  [key: string]: unknown
+}
+
+// ===========================================================================
+// Annotations
+// ===========================================================================
+
+export type AnnotationType = 'rectangle' | 'ellipse' | 'arrow' | 'freehand' | 'highlight' | 'underline' | 'strikeout' | 'replace' | 'insert' | 'text' | 'comment'
+
+/** A point, as fractions of the page (0 to 1). */
+export interface Point {
+  x: number
+  y: number
+}
+
+/** A box, as fractions of the page (0 to 1). */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Which way words are turned on the page, clockwise: on pages stored rotated, or text written sideways. Left out = 0. */
+export type TextRotation = 0 | 90 | 180 | 270
+
+/** Stored as `author` (the id is always a string). */
+export interface AnnotationAuthor {
+  id: string
+  name: string
+}
+
+export interface ShapeAppearance {
+  strokeColor: string
+  strokeWidth: number
+  /** null = no fill */
+  fillColor: string | null
+  fillOpacity: number
+  opacity: number
+}
+
+export type LineEndStyle = 'none' | 'arrow'
+
+export interface ArrowAppearance {
+  strokeColor: string
+  strokeWidth: number
+  opacity: number
+  startStyle: LineEndStyle
+  endStyle: LineEndStyle
+}
+
+export interface StrokeAppearance {
+  strokeColor: string
+  strokeWidth: number
+  opacity: number
+}
+
+export interface HighlightAppearance {
+  fillColor: string | null
+  fillOpacity: number
+  opacity: number
+}
+
+/** A comment pin: its color (never none) and opacity. */
+export interface CommentAppearance {
+  fillColor: string
+  opacity: number
+}
+
+/** Underline, strikeout, replace and insert: the color of the line / caret and tag, and opacity. */
+export interface TextMarkAppearance {
+  strokeColor: string
+  opacity: number
+}
+
+export type FontFamily = 'sans' | 'serif' | 'mono'
+export type TextAlign = 'left' | 'center' | 'right'
+
+export interface TextAppearance {
+  textColor: string
+  /** In PDF points: text grows with zoom like the page. */
+  fontSize: number
+  fontFamily: FontFamily
+  bold: boolean
+  italic: boolean
+  textAlign: TextAlign
+  /** Background; null = none. */
+  fillColor: string | null
+  /** Border; null = none. */
+  strokeColor: string | null
+  strokeWidth: number
+  opacity: number
+}
+
+/** The appearance of each annotation type. */
+export interface AppearanceMap {
+  rectangle: ShapeAppearance
+  ellipse: ShapeAppearance
+  arrow: ArrowAppearance
+  freehand: StrokeAppearance
+  highlight: HighlightAppearance
+  underline: TextMarkAppearance
+  strikeout: TextMarkAppearance
+  replace: TextMarkAppearance
+  insert: TextMarkAppearance
+  text: TextAppearance
+  comment: CommentAppearance
+}
+
+/** The look of NEW annotations, per type (see setToolStyle). */
+export type ToolStyles = { [T in AnnotationType]: AppearanceMap[T] }
+
+/** Payload of `tool-style-change`. Check `type` to narrow `appearance`. */
+export type ToolStyleChange = { [T in AnnotationType]: { type: T; appearance: AppearanceMap[T] } }[AnnotationType]
+
+/** Fields every annotation has. */
+export interface AnnotationBase {
+  /** Format version of this object (see SCHEMA_VERSION). */
+  schemaVersion: number
+  id: string
+  type: AnnotationType
+  /** 1-based. */
+  pageNumber: number
+  author: AnnotationAuthor | null
+  /** ISO 8601 date. */
+  createdAt: string
+  /** ISO 8601 date. */
+  updatedAt: string
+  /** true = the USER cannot move, resize, edit or delete it (code still can). */
+  readOnly: boolean
+  /** Your own data: stored and returned, never touched. Must be JSON. */
+  custom: Record<string, unknown>
+}
+
+export interface RectangleAnnotation extends AnnotationBase {
+  type: 'rectangle'
+  geometry: Box
+  appearance: ShapeAppearance
+}
+
+export interface EllipseAnnotation extends AnnotationBase {
+  type: 'ellipse'
+  geometry: Box
+  appearance: ShapeAppearance
+}
+
+export interface ArrowAnnotation extends AnnotationBase {
+  type: 'arrow'
+  /** The box is derived from the two points [start, end]. */
+  geometry: Box & { points: [Point, Point] }
+  appearance: ArrowAppearance
+}
+
+export interface FreehandAnnotation extends AnnotationBase {
+  type: 'freehand'
+  /** The box is derived from the points. */
+  geometry: Box & { points: Point[] }
+  appearance: StrokeAppearance
+}
+
+export interface HighlightAnnotation extends AnnotationBase {
+  type: 'highlight'
+  /** One rect per line of text; the box is their union. */
+  geometry: Box & { rects: Box[]; rotation?: TextRotation }
+  appearance: HighlightAppearance
+  /** The highlighted words ('' for an area highlight). */
+  content: { quote: string }
+}
+
+/** A line under each line of selected text. */
+export interface UnderlineAnnotation extends AnnotationBase {
+  type: 'underline'
+  /** One rect per line of text; the box is their union. */
+  geometry: Box & { rects: Box[]; rotation?: TextRotation }
+  appearance: TextMarkAppearance
+  /** The marked words ('' for an area). */
+  content: { quote: string }
+}
+
+/** A line through each line of selected text ("delete this"). */
+export interface StrikeoutAnnotation extends AnnotationBase {
+  type: 'strikeout'
+  geometry: Box & { rects: Box[]; rotation?: TextRotation }
+  appearance: TextMarkAppearance
+  content: { quote: string }
+}
+
+/** "Put this instead": a line through the old words, the new ones in a tag above. */
+export interface ReplaceAnnotation extends AnnotationBase {
+  type: 'replace'
+  /** One rect per line of the old words; the box is their union. */
+  geometry: Box & { rects: Box[]; rotation?: TextRotation }
+  appearance: TextMarkAppearance
+  /** The old words, and the new ones. */
+  content: { quote: string; text: string }
+}
+
+/** "Add this here": a caret between two words, the new ones in a tag below. */
+export interface InsertAnnotation extends AnnotationBase {
+  type: 'insert'
+  /** The spot: x between the words, y and height of the line of text; width 0. (Sideways text: a width, and height 0.) */
+  geometry: Box & { rotation?: TextRotation }
+  appearance: TextMarkAppearance
+  /** The new words, and up to three words on each side of the spot. */
+  content: { text: string; before: string; after: string }
+}
+
+export interface TextAnnotation extends AnnotationBase {
+  type: 'text'
+  geometry: Box
+  appearance: TextAppearance
+  /** autoSize true = the box grows with the text; false = fixed width, text wraps. */
+  content: { text: string; autoSize: boolean }
+}
+
+/**
+ * A comment: a pin with a short note. Replies and status are not part of the
+ * library: keep your thread id in `custom` and your replies on your server.
+ */
+export interface CommentAnnotation extends AnnotationBase {
+  type: 'comment'
+  /** x, y = the pin's tip. A point: width and height are always 0 (the pin has the same size at every zoom). */
+  geometry: Box
+  appearance: CommentAppearance
+  /** The note. */
+  content: { text: string }
+}
+
+/** A stored annotation. Narrow it with `annotation.type`. */
+export type Annotation =
+  | RectangleAnnotation
+  | EllipseAnnotation
+  | ArrowAnnotation
+  | FreehandAnnotation
+  | HighlightAnnotation
+  | UnderlineAnnotation
+  | StrikeoutAnnotation
+  | ReplaceAnnotation
+  | InsertAnnotation
+  | TextAnnotation
+  | CommentAnnotation
+
+/** Fields you may give for any type when creating an annotation (all optional). */
+interface AnnotationInputBase {
+  /** Leave out to get a generated id. */
+  id?: string
+  pageNumber: number
+  author?: { id: string | number; name?: string } | null
+  createdAt?: string
+  updatedAt?: string
+  readOnly?: boolean
+  custom?: Record<string, unknown>
+  /** Leave out for new data. Saved data keeps the version it was saved with. */
+  schemaVersion?: number
+}
+
+/**
+ * What addAnnotation() accepts: at least `type`, `pageNumber` and the geometry
+ * the type needs. Everything else gets defaults.
+ */
+export type AnnotationInput =
+  | (AnnotationInputBase & { type: 'rectangle' | 'ellipse'; geometry: Box; appearance?: Partial<ShapeAppearance> })
+  | (AnnotationInputBase & { type: 'arrow'; geometry: { points: Point[] }; appearance?: Partial<ArrowAppearance> })
+  | (AnnotationInputBase & { type: 'freehand'; geometry: { points: Point[] }; appearance?: Partial<StrokeAppearance> })
+  | (AnnotationInputBase & {
+      type: 'highlight'
+      geometry: { rects: Box[]; rotation?: TextRotation }
+      appearance?: Partial<HighlightAppearance>
+      content?: { quote?: string }
+    })
+  | (AnnotationInputBase & {
+      type: 'underline' | 'strikeout'
+      geometry: { rects: Box[]; rotation?: TextRotation }
+      appearance?: Partial<TextMarkAppearance>
+      content?: { quote?: string }
+    })
+  | (AnnotationInputBase & {
+      type: 'replace'
+      geometry: { rects: Box[]; rotation?: TextRotation }
+      appearance?: Partial<TextMarkAppearance>
+      content?: { quote?: string; text?: string }
+    })
+  | (AnnotationInputBase & {
+      type: 'insert'
+      /** Leave out `height` for a normal 12 pt line. */
+      geometry: Point & { height?: number; width?: number; rotation?: TextRotation }
+      appearance?: Partial<TextMarkAppearance>
+      content?: { text?: string; before?: string; after?: string }
+    })
+  | (AnnotationInputBase & {
+      type: 'text'
+      geometry: Box
+      appearance?: Partial<TextAppearance>
+      content?: { text?: string; autoSize?: boolean }
+    })
+  | (AnnotationInputBase & {
+      type: 'comment'
+      /** The pin's tip. */
+      geometry: Point
+      appearance?: Partial<CommentAppearance>
+      content?: { text?: string }
+    })
+
+/**
+ * A partial change for updateAnnotation(). `geometry`, `appearance` and
+ * `content` are MERGED; `author`, `readOnly` and `custom` are replaced.
+ * For arrow / freehand / highlight, changing only the box moves and scales
+ * their points / rects with it.
+ */
+export interface AnnotationPatch {
+  geometry?: Partial<Box> & { points?: Point[]; rects?: Box[]; rotation?: TextRotation }
+  appearance?: Partial<ShapeAppearance & ArrowAppearance & TextAppearance>
+  content?: { text?: string; autoSize?: boolean; quote?: string }
+  author?: { id: string | number; name?: string } | null
+  readOnly?: boolean
+  custom?: Record<string, unknown>
+}
+
+/** The format version written on every annotation (`schemaVersion`). */
+export declare const SCHEMA_VERSION: number
+
+// ===========================================================================
+// PDF sources
+// ===========================================================================
+
+/** A URL that needs headers or cookies (e.g. a login token). */
+export interface PdfUrlSource {
+  url: string | URL
+  httpHeaders?: Record<string, string>
+  withCredentials?: boolean
+}
+
+/** Bytes, PDF.js style. */
+export interface PdfDataSource {
+  data: ArrayBuffer | ArrayBufferView | Blob
+}
+
+/**
+ * Anything that can be opened. Bytes are copied: your array is never emptied.
+ * '' / null / undefined = no document.
+ */
+export type PdfSource =
+  | string
+  | URL
+  | Blob
+  | ArrayBuffer
+  | ArrayBufferView
+  | PdfUrlSource
+  | PdfDataSource
+  | null
+  | undefined
+
+// ===========================================================================
+// Errors
+// ===========================================================================
+
+export type ErrorCode =
+  | 'not-found'
+  | 'access-denied'
+  | 'network-error'
+  | 'invalid-pdf'
+  | 'password-required'
+  | 'password-incorrect'
+  | 'worker-mismatch'
+  | 'file-unreadable'
+  | 'load-failed'
+  | 'no-document'
+  | 'invalid-page'
+  | 'invalid-options'
+  | 'document-changed'
+  | 'destroyed'
+  | 'render-failed'
+  | 'hook-failed'
+
+/** Every code with a one-line description. */
+export declare const ERROR_CODES: Readonly<Record<ErrorCode, string>>
+
+/** What methods throw or reject with. */
+export declare class PdfAnnotatorError extends Error {
+  constructor(code: ErrorCode, message?: string, options?: { cause?: unknown })
+  readonly name: 'PdfAnnotatorError'
+  readonly code: ErrorCode
+}
+
+/** Payload of the `error` event. Branch on `code`, never on `message`. */
+export interface PdfAnnotatorErrorEvent {
+  code: ErrorCode
+  /** Friendly text, safe to show. May be reworded in any release. */
+  message: string
+  /** The original error, for logs. */
+  error: unknown
+  /** HTTP status, when the server answered (not-found, access-denied, load-failed). */
+  status?: number
+  /** The page that could not be drawn (render-failed). */
+  pageNumber?: number
+  /** The hook that failed (hook-failed). */
+  hook?: HookName
+}
+
+// ===========================================================================
+// Events
+// ===========================================================================
+
+/** Every event and its payload. */
+export interface PdfAnnotatorEventMap {
+  /** A PDF started loading. `src` is a label: the URL, the file name or '(data, 245 KB)'. */
+  'document-loading': { src: string }
+  'document-loaded': { totalPages: number }
+  error: PdfAnnotatorErrorEvent
+  'page-change': number
+  'zoom-change': { mode: ZoomMode; scale: number }
+  'layout-change': LayoutMode
+  'tool-change': ToolId
+  /** A copy of the annotation. */
+  'annotation-created': Annotation
+  /** A copy of the annotation. */
+  'annotation-updated': Annotation
+  /** The id. */
+  'annotation-deleted': string
+  'annotation-selected': Annotation | null
+  /** The full list. Read it, never change it. */
+  'annotations-change': readonly Annotation[]
+  /** The undo / redo history changed: a new step, undo, redo, or it was cleared. */
+  'history-change': HistoryInfo
+  /** The look of NEW annotations of a type changed (setToolStyle, the style bar). */
+  'tool-style-change': ToolStyleChange
+}
+
+/** Payload of `history-change`. */
+export interface HistoryInfo {
+  canUndo: boolean
+  canRedo: boolean
+  /** How many steps undo() can go back. */
+  undoCount: number
+  /** How many steps redo() can go forward. */
+  redoCount: number
+}
+
+export type EventName = keyof PdfAnnotatorEventMap
+
+/** Second argument of every listener. */
+export interface EventMeta {
+  source: EventSource
+  /** Set when the change was made by undo() or redo() (Ctrl+Z, the toolbar...). */
+  cause?: 'undo' | 'redo'
+}
+
+export type EventListener<K extends EventName> = (payload: PdfAnnotatorEventMap[K], meta: EventMeta) => void
+
+/** Arguments of a '*' listener. Check `name` to narrow `payload`. */
+export type WildcardListenerArgs = {
+  [K in EventName]: [name: K, payload: PdfAnnotatorEventMap[K], meta: EventMeta]
+}[EventName]
+
+export type WildcardListener = (...args: WildcardListenerArgs) => void
+
+/** Every event name. */
+export declare const EVENTS: readonly EventName[]
+/** Every value of `meta.source`. */
+export declare const SOURCES: readonly EventSource[]
+
+// ===========================================================================
+// Before-hooks
+// ===========================================================================
+
+export type HookName = 'before-create' | 'before-update' | 'before-delete'
+
+export interface HookContext {
+  source: EventSource
+  /** The current user; its id is a string, like `annotation.author.id`. */
+  user: (PdfAnnotatorUser & { id: string }) | null
+}
+
+export interface BeforeUpdateContext extends HookContext {
+  /** The annotation before the change. */
+  previous: Annotation
+  /** The change that was asked for. */
+  patch: AnnotationPatch
+}
+
+/**
+ * false = cancel. An annotation object = use it instead. Anything else = go on
+ * (keeping changes made to the argument). Or a Promise of these.
+ */
+export type HookResult<T> = boolean | void | undefined | T | Promise<boolean | void | undefined | T>
+
+export interface HookMap {
+  /** Gets the new annotation (a copy; change it or return a replacement). */
+  'before-create': (annotation: Annotation, context: HookContext) => HookResult<AnnotationInput | Annotation>
+  /** Gets the RESULT of the change; `previous` and `patch` are in the context. */
+  'before-update': (next: Annotation, context: BeforeUpdateContext) => HookResult<Annotation>
+  /** Return false to keep the annotation. */
+  'before-delete': (annotation: Annotation, context: HookContext) => HookResult<never>
+}
+
+export interface HookOptions {
+  beforeCreate?: HookMap['before-create']
+  beforeUpdate?: HookMap['before-update']
+  beforeDelete?: HookMap['before-delete']
+}
+
+/** Every hook name. */
+export declare const HOOKS: readonly HookName[]
+
+// ===========================================================================
+// Thumbnails
+// ===========================================================================
+
+export type ThumbnailImageType = 'image/png' | 'image/jpeg' | 'image/webp'
+
+export interface ThumbnailOptions {
+  /** 1-based. */
+  pageNumber: number
+  /** In CSS pixels. Default 132 when neither max is given. */
+  maxWidth?: number
+  maxHeight?: number
+  /** Default: the screen's, limited to 2. */
+  pixelRatio?: number
+  /** Default 'image/png'. */
+  type?: ThumbnailImageType
+  /** 0 to 1, jpeg / webp only. Default 0.85. */
+  quality?: number
+  signal?: AbortSignal
+}
+
+export interface Thumbnail {
+  pageNumber: number
+  blob: Blob
+  type: string
+  /** Display size in CSS pixels. */
+  width: number
+  height: number
+  /** Real bitmap size. */
+  pixelWidth: number
+  pixelHeight: number
+}
+
+export interface ThumbnailUrl extends Thumbnail {
+  /** An object URL for <img src>. Revoked automatically when the document changes or the instance is destroyed. */
+  url: string
+  /** Free the URL now. Safe to call more than once. */
+  revoke(): void
+}
+
+// ===========================================================================
+// The instance
+// ===========================================================================
+
+export interface PdfAnnotatorOptions {
+  /** The PDF: a URL, a File, bytes, or a URL with headers. */
+  src?: PdfSource
+  /** Custom PDF.js worker URL (must match pdfjsVersion). */
+  workerSrc?: string
+  /** Password of `src`, if it is protected. Missing or wrong: the load waits for submitPassword(). Memory only. */
+  password?: string
+  /**
+   * For PDFs opened by URL: download only the parts the viewed pages need (HTTP range
+   * requests, 206), not the whole file. The server must support ranges. Default false.
+   */
+  loadOnDemand?: boolean
+  user?: PdfAnnotatorUser | null
+  /** true = the user cannot draw, move, resize or delete. Code still can. */
+  readOnly?: boolean
+  /** Default 1. */
+  initialPage?: number
+  /** Default 'fit-width'. */
+  initialZoom?: ZoomValue
+  /** Default 'continuous'. */
+  layoutMode?: LayoutMode
+  /** Annotations to start with (invalid ones are dropped; older formats upgraded). */
+  annotations?: readonly object[]
+  hooks?: HookOptions
+  /** Undo / redo: how many steps to keep (default 100), or false to turn it off. */
+  history?: { limit?: number } | false
+  /** The look of NEW annotations, per type. Missing values keep the defaults. */
+  toolStyles?: { [T in AnnotationType]?: Partial<AppearanceMap[T]> } | null
+  /**
+   * The tools offered, in toolbar order. Others are hidden and refused by setTool().
+   * 'select' is always included. null (default) = all. Change later with setTools().
+   */
+  tools?: readonly ToolId[] | null
+}
+
+/** Reactive, read-only state. Use it in templates, computed() and watch(). */
+export interface PdfAnnotatorState {
+  /** A label of what is open: the URL, the file name or '(data, 245 KB)'. */
+  readonly src: string
+  readonly isLoading: boolean
+  readonly errorMessage: string
+  /**
+   * A protected PDF waits for its password: 'required', or 'incorrect' after a wrong one.
+   * Answer with submitPassword() / cancelPassword(). null otherwise.
+   */
+  readonly passwordPrompt: PasswordPrompt
+  /** true after cancelPassword(), until another load: retryPassword() can ask again. */
+  readonly passwordCancelled: boolean
+  /** Open AND measured: the pages can render. */
+  readonly isReady: boolean
+  readonly totalPages: number
+  readonly currentPage: number
+  readonly canGoPrev: boolean
+  readonly canGoNext: boolean
+  readonly zoomMode: ZoomMode
+  readonly scale: number
+  readonly canZoomIn: boolean
+  readonly canZoomOut: boolean
+  readonly layoutMode: LayoutMode
+  /** Pages per row (1 or 2). */
+  readonly columns: number
+  /** true = one row at a time (single / facing). */
+  readonly isPaged: boolean
+  readonly activeTool: ToolId
+  /** The tools offered, in toolbar order (the `tools` option / setTools()). */
+  readonly tools: readonly ToolId[]
+  readonly readOnly: boolean
+  readonly user: Readonly<PdfAnnotatorUser> | null
+  /** The live list: read it, never change it. */
+  readonly annotations: readonly Annotation[]
+  readonly selectedId: string | null
+  readonly selectedAnnotation: Annotation | null
+  /** undo() would change something. */
+  readonly canUndo: boolean
+  /** redo() would change something. */
+  readonly canRedo: boolean
+  /** The look of NEW annotations, per type. */
+  readonly toolStyles: Readonly<{ [T in AnnotationType]: Readonly<AppearanceMap[T]> }>
+}
+
+/**
+ * Where an annotation is on screen, in CSS pixels relative to the browser
+ * window (like element.getBoundingClientRect()).
+ */
+export interface AnnotationRect {
+  pageNumber: number
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+  /** At least partly inside the scrolling area. */
+  visible: boolean
+}
+
+/** A plain, non-reactive snapshot (deep copies, safe to log or send). */
+export type PdfAnnotatorStateSnapshot = {
+  -readonly [K in keyof PdfAnnotatorState]: PdfAnnotatorState[K]
+}
+
+export interface PdfAnnotator {
+  readonly state: PdfAnnotatorState
+  getState(): PdfAnnotatorStateSnapshot
+
+  // ----- Events -----
+  /** @returns A function that removes the listener. */
+  on<K extends EventName>(name: K, listener: EventListener<K>): () => void
+  /** Every event. */
+  on(name: '*', listener: WildcardListener): () => void
+  off<K extends EventName>(name: K, listener: EventListener<K>): void
+  off(name: '*', listener: WildcardListener): void
+  /** Only the next time. @returns A function that removes the listener. */
+  once<K extends EventName>(name: K, listener: EventListener<K>): () => void
+  once(name: '*', listener: WildcardListener): () => void
+
+  // ----- Hooks -----
+  /** @returns A function that removes the hook. */
+  addHook<K extends HookName>(name: K, hook: HookMap[K]): () => void
+
+  // ----- Document -----
+  /**
+   * Open a PDF ('' / null closes it). Resolves true when this document opened.
+   * A protected PDF: `password` is tried first; missing or wrong, the load waits
+   * (state.passwordPrompt) and resolves after submitPassword() / cancelPassword().
+   */
+  load(src: PdfSource, options?: { password?: string }): Promise<boolean>
+  /**
+   * Answer the password question (no new download). Resolves true when the PDF opened;
+   * false when the password was wrong (passwordPrompt becomes 'incorrect') or nothing was asked.
+   */
+  submitPassword(password: string): Promise<boolean>
+  /** Give up on the PDF that waits for a password: it stays closed. false when nothing was asked. */
+  cancelPassword(): boolean
+  /**
+   * After cancelPassword(): ask for the same PDF's password again (passwordPrompt becomes 'required').
+   * Resolves true when it opened; false when nothing was cancelled, or it fails / is cancelled again.
+   */
+  retryPassword(): Promise<boolean>
+  /** Change the worker URL and reload the current document with it. */
+  setWorkerSrc(url: string): Promise<boolean>
+
+  // ----- Navigation (out-of-range values are corrected) -----
+  /** @returns The page now current. */
+  goToPage(page: number): number
+  nextPage(): number
+  prevPage(): number
+
+  // ----- Zoom and layout -----
+  setZoom(value: ZoomValue): { mode: ZoomMode; scale: number }
+  zoomIn(): { mode: ZoomMode; scale: number }
+  zoomOut(): { mode: ZoomMode; scale: number }
+  getZoom(): { mode: ZoomMode; scale: number }
+  /** @returns false for an unknown layout. */
+  setLayoutMode(mode: LayoutMode): boolean
+
+  // ----- Tools, user, read-only -----
+  /** @returns false if unknown, not available yet, or a drawing tool while read-only. */
+  setTool(toolId: ToolId): boolean
+  /**
+   * Choose the tools offered: toolbar buttons in this order, and what setTool() accepts.
+   * 'select' is always included; null = all. If the active tool is left out, Select becomes active.
+   * @returns The tools now offered.
+   */
+  setTools(tools: readonly ToolId[] | null): ToolId[]
+  setReadOnly(readOnly: boolean): void
+  setUser(user: PdfAnnotatorUser | null): void
+
+  // ----- Annotations (before-hooks run for the four that change data) -----
+  /** Resolves a copy of the stored annotation, or null (invalid, id exists, or a hook cancelled). */
+  addAnnotation(input: AnnotationInput): Promise<Annotation | null>
+  /** Resolves a copy of the result, or null. */
+  updateAnnotation(id: string, patch: AnnotationPatch): Promise<Annotation | null>
+  /** Resolves true if it was removed. */
+  deleteAnnotation(id: string): Promise<boolean>
+  /** Resolves how many were removed (hooks may keep some). */
+  clearAnnotations(): Promise<number>
+  /** Replace everything (invalid items dropped, older formats upgraded). No hooks run. */
+  setAnnotations(list: readonly object[]): void
+  /** null clears the selection. @returns false for an unknown id. */
+  selectAnnotation(id: string | null): boolean
+  /** A copy, or null. */
+  getAnnotation(id: string): Annotation | null
+  getSelectedAnnotation(): Annotation | null
+  /** Deep copies of all annotations, ready to save. */
+  exportAnnotations(): Annotation[]
+  /** true if the USER may not change it (read-only instance, or a locked annotation). */
+  isAnnotationLocked(idOrAnnotation: string | Annotation): boolean
+
+  // ----- Undo / redo -----
+  // Recorded: changes by the user and by code (add / update / delete / clear).
+  // Not recorded: setAnnotations() and v-model, which clear the history (so does load()).
+  // No before-hooks run; the events carry meta.cause = 'undo' | 'redo'.
+  /** Go back one step. @returns true if something changed. */
+  undo(): boolean
+  /** Go forward again. @returns true if something changed. */
+  redo(): boolean
+  /** Forget every step (for example after saving). */
+  clearHistory(): void
+
+  // ----- Where annotations are on screen (to place your own UI next to them) -----
+  /**
+   * Where it is on screen now. null when nothing renders the instance, the id
+   * is unknown, or its page is not shown.
+   */
+  getAnnotationRect(id: string): AnnotationRect | null
+  /**
+   * `callback(rect)` now and whenever it moves on screen (scroll, zoom, layout,
+   * resize, the annotation changing), at most once per frame and only when it
+   * changed. `target`: an id, or a function returning one, e.g.
+   * `() => annotator.state.selectedId`. Stopped automatically by destroy().
+   * @returns Stop tracking.
+   */
+  trackAnnotationRect(
+    target: string | null | (() => string | null | undefined),
+    callback: (rect: AnnotationRect | null) => void,
+  ): () => void
+  /**
+   * Bring an annotation into view: go to its page and center it. Selects it
+   * too, unless `{ select: false }`.
+   * @returns true when it is on screen; false for an unknown id or when nothing renders the instance.
+   */
+  scrollToAnnotation(id: string, options?: { select?: boolean }): Promise<boolean>
+
+  // ----- Tool styles: the look of NEW annotations (not part of undo) -----
+  /**
+   * Merge `style` into the style of a type; `null` goes back to the defaults.
+   * Bad values fall back to the defaults. @returns The full new style, or null for an unknown type.
+   */
+  setToolStyle<T extends AnnotationType>(type: T, style: Partial<AppearanceMap[T]> | null): AppearanceMap[T] | null
+  /** A copy of the style of a type, or null for an unknown type. */
+  getToolStyle<T extends AnnotationType>(type: T): AppearanceMap[T] | null
+
+  // ----- Thumbnails (PDF only, no annotations) -----
+  renderThumbnail(options: ThumbnailOptions): Promise<Thumbnail>
+  createThumbnailUrl(options: ThumbnailOptions): Promise<ThumbnailUrl>
+
+  // ----- Life-cycle -----
+  /** Free the PDF, the worker, the listeners and the hooks. Safe to call twice. */
+  destroy(): void
+  isDestroyed(): boolean
+}
+
+/**
+ * Create an annotator instance. Inside a component's setup() it is destroyed
+ * automatically with the component; elsewhere call destroy() yourself.
+ */
+export declare function createPdfAnnotator(options?: PdfAnnotatorOptions): PdfAnnotator
+
+/** Share an instance with every building block inside the current component (call in setup()). */
+export declare function provideAnnotator<T extends PdfAnnotator>(instance: T): T
+
+/** The instance given as `fromProp`, or the one a parent provided. Throws when there is none. */
+export declare function useAnnotator(fromProp?: PdfAnnotator | null, componentName?: string): PdfAnnotator
+
+// ===========================================================================
+// PDF.js worker
+// ===========================================================================
+
+/** Set the PDF.js worker file once at app start (optional: a matching one is bundled). */
+export declare function configurePdfWorker(options?: { workerSrc?: string }): void
+
+/** The PDF.js version the worker file must match. */
+export declare const pdfjsVersion: string
+
+// ===========================================================================
+// Components
+// ===========================================================================
+
+/** Props every component accepts on top of its own (class, style, key, ref...). */
+type BaseProps = AllowedComponentProps & ComponentCustomProps & VNodeProps
+
+/** Slot functions; what they return is up to Vue. */
+type SlotFn<P = Record<string, never>> = (props: P) => any
+
+/** A component type: props (incl. on... listeners), slots, and what a template ref exposes. */
+type ComponentType<Props, Slots, Exposed = {}> = new () => {
+  $props: BaseProps & Props
+  $slots: Slots
+} & Exposed
+
+/** Shared by blocks: the instance (or a provided one) and the theme. */
+export interface BlockProps {
+  /** Optional when a parent called provideAnnotator(). */
+  annotator?: PdfAnnotator | null
+  /** Used when the block is on its own; inside <PdfAnnotatorViewer> it inherits the viewer's. Default 'light'. */
+  theme?: Theme
+}
+
+/** What the `annotation-item` / `item` slot receives. */
+export interface AnnotationItemSlotProps {
+  /** Read-only: use select() / remove() or the instance's methods. */
+  annotation: Readonly<Annotation>
+  selected: boolean
+  locked: boolean
+  /** 'Rectangle', 'Highlight', ... */
+  label: string
+  /** Icon name used by the built-in list. */
+  icon: string
+  /** The text, or the highlighted words in quotes; '' otherwise. */
+  snippet: string
+  /** Select it and go to its page. */
+  select: () => void
+  /** Delete it like the trash button (lock rules and hooks apply). */
+  remove: () => void
+}
+
+/** What the #selection-menu and #selection-popover slots receive. */
+export interface SelectionMenuSlotProps {
+  /** The selected annotation (read-only). */
+  annotation: Readonly<Annotation>
+  /** The user may not change it (locked annotation or read-only viewer). */
+  locked: boolean
+  /** The viewer is read-only (your slot is still shown; the built-in buttons are not). */
+  readOnly: boolean
+  /** Where it was placed: point your arrow up ('below') or down ('above'). */
+  placement: 'below' | 'above'
+  /** Change it like the user would (lock rules, hooks, one undo step). Returns updateAnnotation's Promise, or undefined when refused. */
+  update: (patch: AnnotationPatch) => Promise<Annotation | null> | undefined
+  /**
+   * Show a look on the page WITHOUT saving it (no event, no undo step), e.g.
+   * while a slider is dragged; then save it once with update(), which ends it. null stops it.
+   * It also stops when the selection changes. Ignored while locked.
+   */
+  preview: (appearance: Partial<AppearanceMap[AnnotationType]> | null) => void
+  /** Delete it like the user would. */
+  remove: () => void
+  /** Deselect it (closes the menu). */
+  close: () => void
+  /** Comments, replacements, insertions: open the box for editing the text. false when it can not be edited (another type, or locked). */
+  editNote: () => boolean
+}
+
+/** What the #error slot receives. */
+export interface ErrorSlotProps {
+  message: string
+  /** The password question of a protected PDF was cancelled. */
+  passwordCancelled: boolean
+  /** Ask for that password again. Resolves true when the PDF opened. */
+  retryPassword: () => Promise<boolean>
+}
+
+/** Why a protected PDF waits: no password yet, or the last one was wrong. */
+export type PasswordPrompt = 'required' | 'incorrect' | null
+
+/** What the #password-prompt slot receives (a protected PDF waits for its password). */
+export interface PasswordPromptSlotProps {
+  /** The last password was wrong. */
+  incorrect: boolean
+  /** Try a password. Resolves true when the PDF opened. */
+  submit: (password: string) => Promise<boolean>
+  /** Give up: the PDF stays closed. */
+  cancel: () => boolean
+}
+
+/** What the #text-selection-menu slot receives (Select text tool). */
+export interface TextSelectionMenuSlotProps {
+  /** The selected words. */
+  text: string
+  /** What was selected on each page (a selection may cross pages). */
+  pages: { pageNumber: number; quote: string; rects: Box[]; rotation: TextRotation }[]
+  /** Make the mark (one per page, each an undo step) and close the menu. Resolves with the new annotations (null = refused by a hook). */
+  highlight: () => Promise<(Annotation | null)[]>
+  underline: () => Promise<(Annotation | null)[]>
+  strikeout: () => Promise<(Annotation | null)[]>
+  /**
+   * Replace the words. With `text`: at once. Without: our box asks for it; resolves when it closes
+   * ([] when cancelled). Across pages the new text goes on the first page, the rest is struck out.
+   */
+  replace: (text?: string) => Promise<(Annotation | null)[]>
+  /** Drop the selection; nothing is created. */
+  close: () => void
+}
+
+/** What the #text-insert-menu slot receives (Select text tool, after a click between words). */
+export interface TextInsertMenuSlotProps {
+  pageNumber: number
+  /** Up to three words on each side of the spot. */
+  before: string
+  after: string
+  /** Insert here. With `text`: at once. Without: our box asks for it; resolves when it closes ([] when cancelled). */
+  insert: (text?: string) => Promise<(Annotation | null)[]>
+  /** Drop the spot; nothing is created. */
+  close: () => void
+}
+
+/** What the panel slots of the viewer receive. */
+export interface PanelSlotProps {
+  annotator: PdfAnnotator
+  state: PdfAnnotatorState
+}
+
+// ----- <PdfAnnotatorViewer> -----
+
+/** One `on…` listener per instance event, plus the v-model updates. */
+export type PdfAnnotatorViewerListeners = {
+  [K in EventName as `on${Capitalize<CamelCase<K>>}`]?: EventListener<K>
+} & {
+  /** The live list (read it; to change annotations use the instance's methods or set a new array). */
+  'onUpdate:annotations'?: (list: Annotation[]) => void
+  'onUpdate:layoutMode'?: (mode: LayoutMode) => void
+}
+
+type CamelCase<S extends string> = S extends `${infer Head}-${infer Tail}` ? `${Head}${Capitalize<CamelCase<Tail>>}` : S
+
+export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
+  /** The PDF: a URL, a File, bytes, or { url, httpHeaders }. Change it to open another. */
+  src?: PdfSource
+  workerSrc?: string
+  /** Password of `src`, if protected. Missing or wrong: the viewer asks. A new value while it asks is tried. */
+  password?: string
+  /** A URL: download only the parts the viewed pages need, not the whole file. Read once. Default false. */
+  loadOnDemand?: boolean
+  /** Text in the header. */
+  title?: string
+  theme?: Theme
+  user?: PdfAnnotatorUser | null
+  readOnly?: boolean
+  initialPage?: number
+  initialZoom?: ZoomValue
+  /** Works with v-model:layout-mode. */
+  layoutMode?: LayoutMode
+  /** Works with v-model:annotations. */
+  annotations?: readonly object[]
+  /** Read once, when the viewer is created. Later: instance.addHook(). */
+  hooks?: HookOptions | null
+  defaultShowSidebar?: boolean
+  defaultShowAnnotationsSidebar?: boolean
+  /** Extra inline styles for the outer box, e.g. { height: '600px' }. */
+  layoutStyle?: Record<string, string | number>
+  /** The look of NEW annotations, per type. Read once; later: instance.setToolStyle(). */
+  toolStyles?: PdfAnnotatorOptions['toolStyles']
+  /** The tools in the toolbar, in this order. Others are hidden and refused. 'select' is always there. Default: all. */
+  tools?: readonly ToolId[] | null
+  /** Show the style bar under the toolbar. Default true (hidden while read-only). */
+  showStyleBar?: boolean
+  /** Show the floating menu next to the selected annotation. Default true. */
+  showSelectionMenu?: boolean
+  /** The colors the style bar offers (any CSS colors). */
+  colors?: string[] | null
+}
+
+export interface PdfAnnotatorViewerSlots {
+  /** Extra buttons in the header. */
+  'header-actions'?: SlotFn
+  /** Replaces the whole toolbar. */
+  toolbar?: SlotFn<PanelSlotProps>
+  /** Replaces the style bar (not shown while read-only). */
+  'style-bar'?: SlotFn<PanelSlotProps>
+  /** Replaces the whole left panel. */
+  sidebar?: SlotFn<PanelSlotProps>
+  /** Replaces the whole right panel (its header included). */
+  'annotation-panel'?: SlotFn<PanelSlotProps>
+  /** Replaces one row of the annotation list. */
+  'annotation-item'?: SlotFn<AnnotationItemSlotProps>
+  /** Replaces the list's "No annotations yet". */
+  'empty-annotations'?: SlotFn<{ readOnly: boolean }>
+  /** While the PDF opens. */
+  loading?: SlotFn
+  /** Your own box for a protected PDF's password (instead of ours). */
+  'password-prompt'?: SlotFn<PasswordPromptSlotProps>
+  /** When opening failed. */
+  error?: SlotFn<ErrorSlotProps>
+  /** When no PDF is given. */
+  empty?: SlotFn
+  /** The buttons of the floating menu next to the selected annotation (our box stays). */
+  'selection-menu'?: SlotFn<SelectionMenuSlotProps>
+  /** Your own component instead of the whole floating menu; we only place it. */
+  'selection-popover'?: SlotFn<SelectionMenuSlotProps>
+  /** The buttons of the menu over text picked with the Select text tool (our box stays). */
+  'text-selection-menu'?: SlotFn<TextSelectionMenuSlotProps>
+  'text-insert-menu'?: SlotFn<TextInsertMenuSlotProps>
+}
+
+/** What a template ref to <PdfAnnotatorViewer> exposes. */
+export interface PdfAnnotatorViewerExposed {
+  /** The full API. */
+  instance: PdfAnnotator
+  setLayoutMode: PdfAnnotator['setLayoutMode']
+  getLayoutMode(): LayoutMode
+  setTool: PdfAnnotator['setTool']
+  addAnnotation: PdfAnnotator['addAnnotation']
+  updateAnnotation: PdfAnnotator['updateAnnotation']
+  selectAnnotation: PdfAnnotator['selectAnnotation']
+  getSelectedAnnotation: PdfAnnotator['getSelectedAnnotation']
+  deleteAnnotation: PdfAnnotator['deleteAnnotation']
+  clearAnnotations: PdfAnnotator['clearAnnotations']
+  exportAnnotations: PdfAnnotator['exportAnnotations']
+  undo: PdfAnnotator['undo']
+  redo: PdfAnnotator['redo']
+}
+
+/** The full viewer. */
+export declare const PdfAnnotatorViewer: ComponentType<PdfAnnotatorViewerProps, PdfAnnotatorViewerSlots, PdfAnnotatorViewerExposed>
+
+// ----- Building blocks -----
+
+export interface PdfPagesProps extends BlockProps {
+  /** Show the floating menu next to the selected annotation. Default true. */
+  selectionMenu?: boolean
+  /** The colors its Color button offers (any CSS colors). */
+  colors?: string[]
+}
+
+export interface PdfPagesSlots {
+  loading?: SlotFn
+  /** Your own box for a protected PDF's password (instead of ours). */
+  'password-prompt'?: SlotFn<PasswordPromptSlotProps>
+  error?: SlotFn<ErrorSlotProps>
+  empty?: SlotFn
+  'selection-menu'?: SlotFn<SelectionMenuSlotProps>
+  'selection-popover'?: SlotFn<SelectionMenuSlotProps>
+  /** The buttons of the menu over text picked with the Select text tool (our box stays). */
+  'text-selection-menu'?: SlotFn<TextSelectionMenuSlotProps>
+  'text-insert-menu'?: SlotFn<TextInsertMenuSlotProps>
+}
+
+/** The pages: rendering, drawing, selecting, keys, loading / error / empty states. */
+export declare const PdfPages: ComponentType<
+  PdfPagesProps,
+  PdfPagesSlots,
+  {
+    /** Scroll this view to a page (without changing the current page). */
+    scrollToPage(pageNumber: number): void
+  }
+>
+
+export interface PdfThumbnailsProps extends BlockProps {
+  /** Image width in CSS pixels. Default 132. */
+  width?: number
+  /** After the instance went to that page. */
+  onSelect?: (pageNumber: number) => void
+}
+
+/** A scrolling column of page previews. */
+export declare const PdfThumbnails: ComponentType<PdfThumbnailsProps, {}>
+
+export interface PdfOutlineProps extends BlockProps {
+  onSelect?: (pageNumber: number) => void
+}
+
+/** The document's table of contents. */
+export declare const PdfOutline: ComponentType<PdfOutlineProps, {}>
+
+/** Page, zoom, layout, undo / redo and tool buttons. */
+export declare const PdfToolbar: ComponentType<BlockProps, {}>
+
+export interface PdfStyleBarProps extends BlockProps {
+  /** The colors offered (any CSS colors). A custom color can always be picked too. */
+  colors?: string[]
+}
+
+/**
+ * Colors, widths and fonts. Edits the selected annotation (one undo step per
+ * change), or, with a drawing tool active, the style of the next annotation.
+ */
+export declare const PdfStyleBar: ComponentType<PdfStyleBarProps, {}>
+
+export interface PdfAnnotationListProps extends BlockProps {
+  /** After an item was selected. */
+  onSelect?: (annotation: Annotation | null) => void
+}
+
+export interface PdfAnnotationListSlots {
+  /** One row (the <li> around it stays ours). */
+  item?: SlotFn<AnnotationItemSlotProps>
+  /** When there are no annotations. */
+  empty?: SlotFn<{ readOnly: boolean }>
+}
+
+/** All annotations, sorted by page. */
+export declare const PdfAnnotationList: ComponentType<PdfAnnotationListProps, PdfAnnotationListSlots>
+
+// ===========================================================================
+// Plugin
+// ===========================================================================
+
+/** app.use(VuePdfAnnotator) registers <PdfAnnotatorViewer> globally. */
+declare const VuePdfAnnotator: Plugin & { install(app: App): void }
+export default VuePdfAnnotator
+
+declare module 'vue' {
+  export interface GlobalComponents {
+    PdfAnnotatorViewer: typeof PdfAnnotatorViewer
+  }
+}

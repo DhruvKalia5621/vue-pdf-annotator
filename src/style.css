@@ -1,0 +1,1653 @@
+/* src/style.css
+   All library styles in ONE file. Every class starts with "pdfpv" so it can't
+   clash with the host application's CSS.
+
+   Sections:  1 Themes  2 Layout  3 Header & buttons  4 Toolbar
+              5 Left sidebar  6 Pages  7 Annotations panel  8 Responsive
+*/
+
+/* =========================================================================
+   1. THEMES
+   Colors are CSS variables. Set  theme="light|dark|amber"  on the component,
+   or override any variable yourself:  .pdfpv { --pdfpv-accent: hotpink; }
+   A building block used on its own (<PdfPages>, <PdfToolbar>...) is its own
+   theme root: it gets the class "pdfpv-root" and a data-theme attribute.
+   ========================================================================= */
+.pdfpv,
+.pdfpv-root {
+  --pdfpv-bg: #eef0f4; /* area behind the pages */
+  --pdfpv-surface: #ffffff; /* header, toolbar, panels */
+  --pdfpv-surface-2: #f4f6f9; /* hover / inputs */
+  --pdfpv-border: #dfe3ea;
+  --pdfpv-text: #1d2433;
+  --pdfpv-muted: #6b7488;
+  --pdfpv-accent: #2f5bea;
+  --pdfpv-accent-contrast: #ffffff;
+  --pdfpv-accent-soft: #e6ecff;
+  --pdfpv-error: #b91c1c;
+  --pdfpv-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+}
+.pdfpv[data-theme='dark'],
+.pdfpv-root[data-theme='dark'] {
+  --pdfpv-bg: #12151b;
+  --pdfpv-surface: #1b1f28;
+  --pdfpv-surface-2: #252a36;
+  --pdfpv-border: #2d3340;
+  --pdfpv-text: #e7eaf1;
+  --pdfpv-muted: #98a1b3;
+  --pdfpv-accent: #7f9dff;
+  --pdfpv-accent-contrast: #0e1322;
+  --pdfpv-accent-soft: #29345c;
+  --pdfpv-error: #f87171;
+  --pdfpv-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.pdfpv[data-theme='amber'],
+.pdfpv-root[data-theme='amber'] {
+  --pdfpv-bg: #f2ede3;
+  --pdfpv-surface: #fffdf8;
+  --pdfpv-surface-2: #f9f3e6;
+  --pdfpv-border: #e7dcc4;
+  --pdfpv-text: #2b2417;
+  --pdfpv-muted: #7a6e58;
+  --pdfpv-accent: #d97706;
+  --pdfpv-accent-contrast: #ffffff;
+  --pdfpv-accent-soft: #fdecc8;
+  --pdfpv-error: #b91c1c;
+  --pdfpv-shadow: 0 2px 10px rgba(80, 55, 10, 0.2);
+}
+
+/* =========================================================================
+   2. LAYOUT
+   ========================================================================= */
+.pdfpv {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-bg);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  container-type: inline-size; /* lets section 8 react to the viewer's own width */
+}
+.pdfpv *,
+.pdfpv *::before,
+.pdfpv *::after,
+.pdfpv-root,
+.pdfpv-root *,
+.pdfpv-root *::before,
+.pdfpv-root *::after {
+  box-sizing: border-box;
+}
+/* A building block on its own: same text style as inside the viewer */
+.pdfpv-root {
+  color: var(--pdfpv-text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+/* Row holding: left panel | pages | right panel */
+.pdfpv__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0; /* lets flex children shrink so they can scroll */
+}
+.pdfpv__stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+/* <PdfPages>: status messages or the scrolling pages, filling its box */
+.pdfpv-pages {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pdfpv-bg);
+}
+/* A side panel the developer replaced with a slot (#sidebar, #annotation-panel) */
+.pdfpv-slot-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  background: var(--pdfpv-surface);
+}
+.pdfpv-slot-panel--left {
+  border-right: 1px solid var(--pdfpv-border);
+}
+.pdfpv-slot-panel--right {
+  border-left: 1px solid var(--pdfpv-border);
+}
+.pdfpv-pages:focus {
+  outline: none; /* focused by clicks only, to hear Delete / Esc */
+}
+.pdfpv-pages.pdfpv-root {
+  height: 100%;
+}
+.pdfpv__status {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--pdfpv-muted);
+}
+.pdfpv__status--error {
+  color: var(--pdfpv-error);
+  font-weight: 600;
+}
+/* A protected PDF whose password was cancelled: not an error, a closed door */
+.pdfpv__status--locked {
+  color: var(--pdfpv-text);
+}
+.pdfpv-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--pdfpv-border);
+  border-top-color: var(--pdfpv-accent);
+  border-radius: 50%;
+  animation: pdfpv-spin 0.8s linear infinite;
+}
+/* The password box of a protected PDF (PdfPasswordPrompt.vue) */
+.pdfpv-password {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(320px, 100%);
+  box-sizing: border-box;
+  padding: 22px 20px 18px;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 12px;
+  box-shadow: var(--pdfpv-shadow);
+  font-size: 13px;
+  font-weight: 400;
+}
+.pdfpv-password__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--pdfpv-accent);
+  background: var(--pdfpv-accent-soft);
+  border-radius: 50%;
+}
+.pdfpv-password__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pdfpv-password__text {
+  margin: 0;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-password__field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface-2);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.pdfpv-password__field:focus {
+  outline: 2px solid var(--pdfpv-accent);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.pdfpv-password__field.is-incorrect {
+  border-color: var(--pdfpv-error);
+}
+.pdfpv-password__error {
+  justify-self: stretch;
+  margin: -4px 0 0;
+  color: var(--pdfpv-error);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.pdfpv-password__actions {
+  display: flex;
+  justify-content: flex-end;
+  justify-self: stretch;
+  gap: 8px;
+  margin-top: 4px;
+}
+.pdfpv-password__btn {
+  height: 32px;
+  padding: 0 14px;
+  color: var(--pdfpv-text);
+  background: transparent;
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdfpv-password__btn:hover:not(:disabled) {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-password__btn--primary {
+  color: var(--pdfpv-accent-contrast);
+  background: var(--pdfpv-accent);
+  border-color: transparent;
+}
+.pdfpv-password__btn--primary:hover:not(:disabled) {
+  background: var(--pdfpv-accent);
+  filter: brightness(1.1);
+}
+.pdfpv-password__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@keyframes pdfpv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdfpv-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* =========================================================================
+   3. HEADER & BUTTONS
+   ========================================================================= */
+.pdfpv-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 10px;
+  background: var(--pdfpv-surface);
+  border-bottom: 1px solid var(--pdfpv-border);
+}
+.pdfpv-header__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdfpv-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Square icon button used everywhere */
+.pdfpv-iconbtn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--pdfpv-text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pdfpv-iconbtn:hover:not(:disabled) {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-iconbtn[aria-pressed='true'] {
+  color: var(--pdfpv-accent);
+  background: var(--pdfpv-accent-soft);
+}
+.pdfpv-iconbtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.pdfpv button:focus-visible,
+.pdfpv select:focus-visible,
+.pdfpv input:focus-visible,
+.pdfpv-root button:focus-visible,
+.pdfpv-root select:focus-visible,
+.pdfpv-root input:focus-visible,
+.pdfpv-scroll:focus-visible {
+  outline: 2px solid var(--pdfpv-accent);
+  outline-offset: 1px;
+}
+.pdfpv-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--pdfpv-accent-contrast);
+  background: var(--pdfpv-accent);
+  border-radius: 8px;
+}
+
+/* =========================================================================
+   4. TOOLBAR
+   ========================================================================= */
+.pdfpv-toolbar {
+  display: flex;
+  flex-wrap: wrap; /* wraps on narrow screens */
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  background: var(--pdfpv-surface);
+  border-bottom: 1px solid var(--pdfpv-border);
+}
+.pdfpv-toolbar.pdfpv-root {
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+}
+.pdfpv-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pdfpv-toolbar__divider {
+  align-self: center;
+  width: 1px;
+  height: 22px;
+  background: var(--pdfpv-border);
+}
+.pdfpv-toolbar__text {
+  min-width: 28px;
+  color: var(--pdfpv-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdfpv-toolbar__page-input,
+.pdfpv-toolbar__select {
+  height: 32px;
+  padding: 0 8px;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface-2);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.pdfpv-toolbar__page-input {
+  width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield; /* hide the tiny spinner arrows */
+  -moz-appearance: textfield;
+}
+.pdfpv-toolbar__page-input::-webkit-outer-spin-button,
+.pdfpv-toolbar__page-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.pdfpv-toolbar__select {
+  min-width: 104px;
+  cursor: pointer;
+}
+.pdfpv-toolbar__page-input:disabled,
+.pdfpv-toolbar__select:disabled {
+  opacity: 0.5;
+}
+.pdfpv-toolbar__tools {
+  gap: 2px;
+}
+/* The active tool is filled with the accent color */
+.pdfpv-tool.is-active {
+  color: var(--pdfpv-accent-contrast);
+  background: var(--pdfpv-accent);
+}
+.pdfpv-tool.is-active:hover:not(:disabled) {
+  background: var(--pdfpv-accent);
+}
+
+/* ----- Style bar (PdfStyleBar.vue): the look of the selected annotation / next drawing ----- */
+.pdfpv-stylebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 46px;
+  padding: 5px 10px;
+  background: var(--pdfpv-surface);
+  border-bottom: 1px solid var(--pdfpv-border);
+}
+.pdfpv-stylebar.pdfpv-root {
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+}
+.pdfpv-stylebar__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  font-weight: 600;
+}
+.pdfpv-stylebar__locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-stylebar__hint {
+  color: var(--pdfpv-muted);
+}
+.pdfpv-stylebar__select {
+  min-width: 78px;
+}
+.pdfpv-stylebar__select--narrow {
+  min-width: 64px;
+}
+.pdfpv-stylebar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pdfpv-muted);
+}
+/* A line as thick as the width it stands for */
+.pdfpv-stylebar__line {
+  display: block;
+  width: 18px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.pdfpv-stylebar__reset {
+  margin-left: auto;
+}
+
+/* Color picker (PdfColorPicker.vue) */
+.pdfpv-color {
+  position: relative;
+}
+.pdfpv-color__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface-2);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.pdfpv-color__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pdfpv-swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 50%;
+}
+/* "None": white with a red diagonal */
+.pdfpv-swatch.is-none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), #e11d48 calc(50% - 1px), #e11d48 calc(50% + 1px), transparent calc(50% + 1px)), #ffffff;
+}
+.pdfpv-color__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(6, 30px);
+  gap: 4px;
+  padding: 8px;
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+  box-shadow: var(--pdfpv-shadow);
+}
+.pdfpv-color__option {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pdfpv-color__option:hover {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-color__option.is-current {
+  border-color: var(--pdfpv-accent);
+}
+.pdfpv-color__custom {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  margin-top: 2px;
+  color: var(--pdfpv-muted);
+  border-top: 1px solid var(--pdfpv-border);
+  cursor: pointer;
+}
+.pdfpv-color__custom input {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.pdfpv-color__panel.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* ----- Floating menu next to the selected annotation (PdfPages.vue) ----- */
+.pdfpv-selmenu-anchor {
+  position: absolute;
+  z-index: 25;
+}
+.pdfpv-selmenu {
+  --pdfpv-menu-bg: #1e2330;
+  --pdfpv-menu-text: #ffffff;
+  --pdfpv-menu-hover: rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  color: var(--pdfpv-menu-text);
+  background: var(--pdfpv-menu-bg);
+  border-radius: 10px;
+  box-shadow: var(--pdfpv-shadow);
+  white-space: nowrap;
+}
+.pdfpv[data-theme='dark'] .pdfpv-selmenu,
+.pdfpv-root[data-theme='dark'] .pdfpv-selmenu {
+  --pdfpv-menu-bg: #2c3343;
+  border: 1px solid #3a4254;
+}
+.pdfpv-selmenu__btn,
+.pdfpv-selmenu .pdfpv-color__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdfpv-selmenu__btn:hover,
+.pdfpv-selmenu .pdfpv-color__button:hover:not(:disabled) {
+  background: var(--pdfpv-menu-hover);
+}
+.pdfpv-selmenu__locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 32px;
+  opacity: 0.85;
+}
+.pdfpv-selmenu__content {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pdfpv-selmenu .pdfpv-swatch {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.pdfpv-selmenu :focus-visible {
+  outline: 2px solid var(--pdfpv-accent);
+  outline-offset: 1px;
+}
+
+/* A comment's note above the buttons */
+.pdfpv-selmenu__content.is-note {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 260px;
+}
+.pdfpv-selmenu__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pdfpv-selmenu__note {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px 4px;
+  white-space: normal;
+  font-size: 13px;
+}
+.pdfpv-selmenu__note b {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.pdfpv-selmenu__note p {
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pdfpv-selmenu__note p.is-empty {
+  font-style: italic;
+  opacity: 0.6;
+}
+
+/* The box for typing a comment's note, or the new words of a text edit */
+.pdfpv-note {
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  padding: 10px;
+  color: #ffffff;
+  background: #1e2330;
+  border-radius: 10px;
+  box-shadow: var(--pdfpv-shadow);
+  font-size: 13px;
+}
+.pdfpv[data-theme='dark'] .pdfpv-note,
+.pdfpv-root[data-theme='dark'] .pdfpv-note {
+  background: #2c3343;
+  border: 1px solid #3a4254;
+}
+.pdfpv-note__heading {
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdfpv-note__field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 64px;
+  max-height: 200px;
+  padding: 8px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+.pdfpv-note__field:focus {
+  outline: 2px solid var(--pdfpv-accent);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.pdfpv-note__field::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+.pdfpv-note__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pdfpv-note__hint {
+  flex: 1;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.pdfpv-note__btn {
+  height: 28px;
+  padding: 0 12px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdfpv-note__btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.pdfpv-note__btn--primary {
+  color: #ffffff;
+  background: var(--pdfpv-accent);
+}
+.pdfpv-note__btn--primary:hover:not(:disabled) {
+  background: var(--pdfpv-accent);
+  filter: brightness(1.1);
+}
+.pdfpv-note__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The style panel ("Color" in the menu) */
+.pdfpv-selpanel {
+  display: grid;
+  gap: 10px;
+  width: 232px;
+  padding: 6px 8px 10px;
+  white-space: normal;
+  font-size: 13px;
+}
+.pdfpv-selpanel__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pdfpv-selpanel__back {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.pdfpv-selpanel__back:hover {
+  background: var(--pdfpv-menu-hover);
+}
+.pdfpv-selpanel__title {
+  font-weight: 600;
+}
+.pdfpv-selpanel__swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.pdfpv-selpanel__swatch {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pdfpv-selpanel__swatch:hover {
+  background: var(--pdfpv-menu-hover);
+}
+.pdfpv-selpanel__swatch.is-current {
+  border-color: #ffffff;
+}
+.pdfpv-selpanel__custom {
+  position: relative;
+  overflow: hidden;
+  background: conic-gradient(#e11d48, #facc15, #16a34a, #0ea5e9, #9333ea, #e11d48);
+  background-clip: content-box;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  justify-self: center;
+  align-self: center;
+}
+.pdfpv-selpanel__custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pdfpv-selpanel__sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.pdfpv-selpanel__row {
+  display: grid;
+  gap: 6px;
+}
+.pdfpv-selpanel__row--inline {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.pdfpv-selpanel__label {
+  display: flex;
+  justify-content: space-between;
+  color: rgba(255, 255, 255, 0.72);
+}
+.pdfpv-selpanel__label b {
+  color: var(--pdfpv-menu-text);
+}
+.pdfpv-selpanel__range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--pdfpv-accent);
+  cursor: pointer;
+}
+.pdfpv-selpanel__switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.25);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pdfpv-selpanel__switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.pdfpv-selpanel__switch[aria-checked='true'] {
+  background: var(--pdfpv-accent);
+}
+.pdfpv-selpanel__switch[aria-checked='true'] span {
+  transform: translateX(16px);
+}
+.pdfpv-selpanel__segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+.pdfpv-selpanel__segments button,
+.pdfpv-selpanel__stepper button {
+  height: 28px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.pdfpv-selpanel__segments button:hover,
+.pdfpv-selpanel__stepper button:hover:not(:disabled) {
+  background: var(--pdfpv-menu-hover);
+}
+.pdfpv-selpanel__segments button[aria-pressed='true'] {
+  background: var(--pdfpv-accent);
+  color: #ffffff;
+}
+.pdfpv-selpanel__stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pdfpv-selpanel__stepper button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+}
+.pdfpv-selpanel__stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pdfpv-selpanel__stepper b {
+  min-width: 24px;
+  text-align: center;
+}
+
+/* =========================================================================
+   5. LEFT SIDEBAR (thumbnails + outline)
+   ========================================================================= */
+.pdfpv-sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 196px;
+  background: var(--pdfpv-surface);
+  border-right: 1px solid var(--pdfpv-border);
+}
+.pdfpv-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--pdfpv-border);
+}
+.pdfpv-tab {
+  flex: 1;
+  height: 38px;
+  color: var(--pdfpv-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdfpv-tab:hover {
+  color: var(--pdfpv-text);
+}
+.pdfpv-tab.is-active {
+  color: var(--pdfpv-accent);
+  border-bottom-color: var(--pdfpv-accent);
+}
+.pdfpv-sidebar__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.pdfpv-sidebar__panel {
+  flex: 1;
+  min-height: 0;
+}
+/* <PdfThumbnails> and <PdfOutline> scroll by themselves */
+.pdfpv-thumbs-panel,
+.pdfpv-outline-panel {
+  position: relative; /* thumbnails measure their position from here */
+  padding: 12px 8px;
+  overflow: auto;
+}
+.pdfpv-thumbs-panel.pdfpv-root,
+.pdfpv-outline-panel.pdfpv-root {
+  height: 100%;
+  background: var(--pdfpv-surface);
+}
+.pdfpv-sidebar__note {
+  margin: 8px;
+  color: var(--pdfpv-muted);
+  text-align: center;
+}
+
+/* Thumbnails */
+.pdfpv-thumbs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.pdfpv-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  color: var(--pdfpv-muted);
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pdfpv-thumb:hover {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-thumb__frame {
+  display: block;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+}
+.pdfpv-thumb__frame {
+  overflow: hidden;
+}
+/* load-on-demand: the page was never opened, so no preview yet (nothing downloaded) */
+.pdfpv-thumb.is-waiting .pdfpv-thumb__frame {
+  background: repeating-linear-gradient(-45deg, var(--pdfpv-surface-2), var(--pdfpv-surface-2) 6px, var(--pdfpv-surface) 6px, var(--pdfpv-surface) 12px);
+  box-shadow: inset 0 0 0 1px var(--pdfpv-border);
+}
+.pdfpv-thumb__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdfpv-thumb__label {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdfpv-thumb.is-active {
+  background: var(--pdfpv-accent-soft);
+}
+.pdfpv-thumb.is-active .pdfpv-thumb__frame {
+  outline: 2px solid var(--pdfpv-accent);
+}
+.pdfpv-thumb.is-active .pdfpv-thumb__label {
+  color: var(--pdfpv-accent);
+  font-weight: 700;
+}
+
+/* Outline tree */
+.pdfpv-outline__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdfpv-outline__row {
+  display: flex;
+  align-items: center;
+}
+.pdfpv-outline__toggle,
+.pdfpv-outline__spacer {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--pdfpv-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pdfpv-outline__toggle svg {
+  transition: transform 0.15s;
+}
+.pdfpv-outline__toggle.is-open svg {
+  transform: rotate(90deg);
+}
+.pdfpv-outline__link {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 6px;
+  color: var(--pdfpv-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pdfpv-outline__link:hover:not(:disabled) {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-outline__link:disabled {
+  color: var(--pdfpv-muted);
+  cursor: default;
+}
+.pdfpv-outline__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdfpv-outline__page {
+  flex: none;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+   6. PAGES (continuous scroll)
+   ========================================================================= */
+.pdfpv-scroll {
+  position: relative; /* pages measure their position from here */
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--pdfpv-page-gap, 12px); /* PdfScrollView sets this variable from PAGE_GAP */
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  scrollbar-gutter: stable; /* reserve scrollbar space so "fit width" never wobbles */
+}
+/* A row holds 1 or 2 pages side by side */
+.pdfpv-row {
+  display: flex;
+  flex: none; /* never let flexbox squash a row */
+  align-items: center; /* pages of different heights line up in the middle */
+  gap: var(--pdfpv-page-gap, 12px);
+  width: max-content;
+  margin-inline: auto; /* centered, and still scrollable when wider than the view */
+}
+/* Paged layouts: the single visible row sits in the middle when there is spare room */
+.pdfpv-scroll.is-paged .pdfpv-row {
+  margin-block: auto;
+}
+.pdfpv-page {
+  position: relative;
+  flex: none; /* never let flexbox squash a page */
+  background: #fff; /* PDF pages are white in every theme */
+  box-shadow: var(--pdfpv-shadow);
+}
+.pdfpv-page__canvas {
+  display: block;
+}
+.pdfpv-page__overlay {
+  position: absolute;
+  inset: 0; /* covers the canvas exactly */
+  pointer-events: none; /* clicks pass through until annotation tools need them */
+}
+
+/* =========================================================================
+   7. ANNOTATIONS PANEL (right)
+   ========================================================================= */
+.pdfpv-annotations {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 280px;
+  background: var(--pdfpv-surface);
+  border-left: 1px solid var(--pdfpv-border);
+}
+/* <PdfAnnotationList> on its own: fills the box the developer gives it */
+.pdfpv-annotations.pdfpv-root {
+  width: auto;
+  height: 100%;
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+}
+.pdfpv-annotations__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--pdfpv-border);
+}
+.pdfpv-annotations__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pdfpv-count {
+  min-width: 20px;
+  padding: 1px 7px;
+  color: var(--pdfpv-muted);
+  background: var(--pdfpv-surface-2);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.pdfpv-annotations__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.pdfpv-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  color: var(--pdfpv-muted);
+  text-align: center;
+}
+.pdfpv-empty__title {
+  margin: 8px 0 0;
+  color: var(--pdfpv-text);
+  font-weight: 600;
+}
+.pdfpv-empty__hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* =========================================================================
+   8. RESPONSIVE
+   When the VIEWER (not the browser window) is narrow, the side panels float
+   over the pages instead of squeezing them.
+   ========================================================================= */
+@container (max-width: 760px) {
+  .pdfpv-sidebar,
+  .pdfpv-annotations {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 5;
+    box-shadow: var(--pdfpv-shadow);
+  }
+  .pdfpv-sidebar {
+    left: 0;
+  }
+  .pdfpv-annotations {
+    right: 0;
+    width: min(280px, 85%);
+  }
+}
+
+/* =========================================================================
+   9. ANNOTATION LAYER (SVG on top of each page) AND ANNOTATION LIST
+   ========================================================================= */
+/* The layer on top of each page: SVG shapes + (HTML) selection box and handles */
+.pdfpv-annot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* clicks pass through to the page unless a tool needs them */
+}
+/* A drawing tool is active: the layer catches the pointer to draw. */
+.pdfpv-annot-layer.is-drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none; /* a finger draws instead of scrolling the page */
+  user-select: none;
+}
+/* Select tool: the layer catches clicks (clicking empty page deselects). */
+.pdfpv-annot-layer.is-selecting {
+  pointer-events: auto;
+  user-select: none;
+}
+.pdfpv-annot-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible; /* an outline on the very edge of the page is not cut in half */
+  pointer-events: none; /* only the shapes themselves react (see below) */
+}
+.pdfpv-shape {
+  pointer-events: none; /* colors and opacity come from the annotation's `appearance` */
+}
+.pdfpv-shape--box.is-draft {
+  stroke-dasharray: 6 4; /* the box you are still dragging is dashed */
+}
+
+/* With the Select tool, the WHOLE shape (even an unfilled one) can be clicked and dragged. */
+.pdfpv-annot-layer.is-selecting .pdfpv-shape {
+  pointer-events: all;
+  cursor: move;
+  touch-action: none; /* a finger drags the shape instead of scrolling */
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-shape.is-locked {
+  cursor: pointer; /* can be selected, not moved */
+}
+
+/* Comment pins: their tip (bottom-left corner) is the point; same size at every zoom */
+.pdfpv-pin {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  color: var(--pdfpv-pin-icon);
+  background: var(--pdfpv-pin-color);
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transform: translateY(-100%);
+  transition: box-shadow 0.12s;
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-pin {
+  cursor: move;
+  touch-action: none;
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-pin.is-locked,
+.pdfpv-annot-layer.is-tool-comment .pdfpv-pin {
+  cursor: pointer;
+}
+.pdfpv-pin.is-selected {
+  box-shadow:
+    0 0 0 2px var(--pdfpv-accent),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.pdfpv-pin.is-draft {
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Replace / insert: the new words in a tag (above the line for replace, below it for
+   insert), and the caret (PdfTextEditMark.vue).
+   The box itself has no width; sizes follow the text line (--pdfpv-edit-line). */
+.pdfpv-edit {
+  position: absolute;
+  transform-origin: 0 0; /* turned text */
+  width: 0;
+  color: var(--pdfpv-edit-color);
+  pointer-events: none;
+}
+.pdfpv-edit__tag {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  box-sizing: border-box;
+  max-width: 18em;
+  padding: 0.05em 0.4em;
+  overflow: hidden;
+  color: var(--pdfpv-edit-text);
+  background: var(--pdfpv-edit-color);
+  border-radius: 0.25em;
+  font-size: var(--pdfpv-edit-font);
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdfpv-edit.is-insert .pdfpv-edit__tag {
+  top: 118%; /* right under the caret */
+  bottom: auto;
+}
+.pdfpv-edit.is-left .pdfpv-edit__tag {
+  right: 0;
+  left: auto;
+}
+.pdfpv-edit__caret {
+  position: absolute;
+  top: 72%;
+  left: 0;
+  width: calc(var(--pdfpv-edit-line) * 0.6);
+  height: calc(var(--pdfpv-edit-line) * 0.5);
+  overflow: visible;
+  transform: translateX(-50%); /* its tip points between the letters */
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-edit > * {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pdfpv-edit.is-selected .pdfpv-edit__tag {
+  box-shadow:
+    0 0 0 1px #ffffff,
+    0 0 0 3px var(--pdfpv-accent);
+}
+.pdfpv-edit.is-selected .pdfpv-edit__caret {
+  filter: drop-shadow(0 0 1.5px var(--pdfpv-accent));
+}
+
+/* Selection box + resize handles (HTML, so the handles stay perfect squares at any zoom) */
+.pdfpv-selection {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--pdfpv-accent);
+  pointer-events: none; /* only the handles are clickable */
+}
+.pdfpv-selection.is-locked {
+  border-style: dashed; /* selected, but cannot be edited */
+}
+
+.pdfpv-handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border: 1.5px solid var(--pdfpv-accent);
+  border-radius: 2px;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%); /* center each handle on its corner / edge point */
+}
+.pdfpv-handle--nw { left: 0; top: 0; cursor: nwse-resize; }
+.pdfpv-handle--n { left: 50%; top: 0; cursor: ns-resize; }
+.pdfpv-handle--ne { left: 100%; top: 0; cursor: nesw-resize; }
+.pdfpv-handle--e { left: 100%; top: 50%; cursor: ew-resize; }
+.pdfpv-handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.pdfpv-handle--s { left: 50%; top: 100%; cursor: ns-resize; }
+.pdfpv-handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
+.pdfpv-handle--w { left: 0; top: 50%; cursor: ew-resize; }
+/* Arrow ends: round handles placed directly on the two points. */
+.pdfpv-handle--end {
+  border-radius: 50%;
+  cursor: move;
+}
+.pdfpv-handle--end.is-locked {
+  pointer-events: none;
+  border-style: dashed;
+}
+
+/* Lines (arrow, freehand) react only along their wide invisible stroke,
+   not inside the area a curve happens to enclose. */
+.pdfpv-annot-layer.is-selecting .pdfpv-shape--line {
+  pointer-events: stroke;
+}
+/* IMPORTANT: in our SVG the whole page is 1 x 1 unit. Any element hit-tested
+   on its stroke WITHOUT vector-effect="non-scaling-stroke" gets the default
+   stroke width of 1 unit = an invisible outline as big as the page, which
+   would steal every click. Filled-only parts are therefore hit on their fill:
+   arrowheads ... */
+.pdfpv-annot-layer.is-selecting .pdfpv-shape--line polygon {
+  pointer-events: fill;
+}
+/* ... and highlight boxes. */
+.pdfpv-annot-layer.is-selecting .pdfpv-shape--highlight {
+  pointer-events: fill;
+}
+
+/* ... and the lines of underlines / strikeouts (their invisible box) */
+.pdfpv-annot-layer.is-selecting .pdfpv-shape--mark {
+  pointer-events: fill;
+}
+.pdfpv-text-pending {
+  pointer-events: none;
+}
+/* Text tools: only the words react (text cursor); empty space is inert. */
+.pdfpv-annot-layer.is-tool-text-select,
+.pdfpv-annot-layer.is-tool-highlight,
+.pdfpv-annot-layer.is-tool-underline,
+.pdfpv-annot-layer.is-tool-strikeout,
+.pdfpv-annot-layer.is-tool-replace,
+.pdfpv-annot-layer.is-tool-insert {
+  cursor: default;
+}
+
+/* Highlights: "multiply" darkens like a real marker, so the text stays readable. */
+.pdfpv-annot-svg--highlights {
+  mix-blend-mode: multiply;
+}
+
+/* ----- Text annotations (HTML) ----- */
+.pdfpv-text {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 1em;
+  padding: 0.15em 0.3em;
+  line-height: 1.25;
+  white-space: pre-wrap; /* keep the line breaks the user typed */
+  overflow-wrap: anywhere; /* a very long word wraps instead of leaving the page */
+  pointer-events: none;
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-text {
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+.pdfpv-annot-layer.is-selecting .pdfpv-text.is-locked {
+  cursor: pointer;
+}
+.pdfpv-annot-layer.is-text-tool .pdfpv-text {
+  pointer-events: auto;
+  cursor: text; /* the Text tool edits existing texts */
+}
+.pdfpv-text.is-editing {
+  pointer-events: auto;
+  cursor: text;
+  outline: 1.5px dashed var(--pdfpv-accent);
+  outline-offset: 1px;
+  user-select: text;
+}
+.pdfpv-text__editor {
+  min-height: 1.25em;
+  outline: none;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.pdfpv-annot-layer.is-text-tool {
+  cursor: text;
+}
+
+/* ----- Text layer: the PDF's real text, selectable, while highlighting -----
+   Adapted from PDF.js (web/pdf_viewer.css, Apache-2.0). The PDF.js TextLayer
+   positions one element per text run using these variables; the text itself
+   is transparent: you see the canvas, you select the text. */
+.pdfpv-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  pointer-events: none; /* only the words catch the pointer (see below) */
+
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+/* A page stored rotated (scans, landscape drawings): PDF.js lays the text out
+   unrotated and marks the layer; turn it onto the page. */
+.pdfpv-text-layer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.pdfpv-text-layer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.pdfpv-text-layer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+.pdfpv-text-layer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+  pointer-events: auto;
+}
+.pdfpv-text-layer > :not(.markedContent),
+.pdfpv-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdfpv-text-layer .markedContent {
+  display: contents;
+}
+.pdfpv-text-layer span[role='img'] {
+  user-select: none;
+  cursor: default;
+}
+.pdfpv-text-layer ::selection {
+  background: rgb(250 204 21 / 0.45); /* preview of the highlight color */
+  color: transparent;
+}
+.pdfpv-text-layer.is-text-select ::selection {
+  background: rgb(37 99 235 / 0.25); /* a plain selection (Select text, Underline, Strikeout) */
+}
+.pdfpv-text-layer br::selection {
+  background: transparent;
+}
+.pdfpv-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+/* While selecting, the layer catches the pointer everywhere, and endOfContent
+   covers the gaps between words so the selection does not jump. */
+.pdfpv-text-layer.selecting {
+  pointer-events: auto;
+}
+.pdfpv-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
+
+/* The viewer box can take focus from code (to hear Delete); no ugly ring around everything */
+.pdfpv:focus {
+  outline: none;
+}
+
+.pdfpv-annot-item.is-selected {
+  background: var(--pdfpv-accent-soft);
+}
+
+/* Annotation list (right panel) */
+.pdfpv-annot-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.pdfpv-annot-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+.pdfpv-annot-item:hover {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-annot-item__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  color: var(--pdfpv-text);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pdfpv-annot-item__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--pdfpv-accent-soft);
+  border-radius: 8px;
+}
+.pdfpv-annot-item__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pdfpv-annot-item__text span {
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+}
+.pdfpv-annot-item__text .pdfpv-annot-item__snippet {
+  overflow: hidden;
+  color: var(--pdfpv-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdfpv-annot-item__lock {
+  flex: none;
+  margin-right: 6px;
+  color: var(--pdfpv-muted);
+}

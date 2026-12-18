@@ -1,0 +1,49 @@
+// tests/browser/support/setup.mjs
+// ---------------------------------------------------------------------------
+// What every browser suite shares: addresses, files, and how Chrome is started.
+// (run.mjs starts the two servers before any suite runs.)
+// ---------------------------------------------------------------------------
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import puppeteer from 'puppeteer-core'
+
+/** The project folder. */
+export const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+
+export const PLAYGROUND_PORT = 5199
+export const FILES_PORT = 5299
+/** The playground (Vite's dev server). */
+export const BASE = `http://localhost:${PLAYGROUND_PORT}`
+/** A slow file server that logs every request: see range-server.mjs. */
+export const FILES = `http://localhost:${FILES_PORT}`
+
+/** PDFs made on the first run (not worth keeping in the project: one is 9 MB). */
+export const FIXTURES = join(ROOT, 'node_modules', '.cache', 'vue-pdf-annotator-tests')
+/** 100 pages, 9 MB. */
+export const BIG_PDF = join(FIXTURES, 'big.pdf')
+/** 2 pages; the password is "secret". */
+export const LOCKED_PDF = join(FIXTURES, 'locked.pdf')
+
+/**
+ * Start Chrome: the installed one, or the one in CHROME_PATH.
+ * Pages get two values for code that runs inside them:
+ *   window.__SRC             where Vite serves src/ ('.../src/'), to import the library
+ *   window.__FORBIDDEN_FILE  an address that answers 403
+ * @param {object} [defaultViewport]
+ */
+export async function launchBrowser(defaultViewport = { width: 1400, height: 1000 }) {
+  const browser = await puppeteer.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    headless: true,
+    defaultViewport,
+  })
+  const newPage = browser.newPage.bind(browser)
+  browser.newPage = async () => {
+    const page = await newPage()
+    const src = `/@fs/${ROOT.replaceAll('\\', '/').replace(/^\//, '')}src/`
+    const forbidden = process.platform === 'win32' ? '/@fs/C:/Windows/win.ini' : '/@fs/etc/hosts'
+    await page.evaluateOnNewDocument((s, f) => Object.assign(window, { __SRC: s, __FORBIDDEN_FILE: f }), src, forbidden)
+    return page
+  }
+  return browser
+}

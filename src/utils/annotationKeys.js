@@ -1,0 +1,46 @@
+// src/utils/annotationKeys.js
+// ---------------------------------------------------------------------------
+// Keyboard shortcuts, shared by every block that can have focus (pages,
+// annotation list, the full viewer):
+//   Delete / Backspace              delete the selected annotation (unless locked)
+//   Escape                          deselect it
+//   Ctrl+Z  (Cmd+Z on Mac)          undo
+//   Ctrl+Y, Ctrl+Shift+Z            redo
+// (While typing in a field, the field keeps its own undo.)
+//
+// A block that handled a key calls preventDefault(); an outer element with the
+// same handler (the full viewer) then skips it, so nothing happens twice.
+// ---------------------------------------------------------------------------
+
+/** Typing in a field (page number box, zoom dropdown, a text annotation...) must never delete annotations. */
+export function isTypingTarget(target) {
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable === true
+}
+
+/**
+ * @param {KeyboardEvent} event
+ * @param {object} internal - instance[INTERNAL]
+ */
+export function handleAnnotationKey(event, internal) {
+  if (event.defaultPrevented || isTypingTarget(event.target)) return
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key = event.key.toLowerCase()
+    const isUndo = key === 'z' && !event.shiftKey
+    const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)
+    if (isUndo || isRedo) {
+      event.preventDefault()
+      if (isUndo) internal.userUndo()
+      else internal.userRedo()
+    }
+    return
+  }
+  const id = internal.selectedId.value
+  if (!id) return
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault() // Backspace must not also navigate "back" in old browsers
+    internal.userDelete(id)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    internal.userSelect(null)
+  }
+}

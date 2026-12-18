@@ -1,0 +1,24 @@
+{
+  // Compiles the files in this folder against src/index.d.ts (never runs them).
+  // Run with: npm run typecheck
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "allowJs": false,
+    "skipLibCheck": false,
+    "jsx": "preserve",
+    "types": [],
+    "paths": {
+      "vue-pdf-annotator": ["../src/index"],
+      "vue-pdf-annotator/core": ["../src/core"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.vue", "../src/index.d.ts", "../src/core.d.ts"],
+  "vueCompilerOptions": {
+    "strictTemplates": true
+  }
+}
