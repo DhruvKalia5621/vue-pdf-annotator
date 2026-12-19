@@ -21,6 +21,26 @@ Try it with a PDF of your own: it stays in your browser and is not uploaded anyw
 <<< @/demos/Headless.vue
 :::
 
+## Everything in detail
+
+| Page | What it explains |
+| --- | --- |
+| [Create and clean up](/guide/headless-create) | All options, and using it in several components |
+| [Open a PDF](/guide/headless-open) | Links, files, logins, passwords and errors |
+| [Show pages](/guide/headless-show-pages) | Page images and small previews |
+| [Move between pages](/guide/headless-navigation) | Next, previous, go to a page |
+| [Zoom and layouts](/guide/headless-zoom-and-layouts) | Zoom buttons, one or two pages |
+| [Tools and drawing](/guide/headless-tools) | From the mouse to an annotation |
+| [Text marks](/guide/headless-text-marks) | Highlight, underline, strikeout, replace and insert |
+| [Annotations](/guide/headless-annotations) | Add, change, delete, select and lock |
+| [Appearance](/guide/headless-appearance) | Colours, lines, opacity and fonts |
+| [Comments](/guide/headless-comments) | Notes, replies, solved or open |
+| [Undo and redo](/guide/headless-undo) | Buttons, shortcuts, what is a step |
+| [Save and load](/guide/headless-saving) | Store the annotations on your server |
+| [Events and hooks](/guide/headless-events) | Hear about changes, or stop them |
+
+The rest of this page is a short introduction.
+
 ## Create an instance
 
 ```js

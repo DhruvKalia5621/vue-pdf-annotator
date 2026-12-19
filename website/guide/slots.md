@@ -33,6 +33,18 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 - **`annotator`** has the methods: `setTool()`, `goToPage()`, `zoomIn()`, `undo()` and more.
 - **`state`** has the current values: `currentPage`, `activeTool`, `annotations` and more.
 
+## Everything in detail
+
+| Page | Slots |
+| --- | --- |
+| [Header and toolbar](/guide/slots-toolbar) | `#header-actions`, `#toolbar` |
+| [Style bar](/guide/slots-style-bar) | `#style-bar` |
+| [Left panel](/guide/slots-sidebar) | `#sidebar` |
+| [Annotation list](/guide/slots-annotation-list) | `#annotation-panel`, `#annotation-item`, `#empty-annotations` |
+| [Menus for annotations](/guide/slots-annotation-menus) | `#selection-menu`, `#selection-popover` |
+| [Menus for text](/guide/slots-text-menus) | `#text-selection-menu`, `#text-insert-menu` |
+| [Loading, errors and passwords](/guide/slots-messages) | `#loading`, `#empty`, `#error`, `#password-prompt` |
+
 ## Slots around the pages
 
 | Slot | What it replaces | What you get |
