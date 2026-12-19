@@ -23,7 +23,24 @@ import * as pdfjsLib from 'pdfjs-dist'
 // (Do NOT use Vite's `?url` import here: inside an installed library, Vite's
 // dependency pre-bundling cannot read it, and the app would not start.)
 // Computed lazily, on first use, so merely importing the library never fails.
-const defaultWorkerUrl = () => new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+const defaultWorkerUrl = () => fixWorkerUrl(new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href)
+
+/**
+ * Correct the address that Vite 8 gives while developing.
+ *
+ * Vite 8's dependency pre-bundling reads 'pdfjs-dist/...' as a folder next to
+ * our own file instead of as a package, which gives a file that does not exist:
+ *   .../node_modules/vue-pdf-annotator/dist/chunks/pdfjs-dist/build/...
+ * The real file is in the package next to ours (with npm and pnpm):
+ *   .../node_modules/pdfjs-dist/build/...
+ * Every other address (Vite 6 and 7, all finished builds) stays as it is.
+ *
+ * Internal: exported for its test only. The folder name `dist/chunks` is
+ * checked by the library build (vite.lib.config.js).
+ *
+ * @param {string} url
+ */
+export const fixWorkerUrl = (url) => url.replace('/vue-pdf-annotator/dist/chunks/pdfjs-dist/', '/pdfjs-dist/')
 
 /**
  * The PDF.js version this library uses. Developers can print it to check that

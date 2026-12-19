@@ -51,7 +51,7 @@ createApp(App).use(VuePdfAnnotator).mount('#app')
 
 Types come with the package: nothing extra to install (see [TypeScript](#typescript)).
 
-**The PDF.js worker.** PDF.js reads PDFs in a background thread (a worker file). There is nothing to set up: your bundler finds the worker in the installed `pdfjs-dist` and serves it, always with the matching version. Tested with **Vite**, in development and in production builds. Other bundlers that understand `new URL('...', import.meta.url)` should work the same way but are not tested yet; server-side rendering (Nuxt, SSR) is not supported yet. A Content Security Policy that allows your own site (`default-src 'self'`) works too. Using a CDN or your own asset folder? Point to your own copy, which must be the same version as `pdfjsVersion`:
+**The PDF.js worker.** PDF.js reads PDFs in a background thread (a worker file). There is nothing to set up: your bundler finds the worker in the installed `pdfjs-dist` and serves it, with the matching version. (If your app installs another version of `pdfjs-dist` itself, add `optimizeDeps: { exclude: ['vue-pdf-annotator'] }` to its Vite config.) Tested with **Vite 6, 7 and 8**, in development and in production builds. Other bundlers that understand `new URL('...', import.meta.url)` should work the same way but are not tested yet; server-side rendering (Nuxt, SSR) is not supported yet. A Content Security Policy that allows your own site (`default-src 'self'`) works too. Using a CDN or your own asset folder? Point to your own copy, which must be the same version as `pdfjsVersion`:
 
 ```js
 import { configurePdfWorker } from 'vue-pdf-annotator'

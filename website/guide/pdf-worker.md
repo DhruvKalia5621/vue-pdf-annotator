@@ -6,7 +6,7 @@
 
 This library reads PDFs with PDF.js. PDF.js does the heavy work in the background, in a separate file called the **worker**, so that your page does not freeze.
 
-Your build tool finds this file in the installed `pdfjs-dist` package and adds it to your app. It always has the right version.
+Your build tool finds this file in the installed `pdfjs-dist` package and adds it to your app, with the right version. There is [one exception](#your-app-has-its-own-pdfjs-dist).
 
 ## When to use your own file
 
@@ -56,7 +56,25 @@ import { pdfjsVersion } from 'vue-pdf-annotator'
 console.log(pdfjsVersion)
 ```
 
-**Copy the file again each time you update the library.** If your app also uses `pdfjs-dist` itself, with another version, check that you copy the right one.
+**Copy the file again each time you update the library.**
+
+## Your app has its own `pdfjs-dist` {#your-app-has-its-own-pdfjs-dist}
+
+This is rare. If your app also installs `pdfjs-dist` itself, with **another version**, PDFs may not open while you develop: Vite picks your app's worker file instead of ours, and you see the error code `worker-mismatch`.
+
+Add this to your app's `vite.config.js`, and start Vite again:
+
+```js
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+export default defineConfig({
+  plugins: [vue()],
+  optimizeDeps: { exclude: ['vue-pdf-annotator'] },
+})
+```
+
+If you copy the worker file yourself, check that you copy the one with the version from `pdfjsVersion`.
 
 ## A file on another domain
 
@@ -72,7 +90,7 @@ With strict security rules (CSP), a worker from another domain is blocked unless
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| The error code `worker-mismatch` | The file has another version | Copy the right file. The message says which version you need |
+| The error code `worker-mismatch` | The file has another version | If you set your own file, copy the right one: the message says which version you need. If not, see [your app has its own `pdfjs-dist`](#your-app-has-its-own-pdfjs-dist) |
 | The error code `load-failed`, and "Setting up fake worker" in the browser console | The file was not found, or it was blocked | Check the address, and open it in your browser: you should see code, not a page of your app |
 
 After `load-failed` because of the worker, **reload the page** when you have fixed the address. Until then, PDF.js keeps failing, also with the right file.

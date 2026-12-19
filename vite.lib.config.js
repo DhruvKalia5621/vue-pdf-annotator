@@ -42,7 +42,8 @@ function copyTypes() {
  * THIS build would handle it itself and paste the whole 1.3 MB worker into
  * our JavaScript as text. So `URL` is renamed before Vite looks at the file
  * and renamed back in the output (same length: source maps stay exact).
- * The build fails if the line does not come out intact.
+ * The build fails if the line does not come out intact, or not in dist/chunks/
+ * (`fixWorkerUrl` in pdfWorker.js counts on that folder).
  */
 function keepWorkerUrl() {
   const WORKER_LINE = /new URL\(\s*['"]pdfjs-dist\/build\/pdf\.worker\.min\.mjs['"],\s*import\.meta\.url\s*\)/
@@ -58,8 +59,12 @@ function keepWorkerUrl() {
     },
     generateBundle(_, bundle) {
       const chunks = Object.values(bundle).filter((file) => file.type === 'chunk')
-      if (!chunks.some((chunk) => WORKER_LINE.test(chunk.code))) {
+      const withLine = chunks.filter((chunk) => WORKER_LINE.test(chunk.code))
+      if (!withLine.length) {
         this.error(`The worker line did not survive the build. Expected: ${WORKER_LINE}`)
+      }
+      if (withLine.some((chunk) => !/^chunks\/[^/]+$/.test(chunk.fileName))) {
+        this.error('The worker line must be in dist/chunks/. If that folder changes, change fixWorkerUrl in src/pdf/pdfWorker.js too.')
       }
       if (chunks.some((chunk) => chunk.code.includes('data:text/javascript'))) {
         this.error('A file was inlined into the JavaScript (probably the PDF.js worker).')
