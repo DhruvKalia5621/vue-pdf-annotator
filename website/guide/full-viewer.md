@@ -1,0 +1,115 @@
+---
+pageClass: wide-page
+aside: false
+---
+
+# Full viewer
+
+One component gives you everything: header, toolbar, style bar, page thumbnails, outline, pages and annotation list.
+
+<div class="live-demo vp-raw"><DemoFullViewer /></div>
+
+::: details Show the code of this demo
+<<< @/demos/FullViewer.vue
+:::
+
+## The smallest version
+
+```vue
+<script setup>
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+</script>
+
+<template>
+  <div style="height: 700px">
+    <PdfAnnotatorViewer src="/my-file.pdf" />
+  </div>
+</template>
+```
+
+## Props
+
+**The PDF**
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `src` | `''` | The PDF: a URL, a `File`, bytes, or a URL with headers. See [Opening PDFs](/guide/opening-pdfs). |
+| `password` | `''` | The password of a protected PDF, if you know it |
+| `load-on-demand` | `false` | Download only the parts of a large PDF that are needed |
+| `worker-src` | `''` | Your own copy of the PDF.js worker file. Most apps don't need it. |
+
+**The annotations**
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `v-model:annotations` | `[]` | The list of annotations. See [Saving annotations](/guide/annotations). |
+| `user` | `null` | `{ id, name }` of the person drawing. Saved as the author. |
+| `read-only` | `false` | The user can look, but not draw, change or delete |
+| `hooks` | `null` | Functions that decide about a change before it happens. See [Events and hooks](/guide/events-and-hooks). |
+
+**The tools and colours**
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `tools` | all | Which tools to offer, and in which order. See [Tools and styles](/guide/tools). |
+| `tool-styles` | `null` | The starting look of new annotations, per type |
+| `colors` | built-in palette | The colours the user can choose from |
+| `show-style-bar` | `true` | The bar with colours, widths and fonts |
+| `show-selection-menu` | `true` | The small menu next to a selected annotation |
+
+**The look**
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `title` | `''` | Text in the header |
+| `theme` | `'light'` | `'light'`, `'dark'` or `'amber'` |
+| `initial-page` | `1` | The page to open first |
+| `initial-zoom` | `'fit-width'` | A number (`1` is 100%), `'fit-width'` or `'fit-page'` |
+| `v-model:layout-mode` | `'continuous'` | `'single'`, `'continuous'`, `'facing'` or `'continuous-facing'` |
+| `default-show-sidebar` | `true` | The left panel starts open |
+| `default-show-annotations-sidebar` | `true` | The right panel starts open |
+| `layout-style` | `{}` | Extra styles for the outer box, such as `{ height: '600px' }` |
+
+`hooks`, `tool-styles`, `load-on-demand`, `initial-page` and `initial-zoom` are read once, when the viewer is created.
+
+## Control it from your code
+
+A template ref gives you the viewer's `instance`. It has every method, the state and the events:
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const viewer = ref(null)
+</script>
+
+<template>
+  <button @click="viewer.instance.goToPage(3)">Go to page 3</button>
+  <button @click="viewer.instance.setZoom(1.5)">Zoom to 150%</button>
+  <button @click="viewer.instance.setTool('arrow')">Draw an arrow</button>
+
+  <div style="height: 700px">
+    <PdfAnnotatorViewer ref="viewer" src="/my-file.pdf" />
+  </div>
+</template>
+```
+
+All methods are in the [API](/api#methods).
+
+## Change the colours of the interface
+
+Choose a theme, or set your own colours with CSS. See [Themes and page layouts](/guide/themes-and-layouts).
+
+## Keyboard
+
+| Key | What it does |
+| --- | --- |
+| Delete or Backspace | Deletes the selected annotation |
+| Esc | Cancels a drag, or deselects |
+| Ctrl + Z (Cmd + Z on a Mac) | Undo |
+| Ctrl + Y or Ctrl + Shift + Z | Redo |
+
+Want to replace only one part? Go on to [Viewer + slots](/guide/slots).

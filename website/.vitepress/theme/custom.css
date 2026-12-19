@@ -1,0 +1,48 @@
+/* The viewer's own blue, so the site and the demo look like one thing. */
+:root {
+  --vp-c-brand-1: #2347c5;
+  --vp-c-brand-2: #2f5bea;
+  --vp-c-brand-3: #2f5bea;
+  --vp-c-brand-soft: rgba(47, 91, 234, 0.14);
+}
+.dark {
+  --vp-c-brand-1: #9db4ff;
+  --vp-c-brand-2: #7f9bff;
+  --vp-c-brand-3: #2f5bea;
+}
+
+.home-demo {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+}
+.home-demo__viewer {
+  height: 640px;
+}
+.home-demo__note {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--vp-c-text-2);
+}
+@media (max-width: 640px) {
+  .home-demo {
+    padding: 0 12px 16px;
+  }
+  .home-demo__viewer {
+    height: 560px;
+  }
+}
+
+/* Pages with a live demo: more room, because the viewer needs it. */
+@media (min-width: 960px) {
+  .wide-page .VPDoc:not(.has-aside) .content,
+  .wide-page .VPDoc:not(.has-aside) .container {
+    max-width: 1100px;
+  }
+}
+.live-demo {
+  margin: 20px 0 28px;
+  min-height: 600px;
+}

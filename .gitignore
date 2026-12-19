@@ -26,3 +26,6 @@ NOTES.md
 # Large PDFs for the playground (npm run make:large-pdf makes large-sample.pdf)
 public/sample-drawings.pdf
 public/large-sample.pdf
+
+# Website build files (website/.vitepress/dist is covered by dist/ above)
+website/.vitepress/cache/

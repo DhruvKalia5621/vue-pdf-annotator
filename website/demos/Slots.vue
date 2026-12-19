@@ -1,0 +1,91 @@
+<script setup>
+import { ref } from 'vue'
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const annotations = ref([])
+const message = ref('')
+
+const tools = [
+  { id: 'select', label: 'Select' },
+  { id: 'rectangle', label: 'Box' },
+  { id: 'arrow', label: 'Arrow' },
+  { id: 'comment', label: 'Comment' },
+]
+
+function save() {
+  message.value = `Annotations saved: ${annotations.value.length}`
+}
+</script>
+
+<template>
+  <div style="height: 600px">
+    <PdfAnnotatorViewer
+      v-model:annotations="annotations"
+      src="/sample.pdf"
+      title="Viewer with slots"
+      :user="{ id: '7', name: 'Ana' }"
+    >
+      <!-- Adds a button to the header -->
+      <template #header-actions>
+        <span>{{ message }}</span>
+        <button class="button" @click="save">Save</button>
+      </template>
+
+      <!-- Replaces the whole toolbar -->
+      <template #toolbar="{ annotator, state }">
+        <div class="toolbar">
+          <button
+            v-for="tool in tools"
+            :key="tool.id"
+            class="button"
+            :class="{ active: state.activeTool === tool.id }"
+            @click="annotator.setTool(tool.id)"
+          >
+            {{ tool.label }}
+          </button>
+          <span>Page {{ state.currentPage }} of {{ state.totalPages }}</span>
+        </div>
+      </template>
+
+      <!-- Replaces one row of the annotation list -->
+      <template #annotation-item="{ annotation, label, locked, select, remove }">
+        <div class="row" @click="select">
+          <span>{{ annotation.author?.name }}: {{ label }}, page {{ annotation.pageNumber }}</span>
+          <button class="button" :disabled="locked" @click.stop="remove">Remove</button>
+        </div>
+      </template>
+
+      <!-- Replaces the message of an empty list -->
+      <template #empty-annotations>
+        <p class="row">Nothing here yet. Choose a tool and draw.</p>
+      </template>
+    </PdfAnnotatorViewer>
+  </div>
+</template>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+}
+.button {
+  padding: 4px 12px;
+  border: 1px solid #8a94a6;
+  border-radius: 6px;
+}
+.button.active {
+  color: #fff;
+  background: #2f5bea;
+}
+</style>

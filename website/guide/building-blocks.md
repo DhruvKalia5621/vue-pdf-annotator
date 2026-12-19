@@ -1,0 +1,99 @@
+---
+pageClass: wide-page
+aside: false
+---
+
+# Building blocks
+
+Use the parts of the viewer one by one, in your own layout, next to your own components.
+
+<div class="live-demo vp-raw"><DemoBuildingBlocks /></div>
+
+::: details Show the code of this demo
+<<< @/demos/BuildingBlocks.vue
+:::
+
+## How it works
+
+1. **Create one instance.** It holds the PDF, the tools and the annotations.
+2. **Share it** with `provideAnnotator()`.
+3. **Place the parts** where you want them. They find the instance by themselves.
+
+```vue
+<script setup>
+import { createPdfAnnotator, provideAnnotator, PdfPages, PdfToolbar } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const annotator = provideAnnotator(createPdfAnnotator({ src: '/my-file.pdf' }))
+</script>
+
+<template>
+  <PdfToolbar />
+  <PdfPages style="height: 600px" />
+</template>
+```
+
+Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfPages>`.
+
+## The parts
+
+| Component | What it shows | Its own props and events |
+| --- | --- | --- |
+| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors` |
+| `<PdfToolbar>` | Pages, zoom, layout, undo and tools | |
+| `<PdfStyleBar>` | Colours, widths and fonts | `colors` |
+| `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
+| `<PdfOutline>` | The table of contents of the PDF | `@select` |
+| `<PdfAnnotationList>` | All annotations, page by page | `@select` |
+
+Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
+
+::: tip Give them a height
+`<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>` and `<PdfAnnotationList>` fill their box and scroll inside it. Give them, or the element around them, a height.
+:::
+
+## Add your own parts
+
+Your own component can use the same instance. Place it inside the component that called `provideAnnotator()`:
+
+```vue
+<script setup>
+import { useAnnotator } from 'vue-pdf-annotator'
+
+const annotator = useAnnotator()
+const state = annotator.state
+</script>
+
+<template>
+  <button @click="annotator.prevPage()">Back</button>
+  {{ state.currentPage }} / {{ state.totalPages }}
+  <button @click="annotator.nextPage()">Next</button>
+</template>
+```
+
+## Two PDFs on one page
+
+Create two instances, and tell each part which one to use:
+
+```vue
+<script setup>
+import { createPdfAnnotator, PdfPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const oldVersion = createPdfAnnotator({ src: '/version-1.pdf' })
+const newVersion = createPdfAnnotator({ src: '/version-2.pdf' })
+</script>
+
+<template>
+  <div style="display: flex; height: 600px">
+    <PdfPages :annotator="oldVersion" style="flex: 1" />
+    <PdfPages :annotator="newVersion" style="flex: 1" />
+  </div>
+</template>
+```
+
+## Slots of the parts
+
+`<PdfPages>` has all the slots from [Slots on the pages](/guide/slots#slots-on-the-pages). `<PdfAnnotationList>` has `#item` (one row) and `#empty`.
+
+Do you want to build every part yourself? Go on to [Headless](/guide/headless).

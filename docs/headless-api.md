@@ -24,7 +24,7 @@ There are three levels; pick the one that fits:
 | --- | --- | --- |
 | Full viewer | `<PdfAnnotatorViewer src="..." />` | Everything, in our layout; [slots](#viewer-slots) replace single parts |
 | [Building blocks](#building-blocks) | `createPdfAnnotator()` + `<PdfPages>`, `<PdfToolbar>`, ... | Our parts, in **your** layout, mixed with your own UI |
-| Headless | `createPdfAnnotator()` only | State, methods, events, hooks, thumbnails; no UI at all |
+| Headless | `createPdfAnnotator()` only | State, methods, events, hooks, pages as images; no UI at all. For sharp zoom and text selection, use `<PdfPages>`. |
 
 ---
 
@@ -73,7 +73,7 @@ configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at ap
 | `workerSrc` | `string` | `''` | Custom PDF.js worker URL. |
 | `password` | `string` | `''` | Password of `src`, if it is protected. See [Password-protected PDFs](#password-protected-pdfs). |
 | `loadOnDemand` | `boolean` | `false` | A URL: download only the parts of the file the viewed pages need. See [Large PDFs](#large-pdfs-load-on-demand). |
-| `user` | `{ id, name } \| null` | `null` | Becomes `author` of what the user draws. |
+| `user` | `{ id, name } \| null` | `null` | Becomes `author` of what the user draws. Annotations added by your code have no author unless you pass `author` to `addAnnotation()`. |
 | `readOnly` | `boolean` | `false` | The user cannot draw, move, resize or delete. Code calls still work. |
 | `initialPage` | `number` | `1` | Page shown when a document opens. |
 | `initialZoom` | `number \| 'fit-width' \| 'fit-page'` | `'fit-width'` | `1` = 100%. Fit modes need a view to measure; without one they behave as 100%. |
@@ -81,6 +81,8 @@ configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at ap
 | `annotations` | `object[]` | `[]` | Starting annotations. Invalid ones are dropped. |
 | `hooks` | `{ beforeCreate?, beforeUpdate?, beforeDelete? }` | `null` | [Before-hooks](#before-hooks) to add right away. `<PdfAnnotatorViewer :hooks="...">` passes them through (read once). |
 | `tools` | `string[] \| null` | `null` (all) | The tools offered, in toolbar order. See [Choosing the tools](#choosing-the-tools). |
+| `toolStyles` | `object` | `null` | The starting look of new annotations, per type. See [Styles](#styles-and-the-style-bar). |
+| `history` | `{ limit } \| false` | 100 steps | How many undo steps to keep, or `false` for no undo. See [Undo / redo](#undo--redo). |
 
 **Life-cycle**
 
@@ -294,7 +296,7 @@ annotator.on('error', async ({ code }) => {
 
 | Method | Returns |
 | --- | --- |
-| `load(src, { password }?)` | `Promise<boolean>`: `true` when this document opened. Takes any [PDF source](#opening-pdfs); `''` or `null` closes the current one. `password` is optional (for a protected PDF). |
+| `load(src, { password }?)` | `Promise<boolean>`: `true` when this document opened. Takes any [PDF source](#opening-pdfs); `''` or `null` closes the current one. `password` is optional (for a protected PDF). **The annotations stay:** call `setAnnotations()` for the new PDF right after `load()`, before any `await`. |
 | `submitPassword(password)` | `Promise<boolean>`: `true` when the [protected PDF](#password-protected-pdfs) opened, `false` when the password was wrong (it asks again) or nothing was asked. |
 | `cancelPassword()` | `boolean`: stop the PDF that waits for a password (it stays closed). `false` when nothing was asked. |
 | `retryPassword()` | `Promise<boolean>`: after a cancel, ask for the same PDF's password again. `true` when it opened; `false` when nothing was cancelled (or it fails / is cancelled again). |
@@ -915,7 +917,7 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 
 | Component | What it is |
 | --- | --- |
-| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`) and `colors`. Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`. Exposes `scrollToPage(n)`. |
+| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`) and `colors`. Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
 | `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
@@ -1031,7 +1033,7 @@ Useful type names:
 | `PdfAnnotator` | The instance |
 | `PdfAnnotatorOptions` | What `createPdfAnnotator()` accepts |
 | `PdfAnnotatorState` | `annotator.state` |
-| `Annotation` | A stored annotation: a union of the six types, narrowed by `type` (`TextAnnotation`, `ArrowAnnotation`...) |
+| `Annotation` | A stored annotation: a union of the 11 types, narrowed by `type` (`TextAnnotation`, `ArrowAnnotation`...) |
 | `AnnotationInput` / `AnnotationPatch` | What `addAnnotation()` / `updateAnnotation()` accept |
 | `PdfSource` | Anything `src` / `load()` accept |
 | `PdfAnnotatorEventMap` / `EventName` / `EventMeta` | Every event with its payload |
