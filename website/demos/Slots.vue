@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
 
+const viewer = ref(null)
 const annotations = ref([])
 const message = ref('')
 
@@ -16,11 +17,23 @@ const tools = [
 function save() {
   message.value = `Annotations saved: ${annotations.value.length}`
 }
+
+// The file stays in the browser. The new PDF starts without annotations.
+function openFile(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  viewer.value.instance.load(file, { annotations: [] })
+}
 </script>
 
 <template>
+  <p class="open">
+    <label>Open your own PDF <input type="file" accept="application/pdf" @change="openFile" /></label>
+  </p>
+
   <div style="height: 600px">
     <PdfAnnotatorViewer
+      ref="viewer"
       v-model:annotations="annotations"
       src="/sample.pdf"
       title="Viewer with slots"
@@ -65,6 +78,9 @@ function save() {
 </template>
 
 <style scoped>
+.open {
+  margin-bottom: 12px;
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;

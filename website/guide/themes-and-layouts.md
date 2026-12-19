@@ -9,6 +9,8 @@ Choose a theme and a layout here. The layout buttons in the toolbar change the s
 
 <div class="live-demo vp-raw"><DemoThemesAndLayouts /></div>
 
+Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.
+
 ::: details Show the code of this demo
 <<< @/demos/ThemesAndLayouts.vue
 :::

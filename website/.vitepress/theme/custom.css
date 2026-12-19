@@ -4,35 +4,21 @@
   --vp-c-brand-2: #2f5bea;
   --vp-c-brand-3: #2f5bea;
   --vp-c-brand-soft: rgba(47, 91, 234, 0.14);
+  --site-band: #2347c5;
+  --site-marker: #ffe066; /* the highlighter */
+  --site-ink: #1d2333; /* large titles */
+  --site-own: #a87b00;
+  --site-own-fill: #fff6d6;
 }
 .dark {
   --vp-c-brand-1: #9db4ff;
   --vp-c-brand-2: #7f9bff;
   --vp-c-brand-3: #2f5bea;
-}
-
-.home-demo {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px 24px;
-}
-.home-demo__viewer {
-  height: 640px;
-}
-.home-demo__note {
-  margin-top: 12px;
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
-  color: var(--vp-c-text-2);
-}
-@media (max-width: 640px) {
-  .home-demo {
-    padding: 0 12px 16px;
-  }
-  .home-demo__viewer {
-    height: 560px;
-  }
+  --site-band: #1b2f80;
+  --site-marker: #ffd43b;
+  --site-ink: #f3f4f8;
+  --site-own: #e0b020;
+  --site-own-fill: #453a14;
 }
 
 /* Pages with a live demo: more room, because the viewer needs it. */
@@ -41,6 +27,26 @@
   .wide-page .VPDoc:not(.has-aside) .container {
     max-width: 1100px;
   }
+}
+.live-demo input[type='file'] {
+  max-width: 100%;
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+.live-demo input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #2f5bea;
+  cursor: pointer;
+}
+.live-demo input[type='file']::file-selector-button:hover {
+  background: #2347c5;
 }
 .live-demo {
   margin: 20px 0 28px;

@@ -9,6 +9,8 @@ One component gives you everything: header, toolbar, style bar, page thumbnails,
 
 <div class="live-demo vp-raw"><DemoFullViewer /></div>
 
+Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.
+
 ::: details Show the code of this demo
 <<< @/demos/FullViewer.vue
 :::
@@ -36,7 +38,7 @@ import 'vue-pdf-annotator/style.css'
 | --- | --- | --- |
 | `src` | `''` | The PDF: a URL, a `File`, bytes, or a URL with headers. See [Opening PDFs](/guide/opening-pdfs). |
 | `password` | `''` | The password of a protected PDF, if you know it |
-| `load-on-demand` | `false` | Download only the parts of a large PDF that are needed |
+| `load-on-demand` | `false` | Download only the parts of a [large PDF](/guide/large-pdfs) that are needed |
 | `worker-src` | `''` | Your own copy of the PDF.js worker file. Most apps don't need it. |
 
 **The annotations**

@@ -15,6 +15,8 @@ The buttons, the page and the drawing in this demo are plain HTML and SVG:
 
 <div class="live-demo vp-raw"><DemoHeadless /></div>
 
+Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.
+
 ::: details Show the code of this demo
 <<< @/demos/Headless.vue
 :::

@@ -3,13 +3,24 @@ import { ref } from 'vue'
 import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
 
+const viewer = ref(null)
+const title = ref('Sample document')
 const annotations = ref([])
 const theme = ref('light')
 const readOnly = ref(false)
+
+// The file stays in the browser. The new PDF starts without annotations.
+function openFile(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  viewer.value.instance.load(file, { annotations: [] })
+  title.value = file.name
+}
 </script>
 
 <template>
   <p class="controls">
+    <label>Open your own PDF <input type="file" accept="application/pdf" @change="openFile" /></label>
     <label>
       Theme
       <select v-model="theme">
@@ -24,9 +35,10 @@ const readOnly = ref(false)
 
   <div style="height: 600px">
     <PdfAnnotatorViewer
+      ref="viewer"
       v-model:annotations="annotations"
       src="/sample.pdf"
-      title="Sample document"
+      :title="title"
       :user="{ id: '7', name: 'Ana' }"
       :theme="theme"
       :read-only="readOnly"
@@ -39,6 +51,7 @@ const readOnly = ref(false)
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
+  align-items: center;
   margin-bottom: 12px;
 }
 .controls select {

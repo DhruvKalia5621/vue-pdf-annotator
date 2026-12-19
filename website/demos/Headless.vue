@@ -8,13 +8,39 @@ const state = annotator.state
 
 // ----- The page, as an image -----
 const pageImage = ref('')
+const message = ref('')
 async function showPage() {
+  if (!state.totalPages) return // no PDF is open
   const pageNumber = state.currentPage
-  const image = await annotator.createThumbnailUrl({ pageNumber, maxWidth: 560 })
-  if (pageNumber === state.currentPage) pageImage.value = image.url // still on this page?
+  try {
+    const image = await annotator.createThumbnailUrl({ pageNumber, maxWidth: 560 })
+    if (pageNumber === state.currentPage) pageImage.value = image.url // still on this page?
+  } catch (error) {
+    if (error.code !== 'document-changed') message.value = error.message // another PDF was opened: fine
+  }
 }
-annotator.on('document-loaded', showPage)
+annotator.on('document-loaded', () => {
+  message.value = ''
+  showPage()
+})
 annotator.on('page-change', showPage)
+annotator.on('error', (error) => (message.value = error.message))
+
+// ----- Another PDF -----
+// The file stays in the browser. The new PDF starts without annotations.
+function openFile(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  pageImage.value = ''
+  annotator.load(file, { annotations: [] })
+}
+
+// A protected PDF waits for its password
+const password = ref('')
+function unlock() {
+  annotator.submitPassword(password.value)
+  password.value = ''
+}
 
 // ----- Our own drawing: drag to make a rectangle -----
 const start = ref(null)
@@ -64,6 +90,15 @@ const onThisPage = computed(() => state.annotations.filter((a) => a.pageNumber =
 
 <template>
   <div class="bar">
+    <label>Open your own PDF <input type="file" accept="application/pdf" @change="openFile" /></label>
+  </div>
+  <p v-if="message" class="bar">{{ message }}</p>
+  <form v-if="state.passwordPrompt" class="bar" @submit.prevent="unlock">
+    <label>Password <input v-model="password" type="password" /></label>
+    <button>Open</button>
+  </form>
+
+  <div class="bar">
     <button :disabled="!state.canGoPrev" @click="annotator.prevPage()">Previous</button>
     <span>Page {{ state.currentPage }} of {{ state.totalPages }}</span>
     <button :disabled="!state.canGoNext" @click="annotator.nextPage()">Next</button>
@@ -107,7 +142,8 @@ const onThisPage = computed(() => state.annotations.filter((a) => a.pageNumber =
   align-items: center;
   margin-bottom: 12px;
 }
-button {
+button,
+input[type='password'] {
   padding: 4px 12px;
   border: 1px solid #8a94a6;
   border-radius: 6px;

@@ -1,48 +1,143 @@
 ---
-layout: home
+layout: page
+sidebar: false
 title: PDF viewer and annotations for Vue 3
-hero:
-  name: vue-pdf-annotator
-  text: PDF annotations for Vue 3
-  tagline: One library, four ways to use it. Start with a ready-made viewer, or go fully headless and build your own design.
-  actions:
-    - theme: brand
-      text: Get started
-      link: /getting-started
-    - theme: alt
-      text: Live demos
-      link: /guide/which-one
 ---
 
-## Why this library
+<HomePage>
+<template #hero-code>
 
-- **You choose how much to build.** Use the ready-made viewer, replace single parts, arrange the parts yourself, or go fully headless.
-- **You can change your mind.** All four ways share one core and save annotations in the same format.
-- **You decide where the annotations go.** They are plain JSON, and the library does not send them anywhere.
-- **You stay in control of changes.** Your code can check, change or stop each one before it happens.
+```vue
+<script setup>
+import { ref } from 'vue'
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
 
-## Four ways to use it
+const annotations = ref([]) // plain JSON: save it anywhere
+</script>
 
-| | You get | Good for |
-| --- | --- | --- |
-| **[Full viewer](/guide/full-viewer)** | A complete viewer in one component | A working viewer quickly |
-| **[Viewer + slots](/guide/slots)** | The same viewer, with your own parts in it | Changing a toolbar, a panel or a message |
-| **[Building blocks](/guide/building-blocks)** | Pages, toolbar, thumbnails and lists as separate parts | Your own layout |
-| **[Headless](/guide/headless)** | State, methods and events, with no interface | Your own design from start to finish |
+<template>
+  <div style="height: 700px">
+    <PdfAnnotatorViewer
+      v-model:annotations="annotations"
+      src="/brochure.pdf"
+      :user="{ id: '7', name: 'Ana' }"
+    />
+  </div>
+</template>
+```
 
-The library is made for computers first. Touch screens are not tested yet: see [Known limits](/guide/limits).
+</template>
+<template #ways-code>
 
-## What people can do with a PDF
+::: code-group
 
-- **Draw:** rectangles, ellipses, arrows and freehand lines
-- **Mark text:** highlight, underline and strike out
-- **Correct text:** say what to replace, or what to insert between two words
-- **Write:** text boxes and comments
+```vue [Full viewer]
+<script setup>
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+</script>
 
-## Also included
+<template>
+  <div style="height: 700px">
+    <PdfAnnotatorViewer
+      src="/my-file.pdf"
+      title="My document"
+      theme="dark"
+      layout-mode="facing"
+      @annotation-created="(annotation) => console.log(annotation)"
+    />
+  </div>
+</template>
+```
 
-- Undo and redo
-- Password-protected PDFs
-- Loading large PDFs in parts
-- Three themes and four [page layouts](/guide/themes-and-layouts)
-- TypeScript types
+```vue [Viewer + slots]
+<script setup>
+import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+</script>
+
+<template>
+  <div style="height: 700px">
+    <PdfAnnotatorViewer src="/my-file.pdf">
+      <!-- Your toolbar, in place of ours -->
+      <template #toolbar="{ annotator, state }">
+        <button @click="annotator.setTool('rectangle')">Box</button>
+        <button @click="annotator.setTool('comment')">Comment</button>
+        Page {{ state.currentPage }} of {{ state.totalPages }}
+      </template>
+    </PdfAnnotatorViewer>
+  </div>
+</template>
+```
+
+```vue [Building blocks]
+<script setup>
+import {
+  createPdfAnnotator,
+  provideAnnotator,
+  PdfAnnotationList,
+  PdfPages,
+  PdfToolbar,
+} from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+// One instance drives all the parts
+provideAnnotator(createPdfAnnotator({ src: '/my-file.pdf' }))
+</script>
+
+<template>
+  <PdfToolbar />
+  <div style="display: grid; grid-template-columns: 240px 1fr; height: 700px">
+    <PdfAnnotationList />
+    <PdfPages />
+  </div>
+</template>
+```
+
+```js [Headless]
+import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+
+const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
+
+annotator.on('document-loaded', async () => {
+  // A page as an image, for your own design
+  const image = await annotator.createThumbnailUrl({ pageNumber: 1, maxWidth: 600 })
+  document.querySelector('#page').src = image.url
+})
+
+annotator.on('annotation-created', (annotation) => {
+  console.log(annotation) // plain data: draw it your way
+})
+
+annotator.addAnnotation({
+  type: 'rectangle',
+  pageNumber: 1,
+  geometry: { x: 0.1, y: 0.2, width: 0.3, height: 0.1 },
+})
+```
+
+:::
+
+</template>
+<template #data-code>
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "ann_4f1c",
+  "type": "comment",
+  "pageNumber": 2,
+  "geometry": { "x": 0.86, "y": 0.3, "width": 0, "height": 0 },
+  "appearance": { "fillColor": "#f59e0b", "opacity": 1 },
+  "content": { "text": "Is this price right?" },
+  "author": { "id": "7", "name": "Ana" },
+  "createdAt": "2026-12-19T09:30:00.000Z",
+  "updatedAt": "2026-12-19T09:30:00.000Z",
+  "readOnly": false,
+  "custom": {}
+}
+```
+
+</template>
+</HomePage>

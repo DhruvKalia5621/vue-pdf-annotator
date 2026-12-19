@@ -9,6 +9,8 @@ Use the parts of the viewer one by one, in your own layout, next to your own com
 
 <div class="live-demo vp-raw"><DemoBuildingBlocks /></div>
 
+Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.
+
 ::: details Show the code of this demo
 <<< @/demos/BuildingBlocks.vue
 :::

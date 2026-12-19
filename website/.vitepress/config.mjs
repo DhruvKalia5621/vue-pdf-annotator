@@ -27,9 +27,11 @@ export default defineConfig({
   title: 'vue-pdf-annotator',
   description: 'A Vue 3 library for viewing PDFs and marking them up.',
   cleanUrls: true,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
   markdown: { anchor: { slugify } },
 
   themeConfig: {
+    logo: '/logo.svg',
     nav: [
       { text: 'Getting started', link: '/getting-started' },
       { text: 'Demos', link: '/guide/which-one' },
@@ -57,6 +59,7 @@ export default defineConfig({
         text: 'Guides',
         items: [
           { text: 'Opening PDFs', link: '/guide/opening-pdfs' },
+          { text: 'Large PDFs', link: '/guide/large-pdfs' },
           { text: 'Tools and styles', link: '/guide/tools' },
           { text: 'Themes and page layouts', link: '/guide/themes-and-layouts' },
           { text: 'Saving annotations', link: '/guide/annotations' },

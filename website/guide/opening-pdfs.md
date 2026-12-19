@@ -242,21 +242,7 @@ annotator.on('error', async ({ code }) => {
 
 ## Large PDFs
 
-Normally the first page shows quickly, and the rest of the file downloads in the background. With `load-on-demand`, only the parts that are needed are downloaded:
-
-```vue
-<PdfAnnotatorViewer src="/catalogue.pdf" load-on-demand />
-```
-
-Your server must support downloading in parts, and send these headers with the PDF:
-
-| Header | Value |
-| --- | --- |
-| `Accept-Ranges` | `bytes` |
-| `Content-Length` | The size of the file |
-| `Content-Encoding` | Leave it out: do not compress the PDF |
-
-Without them it still works, but the whole file is downloaded. A page the user jumps to can take a moment on a slow network.
+To download only the parts of a large PDF that people look at, add `load-on-demand`. Your server must support it: see [Large PDFs](/guide/large-pdfs).
 
 ## When something goes wrong
 
