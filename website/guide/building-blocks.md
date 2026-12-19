@@ -98,4 +98,4 @@ const newVersion = createPdfAnnotator({ src: '/version-2.pdf' })
 
 `<PdfPages>` has all the slots from [Slots on the pages](/guide/slots#slots-on-the-pages). `<PdfAnnotationList>` has `#item` (one row) and `#empty`.
 
-Do you want to build every part yourself? Go on to [Headless](/guide/headless).
+Do you want to build every part yourself, or work without Vue templates? Go on to [Headless](/guide/headless).

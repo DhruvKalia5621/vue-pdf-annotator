@@ -25,6 +25,10 @@ export { PdfAnnotatorViewer }
 export { PdfPages, PdfThumbnails, PdfOutline, PdfToolbar, PdfAnnotationList, PdfStyleBar }
 export { provideAnnotator, useAnnotator } from './core/context.js'
 
+// WITHOUT A VUE TEMPLATE: the same pages in any element.
+//   const pages = mountPages(annotator, { container: document.querySelector('#pages') })
+export { mountPages } from './mountPages.js'
+
 // HEADLESS CORE: the same engine the viewer runs on.
 //   const annotator = createPdfAnnotator({ src: '/file.pdf' })
 //   annotator.on('annotation-created', (annotation, { source }) => ...)

@@ -10,7 +10,7 @@ onMounted(() => {
   annotator.on('annotation-created', (annotation, { source }) => save(annotation))
 })
 
-// 2) On its own, without any component
+// 2) On its own, without any Vue template (mountPages() shows the pages)
 import { createPdfAnnotator } from 'vue-pdf-annotator'
 const annotator = createPdfAnnotator({ src: '/file.pdf', user: { id: '7', name: 'Ana' } })
 annotator.on('document-loaded', ({ totalPages }) => console.log(totalPages))
@@ -18,13 +18,13 @@ annotator.on('document-loaded', ({ totalPages }) => console.log(totalPages))
 annotator.destroy()
 ```
 
-There are three levels; pick the one that fits:
+These are the levels; pick the one that fits:
 
 | Level | You write | You get |
 | --- | --- | --- |
 | Full viewer | `<PdfAnnotatorViewer src="..." />` | Everything, in our layout; [slots](#viewer-slots) replace single parts |
 | [Building blocks](#building-blocks) | `createPdfAnnotator()` + `<PdfPages>`, `<PdfToolbar>`, ... | Our parts, in **your** layout, mixed with your own UI |
-| Headless | `createPdfAnnotator()` only | State, methods, events, hooks, pages as images; no UI at all. For sharp zoom and text selection, use `<PdfPages>`. |
+| Headless | `createPdfAnnotator()` + [`mountPages()`](#mountpages-the-pages-without-a-vue-template) | State, methods, events, hooks, and the pages in any element. Everything around them is yours; no Vue template needed. |
 
 ---
 
@@ -45,9 +45,9 @@ createApp(App).use(VuePdfAnnotator).mount('#app')
 
 | Import | What you get |
 | --- | --- |
-| `'vue-pdf-annotator'` | Everything: the components and the headless API |
+| `'vue-pdf-annotator'` | Everything: the components, `mountPages()` and the headless API |
 | `'vue-pdf-annotator/core'` | **Only** the headless API (`createPdfAnnotator`, `EVENTS`, errors...). No components are downloaded. Still needs `vue`. |
-| `'vue-pdf-annotator/style.css'` | The styles. Not needed for `core` alone. |
+| `'vue-pdf-annotator/style.css'` | The styles, for everything you can see. Not needed for `core` alone. |
 
 Types come with the package: nothing extra to install (see [TypeScript](#typescript)).
 
@@ -249,9 +249,9 @@ load(src)  ->  PDF needs a password  ->  state.passwordPrompt = 'required'   ('e
 
 | Mode | What the user sees |
 | --- | --- |
-| Full viewer, building blocks (`<PdfPages>`) | Our box: "This PDF is protected", a password field, Cancel / Open. Enter opens, Esc cancels. A wrong password shows "Incorrect password. Try again." |
-| Your own box | The `#password-prompt="{ incorrect, submit, cancel }"` slot (on the viewer or on `<PdfPages>`) |
-| Headless | Nothing: read `state.passwordPrompt` (or listen for the `error` codes) and answer with the methods |
+| Full viewer, `<PdfPages>`, `mountPages()` | Our box: "This PDF is protected", a password field, Cancel / Open. Enter opens, Esc cancels. A wrong password shows "Incorrect password. Try again." |
+| Your own box | The `#password-prompt="{ incorrect, submit, cancel }"` slot (on the viewer or on `<PdfPages>`), or the `passwordPrompt` part of `mountPages()` |
+| No pages on the screen, or your box is somewhere else | Read `state.passwordPrompt` (or listen for the `error` codes) and answer with the methods |
 
 **You know the password already:**
 
@@ -265,7 +265,7 @@ annotator.load('/locked.pdf', { password: 'secret' })
 
 A wrong one is not an error you have to handle: the box simply asks again (`'incorrect'`). In the viewer, changing `:password` while it asks tries the new value (for a password fetched from your server).
 
-**Headless:**
+**From your code:**
 
 ```js
 annotator.on('error', async ({ code }) => {
@@ -533,7 +533,7 @@ A slider of your own, live while dragging and one undo step on release:
 - Typing in an input inside your slot is safe: Delete, Backspace and Ctrl+Z work in the input and do not touch the annotation.
 - The same props and slots exist on the `<PdfPages>` block: `:selection-menu="false"`, `:colors`, `#selection-menu`, `#selection-popover`.
 
-**Headless: place your own UI.** Without our components, ask the instance where the annotation is:
+**Place your own UI.** Ask the instance where the annotation is (the pages must be on the screen: the viewer, `<PdfPages>` or `mountPages()`):
 
 ```js
 annotator.getAnnotationRect('a1')
@@ -804,7 +804,7 @@ annotator.scrollToAnnotation(comment.id) // goes to its page, centers it, select
 
 ## Thumbnails
 
-Images of pages, for your own page picker, annotation list, report or email. Annotations are **not** drawn on them.
+Images of pages, for your own page picker, annotation list, report or email. Annotations are **not** drawn on them. They are for **small previews**, not for the page people read: text in an image can't be selected and large images get blurry. For that, use `<PdfPages>` or [`mountPages()`](#mountpages-the-pages-without-a-vue-template).
 
 **Option A: managed URL (simplest, no leaks).** The library revokes the URL when the document is replaced or the instance is destroyed:
 
@@ -966,6 +966,70 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 
 ---
 
+## mountPages: the pages without a Vue template
+
+The same pages as `<PdfPages>`, in any HTML element:
+
+```js
+import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'          // not in /core: it draws an interface
+import 'vue-pdf-annotator/style.css'
+
+const annotator = createPdfAnnotator({ src: '/file.pdf', user: { id: '7', name: 'Ana' } })
+const pages = mountPages(annotator, { container: document.querySelector('#pages') })
+
+annotator.setZoom('fit-width')
+annotator.setTool('rectangle')
+pages.update({ theme: 'dark' })
+pages.unmount()
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `container` | | The element. Required. What is already in it stays. Missing or not an element: a `TypeError` that says what to do |
+| `theme` | `'light'` | `'light'`, `'dark'`, `'amber'` |
+| `colors` | our palette | The colors in the selection menu |
+| `selectionMenu` | `true` | `false`: no menu next to the selected annotation |
+| `parts` | | Your own menus and messages, see below |
+
+| Handle | |
+| --- | --- |
+| `update(options)` | Change `theme`, `colors`, `selectionMenu` or `parts`. What you leave out stays; parts are changed one by one |
+| `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
+
+- **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.
+- **Cleaning up.** `annotator.destroy()` also unmounts (a text being typed is saved first). Called inside a Vue component, the pages go away with that component.
+- **Twice in one element:** the new pages replace the old ones. The old handle then does nothing.
+- **`vue` must be installed**, also in an app that does not use it: a small Vue app runs in your element. Tested in plain JavaScript, not yet in React or other frameworks.
+
+**`parts`** are the slots of `<PdfPages>`, with the same data: `loading`, `empty`, `error`, `passwordPrompt`, `selectionMenu`, `selectionPopover`, `textSelectionMenu`, `textInsertMenu`. Each is one of:
+
+| You give | What happens |
+| --- | --- |
+| A text | Shown as text, never as HTML |
+| A Vue component | Gets the data as props (only those it declares). `useAnnotator()` works; plugins of your own app do not |
+| A function `(box, data)` | Puts elements in `box`. May return `{ update(data), cleanup() }` |
+| `null` | Our own part |
+
+```js
+mountPages(annotator, {
+  container,
+  parts: {
+    loading: 'One moment…',
+    selectionMenu(box, { annotation, remove }) {
+      const button = document.createElement('button')
+      button.textContent = `Delete this ${annotation.type}`
+      button.onclick = remove
+      box.append(button)
+    },
+  },
+})
+```
+
+When the data changes, the box is emptied and the function runs again (`cleanup()` first). Return `update(data)` to keep your elements, and use the functions from the new data. An error in a part is logged; the pages keep working.
+
+---
+
 ## Viewer slots
 
 Keep the full viewer and replace **one part** of it. Leave a slot out and the built-in part stays.
@@ -1070,6 +1134,7 @@ Useful type names:
 | `HookMap` / `HookName` | The before-hooks with their arguments |
 | `ErrorCode` / `PdfAnnotatorErrorEvent` | Error codes and the `error` payload |
 | `ThumbnailOptions` / `Thumbnail` / `ThumbnailUrl` | Thumbnails |
+| `MountPagesOptions` / `MountedPages` / `MountPagesParts` / `MountPart` | [`mountPages()`](#mountpages-the-pages-without-a-vue-template) |
 | `PdfAnnotatorViewerProps` / `PdfAnnotatorViewerSlots` / `PdfAnnotatorViewerExposed` | The viewer |
 
 **Keeping them correct.** `npm run typecheck` does two things:

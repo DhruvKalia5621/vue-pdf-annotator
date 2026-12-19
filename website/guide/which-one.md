@@ -14,14 +14,15 @@ There are four ways to use the library. They differ in how much of the screen yo
 - **"I need a PDF viewer with annotations today."** Use the [full viewer](/guide/full-viewer).
 - **"I like it, but I want my own toolbar or list."** Use [slots](/guide/slots).
 - **"My page has its own layout."** Use [building blocks](/guide/building-blocks).
-- **"Nothing on the screen should come from the library."** Use [headless](/guide/headless).
+- **"Only the pages should come from the library."** Use [headless](/guide/headless).
+- **"My app has no Vue templates."** Use [headless](/guide/headless) with `mountPages()`.
 
 ## What each one includes
 
 | | Full viewer | Slots | Building blocks | Headless |
 | --- | --- | --- | --- | --- |
-| PDF pages | Yes | Yes | Yes, with `<PdfPages>` | Page images only |
-| Drawing with the mouse | Yes | Yes | Yes, with `<PdfPages>` | You build it |
+| PDF pages | Yes | Yes | Yes, with `<PdfPages>` | Yes, with `mountPages()` |
+| Drawing with the mouse | Yes | Yes | Yes, with `<PdfPages>` | Yes, with `mountPages()` |
 | Toolbar, thumbnails, annotation list | Yes | Yes, or yours | Pick the ones you want | You build them |
 | Saving, undo, events, hooks | Yes | Yes | Yes | Yes |
 

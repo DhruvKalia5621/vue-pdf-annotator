@@ -21,7 +21,7 @@ annotator.setToolStyle('rectangle', { strokeColor: '#2563eb' })
 annotator.setToolStyle('rectangle', null) // back to our look
 ```
 
-In headless, use that style yourself when you add an annotation:
+What the user draws gets this look by itself. From your code, give it yourself:
 
 ```js
 await annotator.addAnnotation({
@@ -78,14 +78,6 @@ await annotator.addAnnotation({
 | `strokeWidth` | 1 | The thickness of the border |
 | `opacity` | 1 | From 0 to 1 |
 
-**Font size on your page.** PDF points are not screen pixels. A US Letter page is 612 points wide and A4 is 595. On a Letter page, show the text at this size:
-
-```js
-const pixels = (a.appearance.fontSize * image.width) / 612
-```
-
-Headless does not tell you the size of the page in points, so you have to know it.
-
 ## Colour buttons
 
 This changes the selected annotation, or the next ones when nothing is selected:
@@ -107,6 +99,5 @@ function setColor(color) {
 ## Good to know
 
 - A wrong value is replaced by the default, and an unknown name is dropped. You get no error.
-- **You draw it,** so you decide what the settings do on the screen. If people also open the annotations in our viewer, use them as described here.
-- Every call of `updateAnnotation()` is one undo step. With a slider, save when the user lets go.
+- Every call of `updateAnnotation()` is one undo step. With a slider, save when the user lets go. In a [part](/guide/headless-parts), `preview()` shows the look meanwhile.
 - `setToolStyle()` is a preference, so it is not an undo step.

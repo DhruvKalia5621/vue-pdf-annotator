@@ -121,6 +121,18 @@ for (const type of ANNOTATION_TYPES) {
   same(`${type} appearance vs ${appearanceType[type]}`, Object.keys(defaultAppearance(type)), membersOf(appearanceType[type]))
 }
 
+// mountPages(): the part names, and the options update() can change.
+{
+  const source = parse('src/mountPages.js', undefined, ts.ScriptKind.JS)
+  const constants = new Map()
+  source.statements.filter(ts.isVariableStatement).forEach((node) => {
+    for (const item of node.declarationList.declarations) constants.set(item.name.text, item.initializer)
+  })
+  same('mountPages parts vs MountPagesParts', constants.get('PART_SLOTS').properties.map(memberName), membersOf('MountPagesParts'))
+  same('mountPages parts vs the slots of <PdfPages>', constants.get('PART_SLOTS').properties.map((p) => p.initializer.text), membersOf('PdfPagesSlots'))
+  same('mountPages options vs MountPagesLook', constants.get('LOOK_OPTIONS').elements.map((e) => e.text), membersOf('MountPagesLook'))
+}
+
 // ----- 2. The instance's methods -----
 // The object createPdfAnnotator() returns: the object literal with `getState`.
 {

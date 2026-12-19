@@ -4,30 +4,34 @@ Build your own page buttons, page number box and progress text.
 
 ## A small example
 
+```html
+<button id="previous">Previous</button>
+<span id="page"></span>
+<button id="next">Next</button>
+```
+
+```js
+const { state } = annotator
+document.querySelector('#previous').onclick = () => annotator.prevPage()
+document.querySelector('#next').onclick = () => annotator.nextPage()
+
+function showPageNumber() {
+  document.querySelector('#page').textContent = `${state.currentPage} of ${state.totalPages}`
+  document.querySelector('#previous').disabled = !state.canGoPrev
+  document.querySelector('#next').disabled = !state.canGoNext
+}
+annotator.on('document-loaded', showPageNumber)
+annotator.on('page-change', showPageNumber)
+```
+
+The pages scroll by themselves. When the user scrolls, the page number changes too, and you get `page-change`.
+
+In a Vue template you need no events:
+
 ```vue
-<script setup>
-import { createPdfAnnotator } from 'vue-pdf-annotator/core'
-
-const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
-const state = annotator.state
-</script>
-
-<template>
-  <button :disabled="!state.canGoPrev" @click="annotator.goToPage(1)">First</button>
-  <button :disabled="!state.canGoPrev" @click="annotator.prevPage()">Previous</button>
-
-  <input
-    type="number"
-    :min="1"
-    :max="state.totalPages"
-    :value="state.currentPage"
-    @change="$event.target.value = annotator.goToPage($event.target.value)"
-  />
-  of {{ state.totalPages }}
-
-  <button :disabled="!state.canGoNext" @click="annotator.nextPage()">Next</button>
-  <button :disabled="!state.canGoNext" @click="annotator.goToPage(state.totalPages)">Last</button>
-</template>
+<button :disabled="!annotator.state.canGoPrev" @click="annotator.prevPage()">Previous</button>
+{{ annotator.state.currentPage }} of {{ annotator.state.totalPages }}
+<button :disabled="!annotator.state.canGoNext" @click="annotator.nextPage()">Next</button>
 ```
 
 ## Methods
@@ -37,8 +41,9 @@ const state = annotator.state
 | `goToPage(number)` | Goes to this page | The page you are on now |
 | `nextPage()` | Goes to the next page | The page you are on now |
 | `prevPage()` | Goes to the previous page | The page you are on now |
+| `scrollToAnnotation(id)` | Shows an annotation in the middle and selects it | `true` when it is on the screen |
 
-There is no separate method for the first and the last page: use `goToPage(1)` and `goToPage(state.totalPages)`.
+There is no separate method for the first and the last page: use `goToPage(1)` and `goToPage(annotator.state.totalPages)`.
 
 A number that is too high or too low is corrected:
 
@@ -55,19 +60,16 @@ annotator.goToPage(0) // 1
 | `totalPages` | The number of pages. `0` when no PDF is open |
 | `canGoPrev`, `canGoNext` | `false` on the first or last page. Use them to turn buttons off |
 
-## Show the new page
-
-The library changes the number. **You show the page.** Do that on `page-change`:
+## A box for the page number
 
 ```js
-annotator.on('page-change', (pageNumber) => showPage(pageNumber))
+const input = document.querySelector('#page-number')
+input.onchange = () => (input.value = annotator.goToPage(input.value))
 ```
-
-How to make the image is in [Show pages](/guide/headless-show-pages).
 
 ## Arrow keys
 
-Keyboard shortcuts are yours to add:
+Shortcuts for changing the page are yours to add:
 
 ```js
 window.addEventListener('keydown', (event) => {
@@ -85,19 +87,9 @@ const annotator = createPdfAnnotator({ src: '/my-file.pdf', initialPage: 5 })
 
 This page is also used for the next PDF you open.
 
-## Go to the page of an annotation
-
-```js
-function showAnnotation(id) {
-  const annotation = annotator.getAnnotation(id)
-  annotator.goToPage(annotation.pageNumber)
-  annotator.selectAnnotation(id)
-}
-```
-
 ## Good to know
 
 - `page-change` does not fire when you go to the page you are already on.
 - In a [two-page layout](/guide/headless-zoom-and-layouts), next and previous move two pages at a time.
 - Before the PDF has opened, `goToPage()` does nothing. Use `initialPage` instead.
-- Do your users scroll through all pages? Then you decide which page is the current one, and call `goToPage()`.
+- `goToPage()` can only scroll when your element [has a height](/guide/headless-show-pages#give-the-element-a-height).

@@ -97,23 +97,20 @@ provideAnnotator(createPdfAnnotator({ src: '/my-file.pdf' }))
 
 ```js [Headless]
 import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
 
 const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
 
-annotator.on('document-loaded', async () => {
-  // A page as an image, for your own design
-  const image = await annotator.createThumbnailUrl({ pageNumber: 1, maxWidth: 600 })
-  document.querySelector('#page').src = image.url
-})
+// The pages, in any element with a height. No Vue template needed.
+mountPages(annotator, { container: document.querySelector('#pages') })
+
+// Everything around them is yours
+document.querySelector('#box').onclick = () => annotator.setTool('rectangle')
+document.querySelector('#wide').onclick = () => annotator.setZoom('fit-width')
 
 annotator.on('annotation-created', (annotation) => {
-  console.log(annotation) // plain data: draw it your way
-})
-
-annotator.addAnnotation({
-  type: 'rectangle',
-  pageNumber: 1,
-  geometry: { x: 0.1, y: 0.2, width: 0.3, height: 0.1 },
+  console.log(annotation) // plain data: save it anywhere
 })
 ```
 

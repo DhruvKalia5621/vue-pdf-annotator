@@ -4,10 +4,19 @@ Every change to the annotations is a step. The library keeps the last 100.
 
 ## A small example
 
-```vue
-<button :disabled="!annotator.state.canUndo" @click="annotator.undo()">Undo</button>
-<button :disabled="!annotator.state.canRedo" @click="annotator.redo()">Redo</button>
+```js
+const undoButton = document.querySelector('#undo')
+const redoButton = document.querySelector('#redo')
+undoButton.onclick = () => annotator.undo()
+redoButton.onclick = () => annotator.redo()
+
+annotator.on('history-change', ({ canUndo, canRedo }) => {
+  undoButton.disabled = !canUndo
+  redoButton.disabled = !canRedo
+})
 ```
+
+In a Vue template, use `:disabled="!annotator.state.canUndo"`.
 
 ## Methods and state
 
@@ -22,10 +31,11 @@ The event `history-change` gives you `{ canUndo, canRedo, undoCount, redoCount }
 
 ## Keyboard shortcuts
 
-In headless you add them yourself:
+Ctrl+Z and Ctrl+Y work after a click on the pages. To make them work everywhere on your page:
 
 ```js
 window.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented) return // the pages did it already
   if (event.target.closest('input, textarea')) return // the field has its own undo
   if (!event.ctrlKey && !event.metaKey) return
   const key = event.key.toLowerCase()

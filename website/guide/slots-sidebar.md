@@ -90,7 +90,7 @@ Use it in the slot. The `key` makes new previews when another PDF opens:
 </template>
 ```
 
-All options are in [Show pages](/guide/headless-show-pages#options).
+All options are in [Page pictures](/guide/headless-page-pictures#options).
 
 ## Show or hide the panel
 

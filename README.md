@@ -49,7 +49,7 @@ Put `my-file.pdf` in your app's `public` folder. The viewer fills the element ar
 | **Full viewer** | A complete viewer in one component | A working viewer quickly |
 | **Viewer + slots** | The same viewer, with your own parts in it | Your own toolbar, panel or message |
 | **Building blocks** | Pages, toolbar, thumbnails and lists as separate parts | Your own layout |
-| **Headless** | State, methods and events, with no interface | Your own design from start to finish |
+| **Headless** | State, methods and events, and the pages in any element with `mountPages()` | Your own design, also without Vue templates |
 
 All four share one core and save annotations in the same format, so you can change your mind later.
 
@@ -67,7 +67,7 @@ All four share one core and save annotations in the same format, so you can chan
 
 - Only Chrome is tested. Firefox, Safari and touch screens are not tested yet.
 - Annotations are stored separately, not inside the PDF file.
-- Headless gives you pages as images. For sharp zoom and text selection, use the `<PdfPages>` building block.
+- `mountPages()` is tested in plain JavaScript only, not yet in React or other frameworks. The `vue` package must be installed.
 - Server-side rendering, such as Nuxt, is not supported yet.
 - Thousands of annotations on one PDF are slow.
 
@@ -97,7 +97,7 @@ You need Node 22.12 or newer. The browser tests also need Google Chrome.
 | --- | --- |
 | `npm run dev` | Opens the playground |
 | `npm run test:unit` | Quick tests, a few seconds |
-| `npm test` | All tests, about 6 minutes |
+| `npm test` | All tests, about 8 minutes |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Builds the library into `dist/` |
 

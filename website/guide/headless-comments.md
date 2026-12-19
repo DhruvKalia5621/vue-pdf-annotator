@@ -1,8 +1,16 @@
 # Comments
 
-A comment is a pin on the page with a short note. You show the pin, the note and the box to type in.
+A comment is a pin on the page with a short note. The pages show the pin and a small box to type in.
 
 ## A small example
+
+Let the user place one:
+
+```js
+annotator.setTool('comment')
+```
+
+Or add, change and delete one from your code:
 
 ```js
 const comment = await annotator.addAnnotation({
@@ -17,36 +25,24 @@ await annotator.updateAnnotation(comment.id, { content: { text: 'The date is rig
 await annotator.deleteAnnotation(comment.id)
 ```
 
-## Show the pins
+## A list of comments
 
-```vue
-<div style="position: relative">
-  <img :src="image.url" :width="image.width" :height="image.height" alt="" />
-  <button
-    v-for="c in comments"
-    :key="c.id"
-    :title="c.content.text"
-    :style="{
-      position: 'absolute',
-      left: `${c.geometry.x * 100}%`,
-      top: `${c.geometry.y * 100}%`,
-      background: c.appearance.fillColor,
-    }"
-    @click="annotator.selectAnnotation(c.id)"
-  >
-    💬
-  </button>
-</div>
-```
+A click on a note shows its pin:
 
 ```js
-import { computed } from 'vue'
-
-const comments = computed(() =>
-  annotator.state.annotations.filter(
-    (a) => a.type === 'comment' && a.pageNumber === annotator.state.currentPage,
-  ),
-)
+function showComments() {
+  const rows = annotator.state.annotations
+    .filter((a) => a.type === 'comment')
+    .map((comment) => {
+      const row = document.createElement('button')
+      row.textContent = `${comment.author?.name ?? ''}: ${comment.content.text}`
+      row.onclick = () => annotator.scrollToAnnotation(comment.id)
+      return row
+    })
+  document.querySelector('#comments').replaceChildren(...rows)
+}
+annotator.on('annotations-change', showComments)
+annotator.on('document-loaded', showComments)
 ```
 
 ## What a comment has
@@ -100,6 +96,7 @@ annotator.addHook('before-create', async (annotation) => {
 
 ## Good to know
 
-- An empty note is allowed. Check it yourself before you call `addAnnotation()`.
-- Show the note as normal text, and never with `v-html`. Someone else may have written it.
+- The box saves nothing when the note is empty. From your code an empty note is allowed, so check it yourself.
+- Double-click a pin to change its note.
+- Show the note as normal text, and never with `innerHTML` or `v-html`. Someone else may have written it.
 - Every change of a note or of `custom` is one undo step.

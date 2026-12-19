@@ -221,7 +221,7 @@ await annotator.load('', { annotations: [] })
 
 ## Protected PDFs
 
-You don't have to do anything: the viewer and `<PdfPages>` ask for the password.
+You don't have to do anything: the viewer, `<PdfPages>` and `mountPages()` ask for the password.
 
 If you know it already:
 
@@ -229,7 +229,7 @@ If you know it already:
 <PdfAnnotatorViewer src="/locked.pdf" password="secret" />
 ```
 
-For a password box of your own, use the `#password-prompt` [slot](/guide/slots#slots-on-the-pages). In a headless app, answer with `submitPassword()`:
+For a password box of your own, use the `#password-prompt` [slot](/guide/slots#slots-on-the-pages). In a headless app, use the [part](/guide/headless-parts#a-password-box) `passwordPrompt`, or answer with `submitPassword()`:
 
 ```js
 annotator.on('error', async ({ code }) => {

@@ -61,6 +61,7 @@ export default defineConfig({
       // The playground imports 'vue-pdf-annotator'. During development we map
       // that name to our source code, so edits show up instantly (hot reload).
       'vue-pdf-annotator/style.css': fileURLToPath(new URL('./src/style.css', import.meta.url)),
+      'vue-pdf-annotator/core': fileURLToPath(new URL('./src/core.js', import.meta.url)),
       'vue-pdf-annotator': fileURLToPath(new URL('./src/index.js', import.meta.url)),
     },
   },
@@ -69,12 +70,13 @@ export default defineConfig({
     // Where `npm run build:playground` writes its output.
     outDir: '../dist-playground',
     emptyOutDir: true,
-    // Three demo pages: the full viewer, the building blocks and the slots.
+    // Four demo pages: the full viewer, the building blocks, the slots and mountPages().
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./playground/index.html', import.meta.url)),
         blocks: fileURLToPath(new URL('./playground/blocks.html', import.meta.url)),
         slots: fileURLToPath(new URL('./playground/slots.html', import.meta.url)),
+        mount: fileURLToPath(new URL('./playground/mount.html', import.meta.url)),
       },
     },
   },

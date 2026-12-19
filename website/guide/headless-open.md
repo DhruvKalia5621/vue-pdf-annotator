@@ -1,23 +1,21 @@
 # Open a PDF
 
-Open a PDF from a link, a file or bytes, and show your own messages while it loads.
+Open a PDF from a link, a file or bytes, and decide what the user sees while it loads.
 
 ## A small example
 
-```vue
-<script setup>
+```js
 import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
 
 const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
-const state = annotator.state
-</script>
+mountPages(annotator, { container: document.querySelector('#pages') })
 
-<template>
-  <p v-if="state.isLoading">Opening…</p>
-  <p v-else-if="state.errorMessage">{{ state.errorMessage }}</p>
-  <p v-else>{{ state.totalPages }} pages</p>
-</template>
+annotator.on('document-loaded', ({ totalPages }) => console.log(`${totalPages} pages`))
 ```
+
+The pages show "Loading", the error message and the password box by themselves. Use [parts](/guide/headless-parts) for your own. The rest of this page is for an interface **outside** the pages.
 
 ## What you can open
 
@@ -57,7 +55,7 @@ const opened = await annotator.load('/second.pdf', { annotations: savedList })
 
 ## Password
 
-A protected PDF waits until you give the password:
+The pages ask for it. Do you want to ask somewhere else? A protected PDF waits until you give the password. In Vue, for example:
 
 ```vue
 <script setup>

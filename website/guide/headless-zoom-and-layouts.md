@@ -1,43 +1,23 @@
 # Zoom and layouts
 
-The library remembers the zoom and the layout, and corrects wrong values. **You** show the pages at that size and in that order.
+Change the size of the pages, and how they are arranged.
+
+## A small example
+
+```js
+annotator.setZoom('fit-width') // as wide as your element
+annotator.setZoom(1.5) // 150%
+annotator.setLayoutMode('facing') // two pages next to each other
+```
 
 ## Zoom
-
-```vue
-<script setup>
-import { ref } from 'vue'
-import { createPdfAnnotator } from 'vue-pdf-annotator/core'
-
-const annotator = createPdfAnnotator({ src: '/my-file.pdf', initialZoom: 1 })
-const state = annotator.state
-const image = ref(null)
-
-async function showPage() {
-  if (!state.totalPages) return // no PDF is open yet
-  image.value = await annotator.createThumbnailUrl({
-    pageNumber: state.currentPage,
-    maxWidth: 600 * state.scale, // 600 pixels wide at 100%
-  })
-}
-annotator.on('document-loaded', showPage)
-annotator.on('page-change', showPage)
-annotator.on('zoom-change', showPage)
-</script>
-
-<template>
-  <button :disabled="!state.canZoomOut" @click="annotator.zoomOut()">−</button>
-  {{ Math.round(state.scale * 100) }}%
-  <button :disabled="!state.canZoomIn" @click="annotator.zoomIn()">+</button>
-
-  <img v-if="image" :src="image.url" :width="image.width" :height="image.height" alt="" />
-</template>
-```
 
 | Method | What it does | You get |
 | --- | --- | --- |
 | `zoomIn()`, `zoomOut()` | One step of 25% | `{ mode, scale }` |
 | `setZoom(1.5)` | Sets 150%. Between 0.25 (25%) and 4 (400%) | `{ mode, scale }` |
+| `setZoom('fit-width')` | As wide as your element | `{ mode, scale }` |
+| `setZoom('fit-page')` | The whole page fits in your element | `{ mode, scale }` |
 | `getZoom()` | | `{ mode, scale }` |
 
 | State | Meaning |
@@ -46,9 +26,26 @@ annotator.on('zoom-change', showPage)
 | `canZoomIn`, `canZoomOut` | `false` at 400% or 25% |
 | `zoomMode` | `'custom'`, `'fit-width'` or `'fit-page'` |
 
-::: warning "Fit width" does nothing by itself here
-`'fit-width'` and `'fit-page'` need our `<PdfPages>` to measure the space. In headless the scale stays 100%. Measure your own box instead, and use its width as `maxWidth`.
-:::
+"Fit width" keeps fitting: when your element gets another size, the pages follow.
+
+### Zoom buttons
+
+```js
+document.querySelector('#zoom-in').onclick = () => annotator.zoomIn()
+document.querySelector('#zoom-out').onclick = () => annotator.zoomOut()
+
+annotator.on('zoom-change', ({ scale }) => {
+  document.querySelector('#zoom').textContent = `${Math.round(scale * 100)}%`
+})
+```
+
+### Start with another zoom
+
+```js
+const annotator = createPdfAnnotator({ src: '/my-file.pdf', initialZoom: 1 })
+```
+
+The default is `'fit-width'`.
 
 ## Layouts
 
@@ -56,29 +53,17 @@ annotator.on('zoom-change', showPage)
 annotator.setLayoutMode('facing') // false if the name is wrong
 ```
 
-| Layout | `state.columns` | `state.isPaged` | What you should show |
-| --- | --- | --- | --- |
-| `'single'` | 1 | `true` | One page |
-| `'continuous'` | 1 | `false` | All pages below each other |
-| `'facing'` | 2 | `true` | Two pages next to each other |
-| `'continuous-facing'` | 2 | `false` | All pages, two next to each other |
+| Layout | What the user sees |
+| --- | --- |
+| `'continuous'` | All pages below each other. The default |
+| `'single'` | One page at a time |
+| `'facing'` | Two pages at a time, next to each other |
+| `'continuous-facing'` | All pages, two next to each other |
 
-This gives you the page numbers to show:
-
-```js
-import { computed } from 'vue'
-
-const visiblePages = computed(() => {
-  const { currentPage, totalPages, columns, isPaged } = annotator.state
-  if (!isPaged) return Array.from({ length: totalPages }, (_, i) => i + 1) // all pages
-  const first = Math.floor((currentPage - 1) / columns) * columns + 1
-  return [first, first + 1].slice(0, columns).filter((page) => page <= totalPages)
-})
-```
+`annotator.state.layoutMode` is the layout now. The event `layout-change` tells you when it changes.
 
 ## Good to know
 
-- The layout changes what next and previous do: with two columns they move two pages.
-- If you never use layouts, ignore them. The default works with one page at a time too.
-- Annotations don't change with the zoom, because their positions are fractions of the page.
-- Page images have at most 2048 pixels on the longest side, so a very large zoom gets blurry.
+- With two columns, next and previous move two pages.
+- Annotations stay in their place at every zoom, because their positions are fractions of the page.
+- "Fit width" needs an element [with a size](/guide/headless-show-pages#give-the-element-a-height). Without pages on the screen, the scale stays 100%.

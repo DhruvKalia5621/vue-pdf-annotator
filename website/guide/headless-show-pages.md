@@ -1,136 +1,94 @@
 # Show pages
 
-Headless gives you each page as an image. You decide the size and where it goes.
+`mountPages()` puts all pages of the PDF into an element of your page. You write no Vue template.
 
 ## A small example
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { createPdfAnnotator } from 'vue-pdf-annotator/core'
-
-const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
-const image = ref(null)
-
-async function showPage() {
-  const pageNumber = annotator.state.currentPage
-  const result = await annotator.createThumbnailUrl({ pageNumber, maxWidth: 800 })
-  if (pageNumber === annotator.state.currentPage) image.value = result // still on this page?
-}
-annotator.on('document-loaded', showPage)
-annotator.on('page-change', showPage)
-</script>
-
-<template>
-  <img v-if="image" :src="image.url" :width="image.width" :height="image.height" alt="" />
-</template>
+```html
+<div id="pages" style="height: 600px"></div>
 ```
 
-The name says "thumbnail", but you can ask for any size, also a large page.
+```js
+import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
+const pages = mountPages(annotator, { container: document.querySelector('#pages') })
+```
+
+They are the same pages as in our full viewer: sharp at every zoom, with scrolling, drawing, text selection, passwords and [large PDFs](/guide/large-pdfs).
 
 ## Options
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `pageNumber` | | The page, starting at 1. Always needed |
-| `maxWidth`, `maxHeight` | `maxWidth: 132` | The page is made to fit inside this size and keeps its shape |
-| `pixelRatio` | The screen's, up to 2 | Sharpness: image pixels for each screen pixel |
-| `type` | `'image/png'` | Or `'image/jpeg'` or `'image/webp'`, for smaller images |
-| `quality` | `0.85` | From 0 to 1, for jpeg and webp |
-| `signal` | | An `AbortSignal`, to stop waiting for an image you no longer need |
+| `container` | | The element for the pages. Always needed |
+| `theme` | `'light'` | Or `'dark'` or `'amber'` |
+| `colors` | our colours | The colours in the menu of a selected annotation |
+| `selectionMenu` | `true` | `false`: no menu next to a selected annotation |
+| `parts` | ours | [Your own menus and messages](/guide/headless-parts) |
 
-## What you get
+The PDF, the user, the tools and the zoom belong to the [annotator](/guide/headless-create), not to the pages.
 
-| Field | Meaning |
+## Change or remove the pages
+
+| Method | What it does |
 | --- | --- |
-| `url` | Put it in `<img src>` |
-| `width`, `height` | The size to show it at |
-| `pixelWidth`, `pixelHeight` | The real size of the image |
-| `blob`, `type` | The image itself |
-| `revoke()` | Frees the image now. Otherwise it is freed when another PDF opens |
+| `pages.update({ theme: 'dark' })` | Changes these options. The others stay as they are |
+| `pages.unmount()` | Removes the pages. The annotator, its PDF and its annotations stay |
+| `annotator.destroy()` | Closes everything, and removes the pages too |
 
-`renderThumbnail()` takes the same options and gives you only the `blob`, for example to upload it.
-
-## Put annotations on top
-
-Place an SVG over the image. All positions are saved as **fractions of the page**: `0` is the left or top, `1` is the right or bottom. So multiply them by the size of the image:
-
-```vue
-<div style="position: relative">
-  <img :src="image.url" :width="image.width" :height="image.height" alt="" />
-  <svg
-    :viewBox="`0 0 ${image.width} ${image.height}`"
-    style="position: absolute; inset: 0; width: 100%; height: 100%"
-  >
-    <rect
-      v-for="a in boxes"
-      :key="a.id"
-      :x="a.geometry.x * image.width"
-      :y="a.geometry.y * image.height"
-      :width="a.geometry.width * image.width"
-      :height="a.geometry.height * image.height"
-      :stroke="a.appearance.strokeColor"
-      fill="none"
-    />
-  </svg>
-</div>
-```
-
-`boxes` are the rectangles of this page:
+After `unmount()` you can show the same annotator again, also in another element:
 
 ```js
-import { computed } from 'vue'
-
-const boxes = computed(() =>
-  annotator.state.annotations.filter(
-    (a) => a.type === 'rectangle' && a.pageNumber === annotator.state.currentPage,
-  ),
-)
+pages.unmount()
+mountPages(annotator, { container: document.querySelector('#pages') })
 ```
 
-The demo in [Tools and drawing](/guide/headless-tools) shows how to draw every type.
+## Give the element a height
 
-## Small previews
+The pages fill your element and scroll inside it.
 
-Ask for all pages at once. Two are drawn at the same time, and the rest wait their turn:
+| Your element | What happens |
+| --- | --- |
+| Has a height, such as `600px` or `100vh` | Good |
+| Gets its height from a grid or flex box | Good. A flex item also needs `min-height: 0` |
+| Has no height | It becomes as long as the whole PDF. Every page is drawn at once, and `goToPage()` can't scroll. You get a warning in the console |
+| Is hidden at first | Good: the pages are measured when it appears |
 
-```js
-const previews = await Promise.all(
-  Array.from({ length: annotator.state.totalPages }, (_, i) =>
-    annotator.createThumbnailUrl({ pageNumber: i + 1, maxWidth: 120 }),
-  ),
-)
+## Inside a framework
+
+Call `mountPages()` when the element exists, and `annotator.destroy()` when your component goes away. For example in React:
+
+```jsx
+useEffect(() => {
+  const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
+  mountPages(annotator, { container: ref.current })
+  return () => annotator.destroy()
+}, [])
+
+return <div ref={ref} style={{ height: 600 }} />
 ```
 
-For a long PDF, ask for a preview only when it comes into view, and stop when it leaves:
-
-```js
-const controller = new AbortController()
-annotator
-  .createThumbnailUrl({ pageNumber: 12, maxWidth: 120, signal: controller.signal })
-  .then((preview) => (img.src = preview.url))
-  .catch((error) => {
-    if (error.name !== 'AbortError') console.error(error)
-  })
-
-controller.abort() // the preview left the screen
-```
+This is an example to start from: we have not tested it in React yet. In a Vue app, use [`<PdfPages>`](/guide/building-blocks) instead.
 
 ## When it goes wrong
 
-`createThumbnailUrl()` fails with one of these codes in `error.code`:
+`mountPages()` throws an error that says what to do:
 
-| Code | Why |
+| You gave | The error says |
 | --- | --- |
-| `no-document` | No PDF is open yet. Wait for `document-loaded` |
-| `invalid-page` | This page does not exist |
-| `document-changed` | Another PDF was opened meanwhile. You can ignore it |
-| `render-failed` | The page could not be drawn |
+| `null` | The element was not found. Does it exist yet? |
+| `'#pages'` | Use `document.querySelector('#pages')` |
+| An annotator that was destroyed | Create a new one |
+
+Is the PDF itself the problem? Then the message is shown in the place of the pages. See [Open a PDF](/guide/headless-open#errors).
 
 ## Good to know
 
-- **The text can't be selected,** because the page is an image.
-- **The longest side is at most 2048 pixels.** Very large zoom gets blurry.
-- Asking for the same page and size again is instant. The last 100 images are remembered.
-- Annotations are not on the image. You draw them on top.
-- Do you need sharp zoom or text selection? Use `<PdfPages>` with your own design around it. See [Building blocks](/guide/building-blocks).
+- **Twice in the same element:** the new pages replace the old ones.
+- **Two PDFs on one page:** make two annotators and two elements.
+- **The same annotator in two elements** works, but `goToPage()` scrolls only the one you made last.
+- What is already in your element stays there, above the pages.
+- Our styles are needed here. If you forget `style.css`, you get a warning in the console.

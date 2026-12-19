@@ -10,7 +10,7 @@
 // `npm run typecheck` checks it: it compiles types-test/ against it, and
 // compares its lists (events, error codes, tools...) with the real code.
 // ---------------------------------------------------------------------------
-import type { AllowedComponentProps, App, ComponentCustomProps, Plugin, VNodeProps } from 'vue'
+import type { AllowedComponentProps, App, Component, ComponentCustomProps, Plugin, VNodeProps } from 'vue'
 
 // ===========================================================================
 // Small shared types
@@ -1131,6 +1131,74 @@ export declare const PdfPages: ComponentType<
     scrollToPage(pageNumber: number): void
   }
 >
+
+// ----- mountPages(): the pages without a Vue template -----
+
+/** What a part given as a function may return. */
+export interface MountPartHandle<Data = {}> {
+  /** The data changed. Without it, the box is emptied and your function is called again. */
+  update?: (data: Data) => void
+  /** The box is about to be emptied or removed: stop timers, unmount what you put in it. */
+  cleanup?: () => void
+}
+
+/**
+ * One of your own parts: a text (shown as text, never as HTML), a Vue component
+ * (gets the data as props) or a function that fills `box` with HTML elements.
+ */
+export type MountPart<Data = {}> =
+  | string
+  | VueComponentPart
+  | ((box: HTMLElement, data: Data) => MountPartHandle<Data> | void)
+
+/** A Vue component: an imported .vue file, defineComponent(...) or a plain options object. */
+type VueComponentPart = Exclude<Component, (...args: any[]) => any>
+
+/** The same places as the slots of <PdfPages>. null = the built-in part again. */
+export interface MountPagesParts {
+  loading?: MountPart | null
+  empty?: MountPart | null
+  error?: MountPart<ErrorSlotProps> | null
+  /** Your own box for a protected PDF's password. */
+  passwordPrompt?: MountPart<PasswordPromptSlotProps> | null
+  /** The buttons in the menu next to the selected annotation (our box stays). */
+  selectionMenu?: MountPart<SelectionMenuSlotProps> | null
+  /** Your own box instead of that whole menu. */
+  selectionPopover?: MountPart<SelectionMenuSlotProps> | null
+  /** The buttons in the menu over selected text (our box stays). */
+  textSelectionMenu?: MountPart<TextSelectionMenuSlotProps> | null
+  /** The buttons after a click between two words (our box stays). */
+  textInsertMenu?: MountPart<TextInsertMenuSlotProps> | null
+}
+
+/** What update() can change. */
+export interface MountPagesLook {
+  /** Default 'light'. */
+  theme?: Theme
+  /** The colors of the menu's Color button (any CSS colors). */
+  colors?: string[]
+  /** Show the menu next to the selected annotation. Default true. */
+  selectionMenu?: boolean
+  parts?: MountPagesParts
+}
+
+export interface MountPagesOptions extends MountPagesLook {
+  /** The element that gets the pages. Give it a height. What is already in it stays. */
+  container: Element
+}
+
+export interface MountedPages {
+  /** Change some options; the others stay. Parts are changed one by one. */
+  update(options: MountPagesLook): void
+  /** Remove the pages. The annotator and its PDF stay. Safe to call twice. */
+  unmount(): void
+}
+
+/**
+ * Show the pages in an element, without a Vue template. Everything <PdfPages> does works:
+ * scrolling, zoom, drawing, text selection, passwords. annotator.destroy() also unmounts.
+ */
+export declare function mountPages(annotator: PdfAnnotator, options: MountPagesOptions): MountedPages
 
 export interface PdfThumbnailsProps extends BlockProps {
   /** Image width in CSS pixels. Default 132. */

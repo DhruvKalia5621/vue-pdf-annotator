@@ -13,7 +13,7 @@ const demos = {
   DemoSlots: defineClientComponent(() => import('../../demos/Slots.vue')),
   DemoBuildingBlocks: defineClientComponent(() => import('../../demos/BuildingBlocks.vue')),
   DemoThemesAndLayouts: defineClientComponent(() => import('../../demos/ThemesAndLayouts.vue')),
-  DemoHeadless: defineClientComponent(() => import('../../demos/Headless.vue')),
+  DemoMountPages: defineClientComponent(() => import('../../demos/MountPages.vue')),
   DemoHeadlessDrawing: defineClientComponent(() => import('../../demos/HeadlessDrawing.vue')),
 }
 

@@ -5,32 +5,68 @@ aside: false
 
 # Headless
 
-You get the engine without any interface: state, methods, events, undo and hooks. Everything on the screen is yours.
+You build the whole interface. The library opens the PDF, remembers the annotations, and shows the pages in an element you choose.
 
-::: warning Pages are images
-Headless gives you each page as an image, without text selection. For sharp zoom and text selection, use `<PdfPages>` and build your own design around it. See [Building blocks](/guide/building-blocks).
-:::
+In this demo, only the pages come from the library. The buttons, the list and the menu are plain HTML and JavaScript, without a Vue template:
 
-The buttons, the page and the drawing in this demo are plain HTML and SVG:
-
-<div class="live-demo vp-raw"><DemoHeadless /></div>
+<div class="live-demo vp-raw"><DemoMountPages /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.
 
-::: details Show the code of this demo
-<<< @/demos/Headless.vue
+::::: details Show the code of this demo
+:::: code-group
+<<< @/demos/mount-pages.js
+<<< @/demos/mount-pages.html
+::::
+:::::
+
+## A small example
+
+```html
+<button id="box">Box</button>
+<div id="pages" style="height: 600px"></div>
+```
+
+```js
+import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
+
+const annotator = createPdfAnnotator({
+  src: '/my-file.pdf',
+  user: { id: '7', name: 'Ana' },
+})
+
+mountPages(annotator, { container: document.querySelector('#pages') })
+
+document.querySelector('#box').onclick = () => annotator.setTool('rectangle')
+```
+
+Scrolling, zoom, drawing, selecting text and passwords work in the pages right away.
+
+## Three ways to show the pages
+
+| Way | Good for | What works |
+| --- | --- | --- |
+| [`mountPages()`](/guide/headless-show-pages) | Pages in any HTML element, without a Vue template | Everything |
+| [`<PdfPages>`](/guide/building-blocks) | A Vue app | The same: these are the same pages |
+| [Your own pages](/guide/headless-own-pages) | A very special design | Only what you build, on pictures of the pages |
+
+::: tip `createThumbnailUrl()` is not for reading
+It makes a **picture** of a page, for small previews. Its text can't be selected, and it gets blurry when it is large. For the page people read, use `mountPages()` or `<PdfPages>`.
 :::
 
 ## Everything in detail
 
 | Page | What it explains |
 | --- | --- |
-| [Create and clean up](/guide/headless-create) | All options, and using it in several components |
+| [Create and clean up](/guide/headless-create) | All options |
 | [Open a PDF](/guide/headless-open) | Links, files, logins, passwords and errors |
-| [Show pages](/guide/headless-show-pages) | Page images and small previews |
+| [Show pages](/guide/headless-show-pages) | `mountPages()`, its options and its height |
+| [Your own menus and messages](/guide/headless-parts) | Change what appears on the pages |
 | [Move between pages](/guide/headless-navigation) | Next, previous, go to a page |
-| [Zoom and layouts](/guide/headless-zoom-and-layouts) | Zoom buttons, one or two pages |
-| [Tools and drawing](/guide/headless-tools) | From the mouse to an annotation |
+| [Zoom and layouts](/guide/headless-zoom-and-layouts) | Zoom buttons, fit width, one or two pages |
+| [Tools and drawing](/guide/headless-tools) | Your own toolbar |
 | [Text marks](/guide/headless-text-marks) | Highlight, underline, strikeout, replace and insert |
 | [Annotations](/guide/headless-annotations) | Add, change, delete, select and lock |
 | [Appearance](/guide/headless-appearance) | Colours, lines, opacity and fonts |
@@ -38,27 +74,12 @@ Try it with a PDF of your own: it stays in your browser and is not uploaded anyw
 | [Undo and redo](/guide/headless-undo) | Buttons, shortcuts, what is a step |
 | [Save and load](/guide/headless-saving) | Store the annotations on your server |
 | [Events and hooks](/guide/headless-events) | Hear about changes, or stop them |
-
-The rest of this page is a short introduction.
-
-## Create an instance
-
-```js
-import { createPdfAnnotator } from 'vue-pdf-annotator/core'
-
-const annotator = createPdfAnnotator({
-  src: '/my-file.pdf',
-  user: { id: '7', name: 'Ana' },
-})
-```
-
-Import from `vue-pdf-annotator/core`, so your app does not load the components. You don't need the CSS file, but `vue` must be installed.
-
-Inside a component's `setup`, the instance is cleaned up by itself. Anywhere else, call `annotator.destroy()` when you are done.
+| [Page pictures](/guide/headless-page-pictures) | Small previews |
+| [Draw the pages yourself](/guide/headless-own-pages) | Pictures, and your own drawing on top |
 
 ## Three things to work with
 
-**1. State:** what is going on now. It is reactive, so you can use it in your template.
+**1. State:** what is going on now.
 
 ```js
 annotator.state.currentPage
@@ -71,6 +92,7 @@ annotator.state.canUndo
 
 ```js
 annotator.goToPage(3)
+annotator.setZoom('fit-width')
 annotator.undo()
 
 const box = await annotator.addAnnotation({
@@ -82,32 +104,26 @@ await annotator.updateAnnotation(box.id, { appearance: { strokeColor: '#2563eb' 
 await annotator.deleteAnnotation(box.id)
 ```
 
-**3. Events:** hear about changes.
+**3. Events:** hear about changes, and update your interface.
 
 ```js
 annotator.on('document-loaded', ({ totalPages }) => console.log(totalPages))
 annotator.on('annotation-created', (annotation) => console.log(annotation))
 ```
 
-## Show a page
+In a Vue template you can use `annotator.state` directly: it is reactive. Anywhere else, read it when an event comes.
 
-`createThumbnailUrl()` draws a page as an image, at the size you choose. Call it after `document-loaded`:
+## Two places to import from
 
-```js
-const image = await annotator.createThumbnailUrl({ pageNumber: 1, maxWidth: 800 })
-img.src = image.url
-```
-
-Put an SVG with `viewBox="0 0 1 1"` and `preserveAspectRatio="none"` on top of it. Positions are saved as fractions of the page, so you can use them directly as SVG coordinates, at any size.
-
-## What you build yourself
-
-| Part | What to know |
+| Import | What is in it |
 | --- | --- |
-| **The pages** | They are images, up to 2048 pixels on the longest side. The text in them can't be selected. |
-| **Drawing** | `setTool()` only remembers the active tool. You handle the mouse and call `addAnnotation()`. |
-| **The author** | Give `author` to `addAnnotation()` yourself. See [Who is the author?](/guide/annotations#who-is-the-author) |
-| **Read-only** | `readOnly` stops the user in our interface, not your code. Check `isAnnotationLocked()` before you change something. |
-| **Placing menus** | `getAnnotationRect()` and `trackAnnotationRect()` need a `<PdfPages>` on the screen. |
+| `vue-pdf-annotator/core` | The engine: `createPdfAnnotator()`, events and errors. No interface and no styles |
+| `vue-pdf-annotator` | The same, and everything you can see: `mountPages()`, `<PdfPages>` and the viewer |
 
-The complete list of options, state, methods and events is in the [API](/api).
+When you build your app, the parts you don't import, such as our toolbar, are left out.
+
+## Good to know
+
+- **The `vue` package must be installed,** also when your app does not use Vue. `mountPages()` runs a small Vue app inside your element.
+- **React, Svelte and others:** `mountPages()` only needs an HTML element, so it should work there too. We have tested it in plain JavaScript, not in those frameworks.
+- The complete list of options, state, methods and events is in the [API](/api).

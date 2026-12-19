@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>vue-pdf-annotator: mountPages</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; }
+      #bar { display: flex; gap: 8px; align-items: center; padding: 8px; }
+      #pages { height: 600px; }
+    </style>
+  </head>
+  <body>
+    <!-- A demo page without any Vue template: the pages in a div, the toolbar in plain HTML -->
+    <div id="bar">
+      <button data-do="prev">Previous</button>
+      <span id="where"></span>
+      <button data-do="next">Next</button>
+      <button data-do="out">−</button>
+      <button data-do="in">+</button>
+      <button data-tool="select">Select</button>
+      <button data-tool="rectangle">Rectangle</button>
+      <button data-tool="text-select">Select text</button>
+      <button data-tool="comment">Comment</button>
+      <button data-do="undo">Undo</button>
+    </div>
+    <div id="pages"></div>
+    <script type="module" src="./mount.js"></script>
+  </body>
+</html>

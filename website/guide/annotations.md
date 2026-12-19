@@ -164,7 +164,7 @@ await annotator.addAnnotation({
 
 ## Who is the author?
 
-`user` is the author of what the **person draws** in the viewer or in `<PdfPages>`. It is filled in for you.
+`user` is the author of what the **person draws** in the viewer, `<PdfPages>` or `mountPages()`. It is filled in for you.
 
 An annotation added by **your code** has no author unless you give one, because your code may be loading marks made by someone else:
 
@@ -188,7 +188,7 @@ await annotator.addAnnotation({ ...box, author: ana }) // author: Ana
 annotator.scrollToAnnotation(id) // shows its page, centers it and selects it
 ```
 
-This needs the viewer or a `<PdfPages>` on the screen.
+This needs the pages on the screen: the viewer, `<PdfPages>` or `mountPages()`.
 
 ## Undo and redo
 

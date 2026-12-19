@@ -41,7 +41,7 @@ A point is `{ x, y }`. The last three rows are explained in [Text marks](/guide/
 | `geometry` | Yes | Where it is |
 | `content` | For types with words | What it says |
 | `appearance` | No | [Colours and lines](/guide/headless-appearance) |
-| `author` | No | `{ id, name }`. Not filled in for you |
+| `author` | No | `{ id, name }`. Filled in for what the user draws, but not here |
 | `readOnly` | No | `true` locks it |
 | `custom` | No | Your own data. The library saves it and never changes it |
 | `id` | No | Your own id. Otherwise you get one |
@@ -94,7 +94,21 @@ annotator.state.selectedId // the id, or null
 annotator.state.selectedAnnotation // the annotation, or null
 ```
 
-You show which one is selected, for example with a thicker line.
+The pages show which one is selected, with a menu next to it. To select it and bring it into view, use `await annotator.scrollToAnnotation(id)`.
+
+### Place your own box next to it
+
+```js
+const stop = annotator.trackAnnotationRect(
+  () => annotator.state.selectedId,
+  (rect) => {
+    myBox.hidden = !rect?.visible
+    if (rect?.visible) myBox.style.cssText = `position: fixed; left: ${rect.left}px; top: ${rect.bottom + 8}px`
+  },
+)
+```
+
+It follows the annotation while the user scrolls. Often a [part](/guide/headless-parts) is easier.
 
 ## Lock
 
@@ -105,7 +119,7 @@ annotator.isAnnotationLocked(id) // ask before you change something
 ```
 
 ::: warning A lock does not stop your own code
-`deleteAnnotation()` also works on a locked annotation, because your code is always allowed. In headless all buttons are yours, so check `isAnnotationLocked()` yourself:
+`deleteAnnotation()` also works on a locked annotation, because your code is always allowed. The pages stop the user, but your own buttons must check `isAnnotationLocked()`:
 
 ```vue
 <button :disabled="annotator.isAnnotationLocked(a.id)" @click="annotator.deleteAnnotation(a.id)">
@@ -119,5 +133,5 @@ It is also not security. Your server must check who may change what.
 ## Good to know
 
 - What you get is a **copy**. Changing it changes nothing. Use `updateAnnotation()`.
-- `getAnnotationRect()`, `trackAnnotationRect()` and `scrollToAnnotation()` need our `<PdfPages>` on the screen. In headless, use `goToPage()` and place menus with the position yourself.
+- `getAnnotationRect()`, `trackAnnotationRect()` and `scrollToAnnotation()` need the pages on the screen.
 - The order of the list is the order of drawing: the last one is on top.

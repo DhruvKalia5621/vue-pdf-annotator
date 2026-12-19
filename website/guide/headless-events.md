@@ -12,7 +12,7 @@ annotator.once('document-loaded', () => console.log('Only the first time'))
 annotator.on('*', (name, value, { source }) => console.log(name, value, source)) // everything
 ```
 
-In a Vue template you often don't need events, because `annotator.state` changes by itself.
+In a Vue template you often don't need events, because `annotator.state` is reactive.
 
 ## All events
 
@@ -35,17 +35,18 @@ In a Vue template you often don't need events, because `annotator.state` changes
 
 ## Who did it?
 
-The second value has a `source`. In headless, almost everything is `'api'`, because your code makes the changes:
+The second value has a `source`:
 
 | `source` | Who |
 | --- | --- |
+| `'user'` | The user, on the pages |
 | `'api'` | Your code called a method |
 | `'system'` | The library itself |
-| `'user'`, `'sync'` | Only with our own components |
+| `'sync'` | `v-model` of the full viewer |
 
 With undo and redo there is also a `cause`: `'undo'` or `'redo'`.
 
-Do you need to know whether the user or your own code did something? Write it down yourself, for example in `custom`.
+A click on **your own** button is `'api'` too, because your code calls the method.
 
 ## Decide with hooks
 

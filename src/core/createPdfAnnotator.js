@@ -118,6 +118,8 @@ export function createPdfAnnotator(options = {}) {
     }
   }
   let destroyed = false
+  let destroying = false
+  const destroyListeners = new Set()
 
   // ----- Who is causing the current change? (see the header) -----
   let activeSource = null
@@ -1114,6 +1116,12 @@ export function createPdfAnnotator(options = {}) {
       /** load(src, { annotations }) replaced the list: listener(list), right after `document-loaded`. */
       onListSwap: (listener) => swapListeners.add(listener),
 
+      /** Before the instance is destroyed: listener(). @returns {() => void} Forget it. */
+      onDestroy(listener) {
+        destroyListeners.add(listener)
+        return () => destroyListeners.delete(listener)
+      },
+
       /** The view renders this instance and can scroll: { scrollToPage(n) } or null. */
       attachView(nextView) {
         view = nextView ?? null
@@ -1315,7 +1323,16 @@ export function createPdfAnnotator(options = {}) {
    * watchers and remove all listeners. Safe to call twice.
    */
   function destroy() {
-    if (destroyed) return
+    if (destroyed || destroying) return
+    destroying = true
+    // mountPages() removes its pages first, while a text being typed can still be saved.
+    for (const listener of [...destroyListeners]) {
+      try {
+        listener()
+      } catch (error) {
+        console.error('[vue-pdf-annotator] Removing the pages failed.', error)
+      }
+    }
     destroyed = true
     instance[INTERNAL].attachView(null)
     instance[INTERNAL].disposeThumbnails() // rejects pending renders with 'destroyed', revokes managed URLs

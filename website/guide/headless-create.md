@@ -4,21 +4,16 @@ Create one instance for each PDF viewer on your page. It holds everything: the P
 
 ## A small example
 
-```vue
-<script setup>
+```js
 import { createPdfAnnotator } from 'vue-pdf-annotator/core'
 
 const annotator = createPdfAnnotator({
   src: '/my-file.pdf',
   user: { id: '7', name: 'Ana' },
 })
-const state = annotator.state
-</script>
-
-<template>
-  <p>Page {{ state.currentPage }} of {{ state.totalPages }}</p>
-</template>
 ```
+
+Then put the pages on the screen with [`mountPages()`](/guide/headless-show-pages).
 
 ## All options
 
@@ -32,7 +27,7 @@ Every option may be left out.
 | `workerSrc` | `''` | Your own copy of the [PDF.js worker](/guide/pdf-worker) |
 | `annotations` | `[]` | The saved annotations to start with |
 | `user` | `null` | Who is using the app: `{ id, name }` |
-| `readOnly` | `false` | Tells your interface that nothing may be changed |
+| `readOnly` | `false` | The user can look, but not draw, change or delete |
 | `initialPage` | `1` | The page to start on |
 | `initialZoom` | `'fit-width'` | See [Zoom and layouts](/guide/headless-zoom-and-layouts) |
 | `layoutMode` | `'continuous'` | See [Zoom and layouts](/guide/headless-zoom-and-layouts) |
@@ -55,7 +50,7 @@ Every option may be left out.
 
 | Where you create it | Who cleans up |
 | --- | --- |
-| In a component's `setup` | Nobody has to: it is done when the component goes away |
+| In the `setup` of a Vue component | Nobody has to: it is done when the component goes away |
 | Anywhere else | You: call `annotator.destroy()` |
 
 ```js
@@ -63,9 +58,9 @@ annotator.destroy()
 annotator.isDestroyed() // true
 ```
 
-`destroy()` closes the PDF, removes your listeners and frees the page images. You can call it twice without harm.
+`destroy()` closes the PDF, removes the pages and your listeners, and frees the page pictures. You can call it twice without harm.
 
-## Use it in several components
+## Use it in several Vue components
 
 Call `provideAnnotator()` in the parent:
 
@@ -87,4 +82,4 @@ const annotator = useAnnotator()
 
 - **`state` is read-only.** Use a method to change something: `annotator.goToPage(3)`, not `state.currentPage = 3`.
 - **`getState()`** gives you a plain copy of everything in `state`, for example to write it to a log.
-- **Without Vue on the page** it works too, but the `vue` package must be installed. Use [events](/guide/headless-events) to hear about changes.
+- **Without Vue templates,** use [events](/guide/headless-events) to hear about changes. The `vue` package must still be installed.
