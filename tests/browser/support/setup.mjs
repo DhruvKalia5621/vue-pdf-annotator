@@ -3,12 +3,16 @@
 // What every browser suite shares: addresses, files, and how Chrome is started.
 // (run.mjs starts the two servers before any suite runs.)
 // ---------------------------------------------------------------------------
+import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import puppeteer from 'puppeteer-core'
 
-/** The project folder. */
-export const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+/**
+ * The project folder, by its real path. On Windows a terminal may say "c:\" where Vite says
+ * "C:\"; the browser would then load some files of the library twice.
+ */
+export const ROOT = join(realpathSync.native(fileURLToPath(new URL('../../../', import.meta.url))), '/')
 
 export const PLAYGROUND_PORT = 5199
 export const FILES_PORT = 5299

@@ -133,6 +133,7 @@ Rules:
 
 - Every single change fires its per-item event, **whoever made it**. `clearAnnotations()` fires one `annotation-deleted` per item.
 - Replacing the whole list (`setAnnotations()`, v-model) fires only `annotations-change`.
+- `load(src, { annotations })` does **not** fire `annotations-change`: nobody changed anything. Refresh your own list or counter on `document-loaded`; the new list is in place by then. (`v-model:annotations` does follow.) See [Opening another PDF](#opening-another-pdf).
 - Deleting the selected annotation fires `annotation-deleted` → `annotations-change` → `annotation-selected(null)`, in that order.
 - A listener that throws is logged and never breaks the others. A misspelled event name logs a warning.
 - `<PdfAnnotatorViewer>` re-emits every event as a Vue event with the same name and arguments: `@annotation-created="(annotation, meta) => ..."`.
@@ -167,11 +168,36 @@ annotator.load({ url: '/api/file/42', httpHeaders: { Authorization: `Bearer ${to
 - **Your bytes are safe.** PDF.js normally empties the array it receives (it moves it to its worker). We copy it first, so your `Uint8Array` stays complete and you can still upload or save it. Changing it afterwards does not affect the open document.
 - **A `File` is read when loading starts**, so picking a large file stays instant.
 - **`{ url, httpHeaders }` written inline in a template** (`:src="{ url, httpHeaders: { … } }"`) creates a new object on every render; the viewer only reloads when the URL, headers or `withCredentials` actually change. Bytes and files reload when you pass a different array or file.
-- **Unusable input** (a number, empty bytes, an empty file, both `url` and `data`, headers that are not strings) does not throw. `load()` resolves `false`, `state.errorMessage` explains it, and `error` fires with `code: 'invalid-options'`.
+- **Unusable input** (a number, empty bytes, an empty file, both `url` and `data`, headers that are not strings) does not throw. `load()` resolves `false`, `state.errorMessage` explains it, and `error` fires with `code: 'invalid-options'`. The current PDF is closed. (An unusable `annotations` list is different: [nothing changes](#opening-another-pdf).)
 - **Not a PDF / damaged**: `'This file is not a valid PDF, or it is corrupted.'` A URL on another domain needs CORS on that server; otherwise fetch the bytes yourself and pass them.
 - **Memory**: the bytes of the open document stay in memory until another document is opened, `load('')`, or `destroy()`.
 - **Password protected**: see [Password-protected PDFs](#password-protected-pdfs).
 - **Large PDFs by URL**: see [Large PDFs](#large-pdfs-load-on-demand).
+
+### Opening another PDF
+
+```js
+const opened = await annotator.load('/second.pdf', { annotations: list })
+```
+
+The list replaces the current one when the new PDF **has opened**: before `document-loaded` fires and before a page is drawn.
+
+| Case | What happens |
+| --- | --- |
+| The PDF opens | The new list is used (a copy; items that can not be read are skipped). The undo history is empty. |
+| It fails, the password is cancelled, or a newer `load()` starts | The current list stays. |
+| It waits for a password | The current list stays until `submitPassword()` opens it. `retryPassword()` remembers the new list. |
+| `annotations: []` | The new PDF starts without annotations. |
+| `annotations` left out | The current list stays, also on the new PDF. |
+| `undefined`, `null`, not an array, or items of which none can be read | **Refused.** Nothing changes: not the PDF, the list, the selection or the undo history. `load()` resolves `false`, `error` fires with `code: 'invalid-options'`, and the message is logged. |
+
+- **No `annotations-change`**, so an app that saves on that event saves nothing here. Change the file you save to, and refresh your own list or counter, on `document-loaded`.
+- **`v-model:annotations`** is updated right after `document-loaded`.
+- If the selected annotation is not in the new list, `annotation-selected` fires with `null`, before `document-loaded`.
+- A change still waiting for an async before-hook when the list is replaced is dropped: it was about the old PDF. Its method resolves `null` / `false` / `0`.
+- `load()` clears the undo history when it starts, also when the PDF then fails.
+
+**Closing:** `load('', { annotations: [] })` closes the PDF, then removes the annotations and the undo history. It resolves `false` (no PDF is open) and fires neither `document-loaded` nor `annotations-change`, so refresh your own list after the `await`. An app that saves with a `watch` on its v-model list should clear its file id **before** closing, or it would save the empty list. `load('')` closes the PDF and keeps the annotations.
 
 ### Large PDFs: load on demand
 
@@ -296,7 +322,7 @@ annotator.on('error', async ({ code }) => {
 
 | Method | Returns |
 | --- | --- |
-| `load(src, { password }?)` | `Promise<boolean>`: `true` when this document opened. Takes any [PDF source](#opening-pdfs); `''` or `null` closes the current one. `password` is optional (for a protected PDF). **The annotations stay:** call `setAnnotations()` for the new PDF right after `load()`, before any `await`. |
+| `load(src, { password, annotations }?)` | `Promise<boolean>`: `true` when this document opened. Takes any [PDF source](#opening-pdfs); `''` or `null` closes the current one. `password` is optional (for a protected PDF). `annotations`: the list of the new PDF. **Without it, the current annotations stay.** See [Opening another PDF](#opening-another-pdf). |
 | `submitPassword(password)` | `Promise<boolean>`: `true` when the [protected PDF](#password-protected-pdfs) opened, `false` when the password was wrong (it asks again) or nothing was asked. |
 | `cancelPassword()` | `boolean`: stop the PDF that waits for a password (it stays closed). `false` when nothing was asked. |
 | `retryPassword()` | `Promise<boolean>`: after a cancel, ask for the same PDF's password again. `true` when it opened; `false` when nothing was cancelled (or it fails / is cancelled again). |
@@ -855,11 +881,11 @@ annotator.on('error', ({ code, message, status }) => {
 | `worker-mismatch` | The PDF.js worker file has another version | |
 | `file-unreadable` | The browser could not read a chosen `File` | |
 | `load-failed` | Opening failed for another reason (another HTTP status, unknown error) | `status` when there is one |
-| `invalid-options` | `src` / `load()` got something unusable | |
+| `invalid-options` | `src` / `load()` got something unusable: a PDF source (the PDF is closed), or an `annotations` list (`load()` was refused, nothing changed) | |
 | `render-failed` | A page could not be drawn | `pageNumber` |
 | `hook-failed` | A before-hook threw or rejected; the change was cancelled | `hook` |
 
-When opening fails, `load()` resolves `false` and `state.errorMessage` holds the message as well. (The two password codes are the exception: nothing failed yet, and `state.errorMessage` stays empty.)
+When opening fails, `load()` resolves `false` and `state.errorMessage` holds the message as well. There are two exceptions: the password codes (nothing failed yet, `state.errorMessage` stays empty), and a refused `annotations` list (the current PDF is still fine, `state.errorMessage` does not change; the message is also logged in the console).
 
 **On errors that methods throw or reject with** (`PdfAnnotatorError`, e.g. from `renderThumbnail()`):
 

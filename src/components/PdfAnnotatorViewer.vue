@@ -164,6 +164,8 @@ const { annotations } = internal
 // ----- Instance events -> Vue events -----
 for (const name of EVENTS) instance.on(name, (payload, meta) => emit(name, payload, meta))
 instance.on('annotations-change', (list) => emit('update:annotations', list))
+// load(src, { annotations }) fires no `annotations-change` (nobody changed anything), but v-model must follow.
+internal.onListSwap((list) => emit('update:annotations', list))
 instance.on('layout-change', (mode) => emit('update:layoutMode', mode))
 
 // ----- Props -> instance (source: 'sync') -----

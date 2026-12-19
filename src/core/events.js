@@ -35,6 +35,7 @@
 // Per-item events (created / updated / deleted) fire for every single change,
 // including clearAnnotations() (one `annotation-deleted` per item).
 // Replacing the whole list (setAnnotations(), v-model) fires only `annotations-change`.
+// load(src, { annotations }) does not fire it: the list was replaced when `document-loaded` fires.
 // ---------------------------------------------------------------------------
 
 /** All event names, in the order of the table above. */

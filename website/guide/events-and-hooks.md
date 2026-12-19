@@ -38,6 +38,8 @@ stop() // stop listening
 | `annotations-change` | The whole list |
 | `history-change` | `{ canUndo, canRedo, undoCount, redoCount }` |
 
+`annotations-change` does **not** fire when [`load(src, { annotations })`](/guide/opening-pdfs#open-another-pdf) replaces the list. If your app has its own list or counter, refresh it on `document-loaded`.
+
 ## Who made the change?
 
 The second value tells you:

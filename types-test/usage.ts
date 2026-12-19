@@ -59,6 +59,15 @@ annotator.load(42)
 // @ts-expect-error headers must be strings
 annotator.load({ url: '/a.pdf', httpHeaders: { 'X-Id': 5 } })
 
+// With the annotations of the new PDF
+const opening: Promise<boolean> = annotator.load('/b.pdf', { annotations: [], password: 'x' })
+annotator.load('', { annotations: annotator.exportAnnotations() })
+// @ts-expect-error undefined is refused: leave `annotations` out to keep the current ones
+annotator.load('/b.pdf', { annotations: undefined })
+// @ts-expect-error null is refused
+annotator.load('/b.pdf', { annotations: null })
+console.log(opening)
+
 // ----- State -----
 const page: number = annotator.state.currentPage
 const tool = annotator.state.activeTool

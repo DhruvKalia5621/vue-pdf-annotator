@@ -111,6 +111,8 @@ Your server needs two addresses:
 Until the saved list has arrived, `annotations` is empty. Saving then would replace someone's work with nothing. That is why this example keeps the button off and the viewer read-only until `loaded` is true.
 :::
 
+Does your app open more than one file? Then see [If your app saves by itself](/guide/opening-pdfs#if-your-app-saves-by-itself), so that each list goes to its own file.
+
 Your server must also check who may load and save. See [Read-only is not security](/guide/tools#read-only).
 
 ## One change at a time, with events
@@ -132,7 +134,7 @@ This is better when several people work on the same file. Here `api` is your own
 const annotator = createPdfAnnotator({ src: '/my-file.pdf', annotations: savedList })
 
 annotator.exportAnnotations() // a copy of the list, ready to save
-annotator.setAnnotations(list) // replace the list
+annotator.setAnnotations(list) // replace the list, for the same PDF
 annotator.clearAnnotations() // remove all of them, as one undo step
 ```
 
@@ -196,7 +198,7 @@ annotator.redo()
 annotator.state.canUndo // for your own button
 ```
 
-The library keeps 100 steps. Replacing the whole list, with `setAnnotations()` or a new `v-model` list, clears them.
+The library keeps 100 steps. Replacing the whole list, with `setAnnotations()` or a new `v-model` list, clears them. Opening another PDF does too.
 
 ## Comments and replies
 

@@ -31,7 +31,7 @@ import { useLayoutMode } from '../composables/useLayoutMode.js'
 import { usePagination } from '../composables/usePagination.js'
 import { useZoom } from '../composables/useZoom.js'
 import { useAnnotationStore } from '../annotations/annotationStore.js'
-import { ANNOTATION_TYPES, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance } from '../annotations/annotationModel.js'
+import { ANNOTATION_TYPES, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
 import { TOOLS } from '../tools.js'
 import { DEFAULT_LAYOUT } from '../layouts.js'
 import { PIN_SIZE, ZOOM_DEFAULT } from '../constants.js'
@@ -167,7 +167,11 @@ export function createPdfAnnotator(options = {}) {
     const loadMeta = () => ({ source: loadSource })
     const doc = usePdfDocument({
       onLoading: (info) => emitter.emit('document-loading', info, loadMeta()),
-      onLoaded: (info) => emitter.emit('document-loaded', info, loadMeta()),
+      onOpening: () => act(loadSource, swapList),
+      onLoaded: (info) => {
+        emitter.emit('document-loaded', info, loadMeta())
+        announceSwap()
+      },
       onError: (info) => emitter.emit('error', info, loadMeta()),
     })
 
@@ -225,6 +229,62 @@ export function createPdfAnnotator(options = {}) {
     // ===================================================================
     let loadRequested = false
 
+    // ----- The list given to load(src, { annotations }) -----
+    // It replaces the old list only when the new PDF HAS OPENED, so:
+    //   - a PDF that fails (or a cancelled password) never costs the user their work
+    //   - the old annotations never show on the new PDF (it happens just before the
+    //     document is set: see onOpening in usePdfDocument.js)
+    // It is kept after a failure: retryPassword() and setWorkerSrc() can still open that PDF.
+    // It is used once: a later reload of the same PDF keeps what the user drew on it.
+    /** The cleaned list waiting for its PDF, or null. */
+    let pendingList = null
+    /** Counts the swaps: a change still waiting for an async hook must not reach the next list. */
+    let listNumber = 0
+    let swapToAnnounce = false
+    /**
+     * Told after a swap. NOT the `annotations-change` event: nobody changed anything, and an app
+     * that saves on that event would save the new list under the old file.
+     */
+    const swapListeners = new Set()
+
+    /** Put the waiting list (if any) in place of the current one. */
+    function swapList() {
+      if (!pendingList) return
+      const list = pendingList
+      pendingList = null
+      listNumber++
+      store.setAnnotations(list)
+      swapToAnnounce = true
+      forgetHistory() // steps made while the PDF was opening
+      store.dropStaleSelection()
+    }
+
+    /** After `document-loaded`, where the app changes the file it saves to. */
+    function announceSwap() {
+      if (!swapToAnnounce || destroyed) return
+      swapToAnnounce = false
+      for (const listener of [...swapListeners]) listener(store.annotations.value)
+    }
+
+    /** load('', { annotations }): close the PDF, then swap. */
+    async function closeWithList(prepared) {
+      const list = pendingList
+      const opened = await openSource(prepared)
+      await nextTick() // the pages are gone now: text still being typed was saved, into the OLD list
+      if (!destroyed && pendingList === list) {
+        act(loadSource, swapList)
+        announceSwap()
+      }
+      return opened
+    }
+
+    /** Why this value can not be the list of a load(), or ''. */
+    function listProblem(value, clean) {
+      if (!Array.isArray(value)) return `\`annotations\` must be an array (got ${value === null ? 'null' : typeof value}). Leave it out to keep the current annotations, or give [] to start without any.`
+      if (value.length && !clean.length) return 'None of the given `annotations` can be read.'
+      return ''
+    }
+
     /**
      * Prepare a source. An unusable one becomes a `{ error }` (reported by
      * openSource), so a bad `src` never throws out of createPdfAnnotator().
@@ -262,13 +322,32 @@ export function createPdfAnnotator(options = {}) {
      * Bytes are copied: your array is never emptied or changed.
      * A protected PDF: `password` is tried first; wrong or missing, the load
      * waits for submitPassword() (see state.passwordPrompt).
-     * @param {{ password?: string }} [options]
+     *
+     * `annotations`: the list of the new PDF. It replaces the current one when the PDF has
+     * opened; if it does not open, the current list stays. Left out: the current list stays.
+     * Anything that is not a usable list (also undefined and null: a failed request?) is
+     * refused: nothing changes, `error` fires ('invalid-options') and the result is false.
+     * @param {{ password?: string, annotations?: object[] }} [options]
      * @returns {Promise<boolean>} true when this document opened (after the password, if one was asked).
      */
-    function load(input, { password } = {}) {
+    function load(input, options = {}) {
+      const { password } = options
+      let list = null
+      if (isPlainObject(options) && 'annotations' in options) {
+        list = sanitizeList(options.annotations)
+        const problem = listProblem(options.annotations, list)
+        if (problem) {
+          const message = `load() was refused, nothing changed: ${problem}`
+          console.error(`[vue-pdf-annotator] ${message}`)
+          emit('error', { code: 'invalid-options', message, error: new PdfAnnotatorError('invalid-options', message) })
+          return Promise.resolve(false)
+        }
+      }
+      pendingList = list
       forgetHistory() // a new document: the old steps no longer make sense
       currentPassword = typeof password === 'string' ? password : ''
-      return openSource(prepare(input))
+      const prepared = prepare(input)
+      return list && prepared.kind === 'none' ? closeWithList(prepared) : openSource(prepared)
     }
 
     /**
@@ -502,13 +581,15 @@ export function createPdfAnnotator(options = {}) {
     }
 
     /**
-     * decide(), then apply(finalValue) unless cancelled or destroyed meanwhile.
+     * decide(), then apply(finalValue) unless cancelled, destroyed, or load() brought
+     * another list meanwhile (the change was about the old PDF).
      * @returns {Promise} Resolves with apply's result, or `cancelled`.
      */
     function guarded(hookName, draft, extraContext, apply, cancelled) {
       const source = meta().source
+      const number = listNumber
       const outcome = decide(hookName, draft, hookContext(source, extraContext))
-      const finish = (value) => (value === CANCEL || destroyed ? cancelled : act(source, () => apply(value)))
+      const finish = (value) => (value === CANCEL || destroyed || number !== listNumber ? cancelled : act(source, () => apply(value)))
       return isThenable(outcome) ? outcome.then(finish) : Promise.resolve(finish(outcome))
     }
 
@@ -584,11 +665,12 @@ export function createPdfAnnotator(options = {}) {
      */
     function clearAnnotations() {
       const source = meta().source
+      const number = listNumber
       const list = store.annotations.value
       if (!list.length) return Promise.resolve(0)
       const outcomes = list.map((annotation) => decide('before-delete', cloneAnnotation(annotation), hookContext(source)))
       const finish = (values) => {
-        if (destroyed) return 0
+        if (destroyed || number !== listNumber) return 0
         const approved = list.filter((_, index) => values[index] !== CANCEL).map((annotation) => annotation.id)
         return act(source, () => {
           // Remember them (with their places) BEFORE removing: the whole clear is ONE undo step.
@@ -719,6 +801,7 @@ export function createPdfAnnotator(options = {}) {
         'document-loaded', 'page-change', 'zoom-change', 'layout-change', 'annotation-created',
         'annotation-updated', 'annotation-deleted', 'annotation-selected', 'annotations-change',
       ].map((name) => emitter.on(name, schedule))
+      swapListeners.add(schedule)
       schedule()
 
       function stop() {
@@ -728,6 +811,7 @@ export function createPdfAnnotator(options = {}) {
         window.removeEventListener('resize', schedule)
         resizes?.disconnect()
         offs.forEach((off) => off())
+        swapListeners.delete(schedule)
       }
       trackers.add(stop)
       return stop
@@ -1027,6 +1111,8 @@ export function createPdfAnnotator(options = {}) {
       annotationsByPage: store.annotationsByPage,
       selectedId: store.selectedId,
       drawingType: effectiveDrawingType,
+      /** load(src, { annotations }) replaced the list: listener(list), right after `document-loaded`. */
+      onListSwap: (listener) => swapListeners.add(listener),
 
       /** The view renders this instance and can scroll: { scrollToPage(n) } or null. */
       attachView(nextView) {

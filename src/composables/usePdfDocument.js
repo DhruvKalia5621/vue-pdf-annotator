@@ -28,12 +28,14 @@ const CANCELLED_MESSAGE = 'This PDF is password protected and was not opened.'
 /**
  * @param {object} [options]
  * @param {(info: { src: string }) => void} [options.onLoading] - Called when a load starts.
+ * @param {() => void} [options.onOpening] - Called when a PDF has opened, just BEFORE pdfDocument is set
+ *        (nothing can have drawn it yet): the moment to change what belongs to the previous one.
  * @param {(info: { totalPages: number }) => void} [options.onLoaded] - Called after a successful load.
  * @param {(info: { code: string, message: string, error: unknown, status?: number }) => void} [options.onError]
  *        Called after a failed load (see describeLoadError in src/pdf/pdfLoader.js for the codes),
  *        and when a password is needed ('password-required' / 'password-incorrect'; the load waits).
  */
-export function usePdfDocument({ onLoading, onLoaded, onError } = {}) {
+export function usePdfDocument({ onLoading, onOpening, onLoaded, onError } = {}) {
   // WHY shallowRef and not ref? The PDF.js document is a complex object with
   // private fields. Vue's deep `ref` would wrap it in a Proxy, which can break
   // PDF.js. shallowRef only tracks `.value` being replaced, and leaves the
@@ -137,6 +139,9 @@ export function usePdfDocument({ onLoading, onLoaded, onError } = {}) {
 
       // A newer load started while we waited: this result is outdated.
       if (myLoadId !== loadCounter) return false
+
+      onOpening?.()
+      if (myLoadId !== loadCounter) return false // a listener started another load, or destroyed the owner
 
       pdfDocument.value = doc
       totalPages.value = doc.numPages

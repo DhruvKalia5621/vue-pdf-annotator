@@ -721,8 +721,17 @@ export interface PdfAnnotator {
    * Open a PDF ('' / null closes it). Resolves true when this document opened.
    * A protected PDF: `password` is tried first; missing or wrong, the load waits
    * (state.passwordPrompt) and resolves after submitPassword() / cancelPassword().
+   * The current annotations stay.
    */
   load(src: PdfSource, options?: { password?: string }): Promise<boolean>
+  /**
+   * The same, with the annotations of the new PDF. They replace the current ones when the PDF
+   * has opened (just before `document-loaded`); if it does not open, the current ones stay.
+   * `[]` starts without any. Fires no `annotations-change`.
+   * Not a list (also null / undefined), or none of it can be read: refused. Nothing changes,
+   * `error` fires with code 'invalid-options', and it resolves false.
+   */
+  load(src: PdfSource, options: { password?: string; annotations: readonly object[] }): Promise<boolean>
   /**
    * Answer the password question (no new download). Resolves true when the PDF opened;
    * false when the password was wrong (passwordPrompt becomes 'incorrect') or nothing was asked.
