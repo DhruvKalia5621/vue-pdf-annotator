@@ -51,13 +51,17 @@ createApp(App).use(VuePdfAnnotator).mount('#app')
 
 Types come with the package: nothing extra to install (see [TypeScript](#typescript)).
 
-**The PDF.js worker.** PDF.js reads PDFs in a background thread (a worker file). There is nothing to set up: your bundler finds the worker in the installed `pdfjs-dist` and serves it, always with the matching version. Tested with **Vite**, in development and in production builds. Other bundlers that understand `new URL('...', import.meta.url)` should work the same way but are not tested yet; server-side rendering (Nuxt, SSR) is not supported yet. Using a CDN, a strict Content Security Policy or your own asset folder? Point to your own copy, which must be the same version as `pdfjsVersion`:
+**The PDF.js worker.** PDF.js reads PDFs in a background thread (a worker file). There is nothing to set up: your bundler finds the worker in the installed `pdfjs-dist` and serves it, always with the matching version. Tested with **Vite**, in development and in production builds. Other bundlers that understand `new URL('...', import.meta.url)` should work the same way but are not tested yet; server-side rendering (Nuxt, SSR) is not supported yet. A Content Security Policy that allows your own site (`default-src 'self'`) works too. Using a CDN or your own asset folder? Point to your own copy, which must be the same version as `pdfjsVersion`:
 
 ```js
 import { configurePdfWorker } from 'vue-pdf-annotator'
 configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at app start
-// or per viewer: <PdfAnnotatorViewer worker-src="/assets/pdf.worker.min.mjs" />
+// or: <PdfAnnotatorViewer worker-src="/assets/pdf.worker.min.mjs" />
 ```
+
+- The setting is shared by every viewer on the page; the last one set wins. Once set, an empty value does not bring the default back.
+- Wrong version: `error` fires with `worker-mismatch`. Setting the right file then works.
+- File not found or blocked: `load-failed`. PDF.js keeps failing until the page is reloaded, also with the right file.
 
 **Working on the library itself:** `npm run build` writes the package to `dist/`, and `npm pack` makes the exact file npm would publish (`vue-pdf-annotator-0.1.0.tgz`). It can be installed in any app with `npm install path/to/vue-pdf-annotator-0.1.0.tgz`. The package is still marked `"private": true`, so it cannot be published by accident. Remove that line when you decide to publish.
 
@@ -70,7 +74,7 @@ configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at ap
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `src` | URL, File, bytes, `{ url, httpHeaders }` | `''` | The PDF, see [Opening PDFs](#opening-pdfs). Loaded on the next microtask, so listeners added right after creation hear every event. |
-| `workerSrc` | `string` | `''` | Custom PDF.js worker URL. |
+| `workerSrc` | `string` | `''` | Custom PDF.js worker URL, shared by every viewer on the page. See [Installing](#installing). |
 | `password` | `string` | `''` | Password of `src`, if it is protected. See [Password-protected PDFs](#password-protected-pdfs). |
 | `loadOnDemand` | `boolean` | `false` | A URL: download only the parts of the file the viewed pages need. See [Large PDFs](#large-pdfs-load-on-demand). |
 | `user` | `{ id, name } \| null` | `null` | Becomes `author` of what the user draws. Annotations added by your code have no author unless you pass `author` to `addAnnotation()`. |

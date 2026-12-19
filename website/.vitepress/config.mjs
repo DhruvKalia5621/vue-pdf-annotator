@@ -64,6 +64,7 @@ export default defineConfig({
           { text: 'Themes and page layouts', link: '/guide/themes-and-layouts' },
           { text: 'Saving annotations', link: '/guide/annotations' },
           { text: 'Events and hooks', link: '/guide/events-and-hooks' },
+          { text: 'The PDF.js worker', link: '/guide/pdf-worker' },
         ],
       },
       { text: 'Reference', items: [{ text: 'Full API', link: '/api' }] },

@@ -39,7 +39,7 @@ import 'vue-pdf-annotator/style.css'
 | `src` | `''` | The PDF: a URL, a `File`, bytes, or a URL with headers. See [Opening PDFs](/guide/opening-pdfs). |
 | `password` | `''` | The password of a protected PDF, if you know it |
 | `load-on-demand` | `false` | Download only the parts of a [large PDF](/guide/large-pdfs) that are needed |
-| `worker-src` | `''` | Your own copy of the PDF.js worker file. Most apps don't need it. |
+| `worker-src` | `''` | Your own copy of the [PDF.js worker](/guide/pdf-worker) file. Most apps don't need it. |
 
 **The annotations**
 
