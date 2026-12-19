@@ -67,7 +67,7 @@ All four share one core and save annotations in the same format, so you can chan
 
 - Only Chrome is tested. Firefox, Safari and touch screens are not tested yet.
 - Annotations are stored separately, not inside the PDF file.
-- `mountPages()` is tested in plain JavaScript only, not yet in React or other frameworks. The `vue` package must be installed.
+- `mountPages()` is tested in plain JavaScript and React 19, not yet in other frameworks. The `vue` package must be installed.
 - Server-side rendering, such as Nuxt, is not supported yet.
 - Thousands of annotations on one PDF are slow.
 

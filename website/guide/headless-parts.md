@@ -75,7 +75,7 @@ A note or a name may contain HTML. Use `textContent` or `append()` for them, as 
 
 ## When the data changes
 
-The user selects another annotation, or its colour changes. Then `box` is emptied and your function is called again with the new data. Most parts need nothing else.
+The user selects another annotation, or its colour changes. Then your function is called again with the new data and a new, empty `box`. Most parts need nothing else.
 
 To keep your elements, for example because the user is typing in them, return an object:
 
@@ -102,7 +102,7 @@ pages.update({
 | Return | When it is called |
 | --- | --- |
 | `update(data)` | The data changed. Use the functions from the **new** data |
-| `cleanup()` | Your part is being removed. Stop timers here |
+| `cleanup()` | This `box` is about to be removed. Stop timers here |
 
 ## A Vue component
 
@@ -131,6 +131,27 @@ mountPages(annotator, {
 - It gets only the props it declares.
 - `useAnnotator()` works in it.
 - What you added to your own app with `app.use()` or `app.component()` is not available in it, because the pages are a separate small Vue app.
+
+## A React component
+
+```jsx
+import { createRoot } from 'react-dom/client'
+
+function Menu({ annotation, remove }) {
+  return <button onClick={remove}>Delete this {annotation.type}</button>
+}
+
+function selectionMenu(box, data) {
+  const root = createRoot(box)
+  root.render(<Menu {...data} />)
+  return {
+    update: (newData) => root.render(<Menu {...newData} />),
+    cleanup: () => setTimeout(() => root.unmount()), // React wants to finish first
+  }
+}
+```
+
+Use it as `parts: { selectionMenu }`.
 
 ## Change them later
 

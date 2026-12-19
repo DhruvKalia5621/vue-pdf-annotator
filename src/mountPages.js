@@ -207,12 +207,15 @@ function hasChanged(before, after, ignored) {
   return [...names].some((name) => name !== ignored && typeof after[name] !== 'function' && !Object.is(before[name], after[name]))
 }
 
-/** A part given as a function: an empty box that the function fills. */
+/**
+ * A part given as a function: an empty box that the function fills. Each call gets a NEW box, and we never take
+ * elements out of an old one: they may belong to another framework (React) that removes them a moment later.
+ */
 const FunctionPart = defineComponent({
   name: 'FunctionPart',
   props: { name: { type: String, required: true }, run: { type: Function, required: true }, data: { type: Object, required: true } },
   setup(props) {
-    const box = ref(null)
+    const place = ref(null)
     let result = null
 
     /** An error in your function must not break the pages. */
@@ -224,11 +227,15 @@ const FunctionPart = defineComponent({
         return null
       }
     }
-    const fill = () => (result = attempt(() => props.run(box.value, props.data)))
-    function empty() {
+    function fill() {
+      const box = place.value.ownerDocument.createElement('div')
+      box.style.display = 'contents' // your elements sit in our menu as if the box was not there
+      place.value.replaceChildren(box)
+      result = attempt(() => props.run(box, props.data))
+    }
+    function cleanUp() {
       if (typeof result?.cleanup === 'function') attempt(() => result.cleanup())
       result = null
-      box.value?.replaceChildren()
     }
 
     onMounted(fill)
@@ -239,15 +246,14 @@ const FunctionPart = defineComponent({
           if (hasChanged(oldData, data)) attempt(() => result.update(data))
         } else if (run !== oldRun || hasChanged(oldData, data, 'placement')) {
           // `placement` alone changes while scrolling: not worth starting again.
-          empty()
+          cleanUp()
           fill()
         }
       },
       { flush: 'post' },
     )
-    onBeforeUnmount(empty)
-    // display: contents: your elements sit in our menu as if the box was not there.
-    return () => h('div', { ref: box, style: 'display: contents' })
+    onBeforeUnmount(cleanUp)
+    return () => h('div', { ref: place, style: 'display: contents' })
   },
 })
 

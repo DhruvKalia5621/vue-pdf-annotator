@@ -1000,7 +1000,7 @@ pages.unmount()
 - **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.
 - **Cleaning up.** `annotator.destroy()` also unmounts (a text being typed is saved first). Called inside a Vue component, the pages go away with that component.
 - **Twice in one element:** the new pages replace the old ones. The old handle then does nothing.
-- **`vue` must be installed**, also in an app that does not use it: a small Vue app runs in your element. Tested in plain JavaScript, not yet in React or other frameworks.
+- **`vue` must be installed**, also in an app that does not use it: a small Vue app runs in your element. Tested in plain JavaScript and React 19, not yet in other frameworks.
 
 **`parts`** are the slots of `<PdfPages>`, with the same data: `loading`, `empty`, `error`, `passwordPrompt`, `selectionMenu`, `selectionPopover`, `textSelectionMenu`, `textInsertMenu`. Each is one of:
 
@@ -1026,7 +1026,7 @@ mountPages(annotator, {
 })
 ```
 
-When the data changes, the box is emptied and the function runs again (`cleanup()` first). Return `update(data)` to keep your elements, and use the functions from the new data. An error in a part is logged; the pages keep working.
+When the data changes, the function runs again with a new, empty box (`cleanup()` of the old one first). Return `update(data)` to keep your elements, and use the functions from the new data. An error in a part is logged; the pages keep working.
 
 ---
 

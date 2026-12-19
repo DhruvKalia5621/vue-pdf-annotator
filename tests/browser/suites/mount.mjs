@@ -281,6 +281,26 @@ async function drag(page, x1, y1, x2, y2) { await page.mouse.move(x1, y1); await
   check('Backspace in the input deletes no annotation', (await page.evaluate(() => a.state.annotations.length)) === 2)
   await page.close()
 
+  // ----- Other frameworks (React) put their own elements in the box and may remove them a moment after cleanup() -----
+  page = await empty()
+  let seen = await (async () => {
+    await page.evaluate(() => {
+      window.boxes = []; window.left = []
+      window.a = mk({ annotations: [box('one'), box('two', { geometry: { x: 0.5, y: 0.1, width: 0.3, height: 0.1 } })] })
+      lib.mountPages(a, { container: div, parts: { selectionMenu(b, { annotation }) {
+        const own = document.createElement('i'); own.textContent = annotation.id; b.append(own); boxes.push(b)
+        return { cleanup: () => setTimeout(() => left.push(own.parentNode === b)) }
+      } } })
+    }); await shown(page)
+    await page.evaluate(() => a.selectAnnotation('one')); await wait(300)
+    await page.evaluate(() => a.selectAnnotation('two')); await wait(300)
+    const text = await page.$eval('.pdfpv-selmenu', (e) => e.innerText)
+    await page.evaluate(() => a.deleteAnnotation('two')); await wait(300)
+    return page.evaluate((t) => ({ t, left, fresh: boxes.length === 2 && boxes[0] !== boxes[1] }), text)
+  })()
+  check('we never take elements out of the box; a new call gets a new box', seen.t === 'two' && seen.fresh && JSON.stringify(seen.left) === '[true,true]', seen)
+  await page.close()
+
   // ----- A Vue component -----
   page = await empty()
   await page.evaluate(async () => {

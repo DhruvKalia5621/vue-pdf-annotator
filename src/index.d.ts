@@ -501,8 +501,12 @@ export type EventListener<K extends EventName> = (payload: PdfAnnotatorEventMap[
 export type WildcardListenerArgs = {
   [K in EventName]: [name: K, payload: PdfAnnotatorEventMap[K], meta: EventMeta]
 }[EventName]
+/** The same for a listener that leaves `meta` out. */
+type ShortWildcardArgs = { [K in EventName]: [name: K, payload: PdfAnnotatorEventMap[K]] }[EventName]
 
 export type WildcardListener = (...args: WildcardListenerArgs) => void
+/** (name, payload) => ... */
+export type ShortWildcardListener = (...args: ShortWildcardArgs) => void
 
 /** Every event name. */
 export declare const EVENTS: readonly EventName[]
@@ -706,11 +710,17 @@ export interface PdfAnnotator {
   on<K extends EventName>(name: K, listener: EventListener<K>): () => void
   /** Every event. */
   on(name: '*', listener: WildcardListener): () => void
+  on(name: '*', listener: ShortWildcardListener): () => void
+  on(name: '*', listener: (name: EventName) => void): () => void
   off<K extends EventName>(name: K, listener: EventListener<K>): void
   off(name: '*', listener: WildcardListener): void
+  off(name: '*', listener: ShortWildcardListener): void
+  off(name: '*', listener: (name: EventName) => void): void
   /** Only the next time. @returns A function that removes the listener. */
   once<K extends EventName>(name: K, listener: EventListener<K>): () => void
   once(name: '*', listener: WildcardListener): () => void
+  once(name: '*', listener: ShortWildcardListener): () => void
+  once(name: '*', listener: (name: EventName) => void): () => void
 
   // ----- Hooks -----
   /** @returns A function that removes the hook. */
@@ -1136,9 +1146,9 @@ export declare const PdfPages: ComponentType<
 
 /** What a part given as a function may return. */
 export interface MountPartHandle<Data = {}> {
-  /** The data changed. Without it, the box is emptied and your function is called again. */
+  /** The data changed. Without it, your function is called again with a new, empty box. */
   update?: (data: Data) => void
-  /** The box is about to be emptied or removed: stop timers, unmount what you put in it. */
+  /** The box is about to be removed: stop timers, unmount what you put in it. */
   cleanup?: () => void
 }
 

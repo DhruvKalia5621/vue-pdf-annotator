@@ -57,21 +57,46 @@ The pages fill your element and scroll inside it.
 | Has no height | It becomes as long as the whole PDF. Every page is drawn at once, and `goToPage()` can't scroll. You get a warning in the console |
 | Is hidden at first | Good: the pages are measured when it appears |
 
-## Inside a framework
+## In React
 
-Call `mountPages()` when the element exists, and `annotator.destroy()` when your component goes away. For example in React:
+Make the annotator when the element exists, and destroy it when your component goes away:
 
 ```jsx
-useEffect(() => {
-  const annotator = createPdfAnnotator({ src: '/my-file.pdf' })
-  mountPages(annotator, { container: ref.current })
-  return () => annotator.destroy()
-}, [])
+import { useEffect, useRef } from 'react'
+import { createPdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+import 'vue-pdf-annotator/style.css'
 
-return <div ref={ref} style={{ height: 600 }} />
+export function PdfViewer({ src }) {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const annotator = createPdfAnnotator({ src })
+    mountPages(annotator, { container: ref.current })
+    return () => annotator.destroy()
+  }, [src])
+
+  return <div ref={ref} style={{ height: 600 }} />
+}
 ```
 
-This is an example to start from: we have not tested it in React yet. In a Vue app, use [`<PdfPages>`](/guide/building-blocks) instead.
+Install `vue` too: `npm install vue-pdf-annotator vue`. You can also use a [React component as a menu](/guide/headless-parts#a-react-component).
+
+::: tip A message about "feature flags"
+While you develop, Vue may write this in the console. It does no harm. To stop it, add this to your Vite config:
+
+```js
+export default {
+  define: {
+    __VUE_OPTIONS_API__: true,
+    __VUE_PROD_DEVTOOLS__: false,
+    __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+  },
+}
+```
+:::
+
+Other frameworks work in the same way: call `mountPages()` when the element exists, and `destroy()` at the end. We tested React 19, not the others. In a Vue app, use [`<PdfPages>`](/guide/building-blocks) instead.
 
 ## When it goes wrong
 

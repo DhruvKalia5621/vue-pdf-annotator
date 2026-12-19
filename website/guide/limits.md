@@ -10,7 +10,7 @@ The library is made for computers first. It may work elsewhere, but try it yours
 
 ## Headless
 
-- **[`mountPages()`](/guide/headless-show-pages) is tested in plain JavaScript only,** not yet in React, Svelte or other frameworks. The `vue` package must be installed.
+- **[`mountPages()`](/guide/headless-show-pages) is tested in plain JavaScript and React 19,** not yet in Svelte or other frameworks. The `vue` package must be installed.
 - **[Page pictures](/guide/headless-page-pictures) are for previews.** They have at most 2048 pixels on the longest side, and their text can't be selected.
 - The small box for typing a comment can't be replaced.
 
