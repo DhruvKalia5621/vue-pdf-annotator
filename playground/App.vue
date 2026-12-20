@@ -40,7 +40,7 @@ const viewer = ref(null)
 const annotations = ref([])
 
 // The person using the viewer. It becomes the `author` of everything they draw.
-const user = { id: '9527', name: 'Dhruv' }
+const user = { id: '7', name: 'Ana' }
 // true = nobody can draw or delete in the interface.
 const readOnly = ref(false)
 

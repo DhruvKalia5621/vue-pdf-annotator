@@ -47,6 +47,13 @@ export async function launchBrowser(defaultViewport = { width: 1400, height: 100
     const src = `/@fs/${ROOT.replaceAll('\\', '/').replace(/^\//, '')}src/`
     const forbidden = process.platform === 'win32' ? '/@fs/C:/Windows/win.ini' : '/@fs/etc/hosts'
     await page.evaluateOnNewDocument((s, f) => Object.assign(window, { __SRC: s, __FORBIDDEN_FILE: f }), src, forbidden)
+    // Every playground page shows a PDF. On a slow moment that takes longer than a fixed wait, so wait for its first page.
+    const goto = page.goto.bind(page)
+    page.goto = async (...args) => {
+      const response = await goto(...args)
+      await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-annot-layer')
+      return response
+    }
     return page
   }
   return browser

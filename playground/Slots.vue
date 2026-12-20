@@ -45,7 +45,7 @@ const files = [
 const src = ref('/sample.pdf')
 
 const annotations = ref([])
-const user = { id: '9527', name: 'Dhruv' }
+const user = { id: '7', name: 'Ana' }
 const shared = ref('')
 
 const myTools = [
