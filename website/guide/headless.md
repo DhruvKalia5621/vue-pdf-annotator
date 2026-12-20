@@ -9,6 +9,8 @@ You build the whole interface. The library opens the PDF, remembers the annotati
 
 In this demo, only the pages come from the library. The buttons, the list and the menu are plain HTML and JavaScript, without a Vue template:
 
+[Open full screen in a new tab](/demo/headless){.full-screen target="_blank"}
+
 <div class="live-demo vp-raw"><DemoMountPages /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.

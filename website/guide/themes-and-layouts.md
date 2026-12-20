@@ -7,6 +7,8 @@ aside: false
 
 Choose a theme and a layout here. The layout buttons in the toolbar change the same setting.
 
+[Open full screen in a new tab](/demo/themes-and-layouts){.full-screen target="_blank"}
+
 <div class="live-demo vp-raw"><DemoThemesAndLayouts /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.

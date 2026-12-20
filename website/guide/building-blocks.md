@@ -7,6 +7,8 @@ aside: false
 
 Use the parts of the viewer one by one, in your own layout, next to your own components.
 
+[Open full screen in a new tab](/demo/building-blocks){.full-screen target="_blank"}
+
 <div class="live-demo vp-raw"><DemoBuildingBlocks /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.

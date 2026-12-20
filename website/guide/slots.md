@@ -9,6 +9,8 @@ Keep the full viewer and replace single parts with your own. A part you don't re
 
 In this demo the Save button, the toolbar, the rows of the list and the empty message are custom:
 
+[Open full screen in a new tab](/demo/slots){.full-screen target="_blank"}
+
 <div class="live-demo vp-raw"><DemoSlots /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.

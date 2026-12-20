@@ -52,3 +52,9 @@
   margin: 20px 0 28px;
   min-height: 600px;
 }
+
+/* The link above a demo that opens it on the whole screen (the pages in website/demo/). */
+.vp-doc p:has(> .full-screen) {
+  margin-bottom: -8px;
+  text-align: right;
+}

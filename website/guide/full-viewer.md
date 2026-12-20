@@ -7,6 +7,8 @@ aside: false
 
 One component gives you everything: header, toolbar, style bar, page thumbnails, outline, pages and annotation list.
 
+[Open full screen in a new tab](/demo/full-viewer){.full-screen target="_blank"}
+
 <div class="live-demo vp-raw"><DemoFullViewer /></div>
 
 Try it with a PDF of your own: it stays in your browser and is not uploaded anywhere.

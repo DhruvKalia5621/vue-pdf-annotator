@@ -1,9 +1,10 @@
 // The default VitePress theme, with our own home page, a footer and the live demos.
 import { h } from 'vue'
-import { defineClientComponent } from 'vitepress'
+import { defineClientComponent, useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import HomePage from './HomePage.vue'
 import SiteFooter from './SiteFooter.vue'
+import DemoScreen from './DemoScreen.vue'
 import './custom.css'
 
 // Loaded in the browser only: VitePress builds its pages in Node, where PDF.js cannot run.
@@ -23,5 +24,14 @@ export default {
     app.component('HomePage', HomePage)
     for (const [name, component] of Object.entries(demos)) app.component(name, component)
   },
-  Layout: () => h(DefaultTheme.Layout, null, { 'layout-bottom': () => h(SiteFooter) }),
+  // The pages in website/demo/ (with `demo` at the top of the file) show one demo on the whole screen.
+  Layout: {
+    setup() {
+      const { frontmatter } = useData()
+      return () =>
+        frontmatter.value.demo
+          ? h(DemoScreen, { key: frontmatter.value.demo.component, ...frontmatter.value.demo })
+          : h(DefaultTheme.Layout, null, { 'layout-bottom': () => h(SiteFooter) })
+    },
+  },
 }
