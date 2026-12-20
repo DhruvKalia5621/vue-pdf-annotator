@@ -6,7 +6,7 @@
 //
 // The live demos import 'vue-pdf-annotator' like a real app would; here that
 // name points to src/, so the demos always show the current code.
-// (The demos open '/sample.pdf', so the site must be at the root of its address.)
+// (The demos open '/quick-tour.pdf', so the site must be at the root of its address.)
 // ---------------------------------------------------------------------------
 import { realpathSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'

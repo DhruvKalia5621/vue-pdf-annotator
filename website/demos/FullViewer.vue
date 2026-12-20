@@ -4,7 +4,7 @@ import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
 
 const viewer = ref(null)
-const title = ref('Sample document')
+const title = ref('Quick tour')
 const annotations = ref([])
 const theme = ref('light')
 const readOnly = ref(false)
@@ -37,7 +37,7 @@ function openFile(event) {
     <PdfAnnotatorViewer
       ref="viewer"
       v-model:annotations="annotations"
-      src="/sample.pdf"
+      src="/quick-tour.pdf"
       :title="title"
       :user="{ id: '7', name: 'Ana' }"
       :theme="theme"

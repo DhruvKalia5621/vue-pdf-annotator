@@ -41,7 +41,7 @@ function openFile(event) {
     <PdfAnnotatorViewer
       ref="viewer"
       v-model:layout-mode="layout"
-      src="/sample.pdf"
+      src="/quick-tour.pdf"
       title="Themes and layouts"
       :theme="theme"
       :default-show-annotations-sidebar="false"

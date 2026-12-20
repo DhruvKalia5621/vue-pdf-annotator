@@ -5,7 +5,7 @@ import 'vue-pdf-annotator/style.css'
 /** `root` is the element that holds the HTML of this demo. */
 export function start(root, tools) {
   const find = (selector) => root.querySelector(selector)
-  const annotator = createPdfAnnotator({ src: '/sample.pdf', user: { id: '7', name: 'Ana' }, tools })
+  const annotator = createPdfAnnotator({ src: '/quick-tour.pdf', user: { id: '7', name: 'Ana' }, tools })
   const { state } = annotator
 
   // ----- The pages: this is all we need from the library -----

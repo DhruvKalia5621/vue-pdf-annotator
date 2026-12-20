@@ -8,7 +8,7 @@ const props = defineProps({
 })
 
 const user = { id: '7', name: 'Ana' }
-const annotator = createPdfAnnotator({ src: '/sample.pdf', user, tools: props.tools })
+const annotator = createPdfAnnotator({ src: '/quick-tour.pdf', user, tools: props.tools })
 const state = annotator.state
 
 // ----- The page, as an image -----

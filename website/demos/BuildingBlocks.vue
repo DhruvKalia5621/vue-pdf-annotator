@@ -12,7 +12,7 @@ import 'vue-pdf-annotator/style.css'
 
 // One instance drives everything. provideAnnotator() shares it with the blocks below.
 const annotator = provideAnnotator(
-  createPdfAnnotator({ src: '/sample.pdf', user: { id: '7', name: 'Ana' } }),
+  createPdfAnnotator({ src: '/quick-tour.pdf', user: { id: '7', name: 'Ana' } }),
 )
 const state = annotator.state
 

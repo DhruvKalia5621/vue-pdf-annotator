@@ -35,7 +35,7 @@ function openFile(event) {
     <PdfAnnotatorViewer
       ref="viewer"
       v-model:annotations="annotations"
-      src="/sample.pdf"
+      src="/quick-tour.pdf"
       title="Viewer with slots"
       :user="{ id: '7', name: 'Ana' }"
     >
