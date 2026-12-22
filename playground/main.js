@@ -1,6 +1,7 @@
 // playground/main.js
-// Entry point of the test app: create a Vue app from App.vue and mount it.
+// Entry point of the playground: the app with the three Vue demos (Playground.vue).
+// mountPages() has its own page, mount.html.
 import { createApp } from 'vue'
-import App from './App.vue'
+import Playground from './Playground.vue'
 
-createApp(App).mount('#app')
+createApp(Playground).mount('#app')

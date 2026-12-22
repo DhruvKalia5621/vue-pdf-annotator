@@ -224,7 +224,7 @@ check('destroyed: undo ignored', r.t13 === undefined)
 
 // ================= VIEWER UI =================
 const ui = await page.evaluate(async () => {
-  const viewer = document.querySelector('#app').__vue_app__._instance.refs.viewer
+  const viewer = document.querySelector('#app').__vue_app__._instance.refs.viewer.viewer // the <PdfAnnotatorViewer>
   const p = viewer.instance
   await p.clearAnnotations()
   p.clearHistory()

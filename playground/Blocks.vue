@@ -1,5 +1,5 @@
 <!--
-  playground/Blocks.vue
+  playground/Blocks.vue  (the playground's /#/blocks route)
   BUILDING BLOCKS demo: the library's parts in a layout the "developer" chose.
     - our own top bar (plain buttons calling the instance's methods)
     - the library's <PdfToolbar> under it, and <PdfStyleBar> with a brand palette
@@ -29,6 +29,9 @@ const theme = ref('light')
 const lastEvent = ref('')
 annotator.on('*', (name, payload, { source }) => (lastEvent.value = `${name} [${source}]`))
 
+// For the browser tests and the console.
+defineExpose({ annotator })
+
 // Our own tool buttons: the same methods the library's toolbar uses.
 const myTools = [
   { id: 'select', label: 'Select' },
@@ -52,8 +55,6 @@ const myTools = [
         {{ t.label }}
       </button>
       <button @click="theme = theme === 'light' ? 'dark' : 'light'">Theme: {{ theme }}</button>
-      <a href="/">← full viewer</a>
-      <a href="/slots.html">slots demo</a>
     </header>
 
     <!-- The library's toolbar, placed where we want it -->
@@ -77,16 +78,12 @@ const myTools = [
 </template>
 
 <style>
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-}
 .blocks {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: 100vh;
-  padding: 12px;
+  height: calc(100vh - 52px);
+  padding: 12px 20px;
   box-sizing: border-box;
 }
 .blocks--dark {
@@ -99,7 +96,22 @@ body {
   align-items: center;
   gap: 8px;
 }
+.blocks__bar button {
+  padding: 5px 12px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.blocks--dark .blocks__bar button {
+  background: #161a22;
+  border-color: #2a303c;
+}
 .blocks__bar button.on {
+  border-color: #2f5bea;
   color: #fff;
   background: #2f5bea;
 }

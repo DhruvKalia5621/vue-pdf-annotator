@@ -101,7 +101,7 @@ check('no range support + loadOnDemand: still opens, page 1 drawn', await drawn(
 const log = await (await fetch(`${FILES}/log`)).json()
 check('no range support: no 206 requests (whole file instead)', log.every((e) => e.status !== 206), log.map((e) => e.status))
 
-// The playground's own demo (App.vue) is unmounted by this test while its thumbnails load: its uncaught 'destroyed' is not ours.
+// The playground's own demo (FullViewer.vue) is unmounted by this test while its thumbnails load: its uncaught 'destroyed' is not ours.
 const ours = problems.filter((p) => !p.includes('The instance was destroyed'))
 check('no console errors or warnings', ours.length === 0, ours)
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASS')

@@ -32,7 +32,10 @@ for (const [name, data, want] of cases) {
     return { a: R(12), b: R(15), gap: R(16), ink: ink / (d.length / 4) }
   })
   check(`${name}: the text layer lies on the visible words`, b.ink > 0.05, b)
-  const len = Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y); const ux = (b.b.x - b.a.x) / len; const uy = (b.b.y - b.a.y) / len; const half = len / 6 + 1
+  const len = Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y); const ux = (b.b.x - b.a.x) / len; const uy = (b.b.y - b.a.y) / len
+  // Start and end 1px inside the first and last letter. (Starting in the space before
+  // the word can fail in Chrome on the first drag after a load, at some sizes.)
+  const half = len / 6 - 1
   await page.mouse.move(b.a.x - ux * half, b.a.y - uy * half); await page.mouse.down(); await page.mouse.move(b.b.x + ux * half, b.b.y + uy * half, { steps: 10 }); await page.mouse.up(); await wait(400)
   await page.click('[data-text-action="replace"]'); await wait(200); await page.keyboard.type('words'); await page.keyboard.press('Enter'); await wait(300)
   const far = await page.evaluate(() => { const e = [...document.querySelectorAll('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span')].find((x) => x.textContent.startsWith('Placeholder') && x.firstChild.nodeType === 3); const r = document.createRange(); r.setStart(e.firstChild, 23); r.setEnd(e.firstChild, 24); const q = r.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 } })

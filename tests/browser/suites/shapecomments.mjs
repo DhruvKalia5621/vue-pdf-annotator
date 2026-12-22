@@ -110,7 +110,7 @@ check('a resolved conversation: a green badge with a tick', s.badges[0]?.resolve
 await run((p) => p.reopen('box'))
 
 // ----- comment-after-draw -----
-await clickButton('Comment after drawing:')
+await clickButton('Comment after drawing')
 await run((p) => { p.selectAnnotation(null); p.setTool('rectangle') })
 await wait(200)
 await drag(at(0.15, 0.6), at(0.3, 0.65))
@@ -140,7 +140,7 @@ s = await dom()
 check('marking words with the highlight tool asks too', s.box?.label === 'Comment' && (await run((p) => p.state.annotations.at(-1).type)) === 'highlight', s.box)
 await page.keyboard.press('Escape')
 
-await clickButton('Comment after drawing:')
+await clickButton('Comment after drawing')
 await run((p) => p.setTool('rectangle'))
 await wait(200)
 const before = await lastId()
@@ -149,10 +149,10 @@ check('comment-after-draw off: drawing opens no box', !(await dom()).box && (awa
 await run((p) => p.setTool('select'))
 
 // ----- comment-badges off -----
-await clickButton('Reply badges:')
+await clickButton('Reply badges')
 await wait(200)
 check('comment-badges off: no badges', (await dom()).badges.length === 0)
-await clickButton('Reply badges:')
+await clickButton('Reply badges')
 await wait(200)
 check('on again: the badges are back (the two shapes with replies)', (await dom()).badges.length === 2, (await dom()).badges)
 
@@ -169,8 +169,8 @@ check('a locked shape: no Comment button', !(await dom()).menu.includes('Comment
 // ----- Without a comments panel (building blocks): Reply opens the box on the page -----
 const page2 = await (await browser.createBrowserContext()).newPage()
 page2.on('pageerror', (e) => problems.push(`[pageerror blocks] ${e.message}`))
-await page2.goto(`${BASE}/blocks.html`, { waitUntil: 'networkidle0' })
-const B = 'document.querySelector("#app").__vue_app__._instance.setupState.annotator'
+await page2.goto(`${BASE}/#/blocks`, { waitUntil: 'networkidle0' })
+const B = 'document.querySelector("#app").__vue_app__._instance.refs.viewer.annotator'
 await page2.evaluate(`(async (p) => {
   await p.clearAnnotations()
   await p.addAnnotation({ id: 'b2', type: 'rectangle', pageNumber: 1, geometry: { x: 0.2, y: 0.3, width: 0.2, height: 0.1 }, replies: [{ text: 'First', author: { id: '8', name: 'Ben' } }] })

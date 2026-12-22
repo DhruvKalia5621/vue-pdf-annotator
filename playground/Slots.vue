@@ -1,5 +1,5 @@
 <!--
-  playground/Slots.vue
+  playground/Slots.vue  (the playground's /#/slots route)
   SCOPED SLOTS demo: the FULL viewer, with single parts replaced.
   Each switch on the left turns one slot on or off, so you can see exactly
   which part it replaces while everything else stays built-in.
@@ -86,8 +86,6 @@ const hiddenNote = computed(() =>
       <div class="slots__files">
         <button v-for="f in files" :key="f.label" :class="{ on: src === f.url }" @click="src = f.url">{{ f.label }}</button>
       </div>
-
-      <p class="slots__links"><a href="/">← full viewer playground</a> · <a href="/blocks.html">building blocks →</a></p>
     </aside>
 
     <div class="slots__viewer">
@@ -271,21 +269,22 @@ const hiddenNote = computed(() =>
   display: flex;
   gap: 6px;
 }
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-}
 .slots {
   display: flex;
-  gap: 12px;
-  height: 100vh;
-  padding: 12px;
+  gap: 16px;
+  height: calc(100vh - 52px);
+  padding: 12px 20px;
   box-sizing: border-box;
 }
 .slots__controls {
   flex: none;
   width: 270px;
   overflow: auto;
+  padding: 14px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
   font-size: 14px;
 }
 .slots__controls h2 {
@@ -317,12 +316,19 @@ body {
   flex-wrap: wrap;
   gap: 6px;
 }
+.slots__files button {
+  padding: 5px 10px;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
 .slots__files button.on {
+  border-color: #2f5bea;
   color: #fff;
   background: #2f5bea;
-}
-.slots__links {
-  margin-top: 16px;
 }
 .slots__viewer {
   flex: 1;

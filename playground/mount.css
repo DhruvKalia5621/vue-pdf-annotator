@@ -1,0 +1,10 @@
+/* playground/mount.css: the look of mount.html (the bar at the top is in nav.css). */
+body { margin: 0; color: #111827; font-family: system-ui, sans-serif; background: #f6f7f9; }
+#bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin: 12px 20px 10px;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; font-size: 13px; }
+#bar button { padding: 5px 12px; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; cursor: pointer; }
+#bar button:hover { border-color: #9ca3af; background: #f9fafb; }
+#bar .sep { width: 1px; height: 20px; margin: 0 4px; background: #e5e7eb; }
+#where { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+/* #pages stays a direct child of <body>: a browser test puts it in a flex layout. */
+#pages { height: 600px; margin: 0 20px 12px; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; }

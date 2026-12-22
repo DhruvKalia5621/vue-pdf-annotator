@@ -3,26 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232563eb'/%3E%3Cpath d='M4 8h8M4 5h8M4 11h5' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E" />
     <title>vue-pdf-annotator: mountPages</title>
-    <style>
-      body { margin: 0; font-family: system-ui, sans-serif; }
-      #bar { display: flex; gap: 8px; align-items: center; padding: 8px; }
-      #pages { height: 600px; }
-    </style>
+    <link rel="stylesheet" href="./nav.css" />
+    <link rel="stylesheet" href="./mount.css" />
   </head>
   <body>
+    <!-- The same bar as the Vue app (PlaygroundNav.vue, pages.js): keep them in step -->
+    <nav class="pg-nav" aria-label="Playground demos">
+      <span class="pg-nav__brand">
+        <span class="pg-nav__logo" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 8h8M4 5h8M4 11h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" /></svg>
+        </span>
+        vue-pdf-annotator
+        <span class="pg-nav__tag">playground</span>
+      </span>
+      <div class="pg-nav__tabs">
+        <a class="pg-nav__tab" href="/#/" title="The complete viewer, its props, events and the headless API">Full viewer</a>
+        <a class="pg-nav__tab" href="/#/blocks" title="The parts of the viewer in a layout of your own">Building blocks</a>
+        <a class="pg-nav__tab" href="/#/slots" title="The full viewer with single parts replaced">Slots</a>
+        <a class="pg-nav__tab" href="/mount.html" aria-current="page" title="The pages in a plain div, without a Vue template">mountPages()</a>
+      </div>
+      <span class="pg-nav__hint">The pages in a plain div, without a Vue template</span>
+    </nav>
+
     <!-- A demo page without any Vue template: the pages in a div, the toolbar in plain HTML -->
     <div id="bar">
       <button data-do="prev">Previous</button>
       <span id="where"></span>
       <button data-do="next">Next</button>
+      <span class="sep"></span>
       <button data-do="out">−</button>
       <button data-do="in">+</button>
+      <span class="sep"></span>
       <button data-tool="select">Select</button>
       <button data-tool="rectangle">Rectangle</button>
       <button data-tool="text-select">Select text</button>
       <button data-tool="comment">Comment</button>
+      <span class="sep"></span>
       <button data-do="undo">Undo</button>
     </div>
     <div id="pages"></div>

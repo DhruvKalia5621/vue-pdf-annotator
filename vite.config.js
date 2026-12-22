@@ -48,7 +48,7 @@ export default defineConfig({
   // Lets Vite understand .vue files.
   plugins: [vue(), pdfAcceptRanges()],
 
-  // Read by playground/App.vue.
+  // Read by playground/FullViewer.vue.
   define: { __LARGE_PDF__: JSON.stringify(largePdf) },
 
   // 'mpa' = no "single-page app" fallback: a missing file gets a real 404
@@ -74,8 +74,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./playground/index.html', import.meta.url)),
-        blocks: fileURLToPath(new URL('./playground/blocks.html', import.meta.url)),
-        slots: fileURLToPath(new URL('./playground/slots.html', import.meta.url)),
         mount: fileURLToPath(new URL('./playground/mount.html', import.meta.url)),
       },
     },

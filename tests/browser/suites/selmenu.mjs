@@ -219,6 +219,9 @@ s = await menuInfo()
 check('menu hidden while dragging, back below the moved shape after', !during.shown && s.shown && s.menu.top > s.shape.bottom, { during, after: s })
 
 // ----- Flip above near the bottom of the view -----
+// A shorter window for this part: the playground's viewer fills the window, and in
+// a tall one all of page 1 fits, so the shape could not be scrolled to the bottom.
+await page.setViewport({ width: 1500, height: 800 }); await wait(400)
 await run((p) => p.updateAnnotation('r1', { geometry: { x: 0.3, y: 0.8, width: 0.2, height: 0.1 } }))
 await wait(250)
 await page.evaluate(() => {
@@ -237,7 +240,8 @@ s = await menuInfo()
 const rect = await run((p) => p.getAnnotationRect('r1'))
 check('scrolled away: menu hidden, rect.visible false', !s.shown && (rect === null || rect.visible === false), { s, rect })
 await page.evaluate(() => { window.__scroller.scrollTop = 0 })
-await wait(350)
+await page.setViewport({ width: 1500, height: 1100 })
+await wait(400)
 
 // ----- Locked -----
 await run((p) => p.updateAnnotation('r1', { readOnly: true }))

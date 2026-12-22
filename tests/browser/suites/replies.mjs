@@ -202,7 +202,7 @@ check('read-only viewer: replies still show; no box, no Resolve, no edit buttons
 await run((p) => p.setReadOnly(false))
 
 // ----- panel-tabs: only the comments -----
-await clickButton('Right panel:')
+await clickButton('Only the Comments tab')
 await wait(400)
 s = await panel()
 check("panel-tabs ['comments']: no tabs, no annotation list, the comments with their header", s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
@@ -211,7 +211,7 @@ await run((p) => p.selectAnnotation('box'))
 await wait(300)
 s = await panel()
 check('the Reply button still works with comments only', s.menu.includes('reply'), s.menu)
-await clickButton('Right panel:')
+await clickButton('Only the Comments tab')
 await wait(400)
 s = await panel()
 check('back to both tabs', s.tabs.length === 2 && s.listMounted, s.tabs)

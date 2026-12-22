@@ -51,8 +51,8 @@ check('viewer blocks do not start their own theme', (await page.$$('.pdfpv .pdfp
 
 // ===================== BUILDING BLOCKS PAGE =====================
 console.log('--- building blocks page ---')
-await page.goto(`${BASE}/blocks.html`, { waitUntil: 'networkidle0' }); await wait(1000)
-const B = 'document.querySelector("#app").__vue_app__._instance.setupState.annotator'
+await page.goto(`${BASE}/#/blocks`, { waitUntil: 'networkidle0' }); await wait(1000)
+const B = 'document.querySelector("#app").__vue_app__._instance.refs.viewer.annotator'
 const present = await page.evaluate(() => ['.pdfpv-toolbar', '.pdfpv-pages', '.pdfpv-thumbs-panel', '.pdfpv-annotations'].map((s) => !!document.querySelector(s)))
 check('toolbar, pages, thumbnails, list all render', present.every(Boolean), JSON.stringify(present))
 check('no full viewer on this page', (await page.$$('.pdfpv')).length === 0)
