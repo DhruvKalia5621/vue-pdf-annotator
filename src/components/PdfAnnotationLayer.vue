@@ -38,6 +38,7 @@ import PdfAnnotationShape from './PdfAnnotationShape.vue'
 import PdfTextBox from './PdfTextBox.vue'
 import PdfCommentPin from './PdfCommentPin.vue'
 import PdfTextEditMark from './PdfTextEditMark.vue'
+import PdfIcon from './PdfIcon.vue'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import {
   pointerToNormalized,
@@ -129,6 +130,13 @@ const texts = computed(() => renderedAnnotations.value.filter((a) => a.type === 
 /** Replacements and insertions: their tag (and caret). The line through replaced words is one of the shapes. */
 const textEdits = computed(() => renderedAnnotations.value.filter((a) => TEXT_EDIT_TYPES.includes(a.type)))
 const comments = computed(() => renderedAnnotations.value.filter((a) => a.type === 'comment'))
+
+/** Annotations with replies get a small badge at the top-right corner of their box (a pin is a comment already). */
+const badged = computed(() =>
+  context?.commentBadges?.value === false ? EMPTY : renderedAnnotations.value.filter((a) => a.type !== 'comment' && a.replies?.length),
+)
+const badgeStyle = ({ geometry }) => ({ left: `${(geometry.x + geometry.width) * 100}%`, top: `${geometry.y * 100}%` })
+const repliesLabel = (count) => (count === 1 ? '1 reply' : `${count} replies`)
 
 /** Select text tool: the boxes of THIS page waiting for Highlight / Underline / Strikeout (not saved). */
 const pendingText = computed(() => context?.textSelection?.value?.pages.filter((part) => part.pageNumber === props.pageNumber) ?? EMPTY)
@@ -643,6 +651,24 @@ onBeforeUnmount(cancelInteraction)
       :class="{ 'is-locked': isLocked(annotation) }"
     />
     <PdfCommentPin v-if="noteDraft?.type === 'comment'" :annotation="noteDraft" draft />
+
+    <!-- Annotations with a conversation: the number of replies; a click shows them -->
+    <button
+      v-for="annotation in badged"
+      :key="`badge-${annotation.id}`"
+      type="button"
+      class="pdfpv-comment-badge"
+      :class="{ 'is-resolved': Boolean(annotation.resolved), 'is-selected': context?.selectedId.value === annotation.id }"
+      :style="badgeStyle(annotation)"
+      :title="repliesLabel(annotation.replies.length) + (annotation.resolved ? ' · resolved' : '')"
+      :aria-label="`${repliesLabel(annotation.replies.length)}: show the comments`"
+      :data-comment-badge="annotation.id"
+      @pointerdown.stop
+      @click.stop="context?.openComments(annotation.id)"
+    >
+      <PdfIcon :name="annotation.resolved ? 'check' : 'message'" :size="11" />
+      <span>{{ annotation.replies.length }}</span>
+    </button>
 
     <!-- Selection: an outline with handles, or (arrow) a handle on each end -->
     <div

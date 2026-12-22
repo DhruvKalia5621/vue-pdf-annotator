@@ -67,7 +67,7 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 | `#empty` | The message when there is no PDF | |
 | `#error` | The error message | `message`, `passwordCancelled`, `retryPassword()` |
 | `#password-prompt` | The password box | `incorrect`, `submit(password)`, `cancel()` |
-| `#selection-menu` | The buttons next to a selected annotation | `annotation`, `locked`, `readOnly`, `placement`, `update()`, `preview()`, `remove()`, `close()`, `editNote()`, `canReply`, `reply()` |
+| `#selection-menu` | The buttons next to a selected annotation | `annotation`, `locked`, `readOnly`, `placement`, `update()`, `preview()`, `remove()`, `close()`, `editNote()`, `canReply`, `comment()`, `reply()` |
 | `#selection-popover` | That whole menu | The same |
 | `#text-selection-menu` | The buttons over selected text | `text`, `pages`, `highlight()`, `underline()`, `strikeout()`, `replace()`, `close()` |
 | `#text-insert-menu` | The button after a click between two words | `pageNumber`, `before`, `after`, `insert()`, `close()` |

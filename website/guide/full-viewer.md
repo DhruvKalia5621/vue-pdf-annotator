@@ -61,6 +61,8 @@ import 'vue-pdf-annotator/style.css'
 | `colors` | built-in palette | The colours the user can choose from |
 | `show-style-bar` | `true` | The bar with colours, widths and fonts |
 | `show-selection-menu` | `true` | The small menu next to a selected annotation |
+| `comment-after-draw` | `false` | Ask for a comment right after each shape. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
+| `comment-badges` | `true` | A badge with the number of replies on annotations that have some |
 
 **The look**
 

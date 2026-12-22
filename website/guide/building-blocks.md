@@ -43,7 +43,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 
 | Component | What it shows | Its own props and events |
 | --- | --- | --- |
-| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors` |
+| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges` |
 | `<PdfToolbar>` | Pages, zoom, layout, undo and tools | |
 | `<PdfStyleBar>` | Colours, widths and fonts | `colors` |
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |

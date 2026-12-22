@@ -57,3 +57,14 @@ const props: PdfAnnotatorViewerProps = { panelTabs: onlyComments }
 const wrong: PdfAnnotatorViewerProps = { panelTabs: ['outline'] }
 const block: PdfCommentsProps = { annotator, defaultFilter: 'all' }
 console.log(props, wrong, block)
+
+// Comments on shapes: the options of the viewer, <PdfPages> and mountPages(), and the menu slot.
+import { mountPages, type PdfPagesProps, type SelectionMenuSlotProps } from 'vue-pdf-annotator'
+const viewerOptions: PdfAnnotatorViewerProps = { commentAfterDraw: true, commentBadges: false }
+const pagesOptions: PdfPagesProps = { annotator, commentAfterDraw: true }
+mountPages(annotator, { container: document.body, commentAfterDraw: true, commentBadges: true })
+function menu({ canReply, comment, reply }: SelectionMenuSlotProps) {
+  const opened: boolean = canReply ? comment() : reply()
+  return opened
+}
+console.log(viewerOptions, pagesOptions, menu)

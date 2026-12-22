@@ -33,8 +33,9 @@ Both get the same things.
 | `remove()` | Deletes it |
 | `close()` | Closes the menu and selects nothing |
 | `editNote()` | Opens our box to change the words of a comment, replacement or insertion |
-| `canReply` | The Comments tab (or a `<PdfComments>`) is there, and the user may answer |
-| `reply()` | Opens its conversation in the Comments tab, with the cursor in the reply field |
+| `canReply` | The user may comment or answer (not read-only, not locked) |
+| `comment()` | Opens our box next to it. What is typed becomes a reply |
+| `reply()` | Opens its conversation in the Comments tab, with the cursor in the reply field. Without a Comments tab, the same as `comment()` |
 
 ## Other buttons for each type
 
@@ -88,18 +89,19 @@ With `#selection-popover` nothing of our menu is left. This one shows who made t
 </PdfAnnotatorViewer>
 ```
 
-## A Reply button
-
-`reply()` opens the conversation in the Comments tab, with the cursor in the reply field:
+## Comment and Reply buttons
 
 ```vue
-<template #selection-menu="{ annotation, locked, canReply, reply, remove }">
-  <button v-if="canReply" @click="reply()">Reply ({{ annotation.replies.length }})</button>
+<template #selection-menu="{ annotation, locked, canReply, comment, reply, remove }">
+  <template v-if="canReply">
+    <button v-if="annotation.replies.length" @click="reply()">Reply ({{ annotation.replies.length }})</button>
+    <button v-else @click="comment()">Comment</button>
+  </template>
   <button :disabled="locked" @click="remove()">Delete</button>
 </template>
 ```
 
-`canReply` is `false` without a Comments tab (or `<PdfComments>`), in a read-only viewer and for a locked annotation. See [Comments and replies](/guide/comments).
+`canReply` is `false` in a read-only viewer and for a locked annotation. See [Comments and replies](/guide/comments).
 
 ## No menu
 

@@ -1930,3 +1930,31 @@
   font-size: 11px;
   text-align: center;
 }
+
+/* The number of replies of an annotation, at the top-right corner of its box (comment-badges) */
+.pdfpv-comment-badge {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  color: #ffffff;
+  background: var(--pdfpv-accent);
+  border: 2px solid #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font: 600 11px/1 system-ui, sans-serif;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pdfpv-comment-badge.is-resolved {
+  background: #16a34a;
+}
+.pdfpv-comment-badge.is-selected {
+  box-shadow:
+    0 0 0 2px var(--pdfpv-accent),
+    0 1px 4px rgba(0, 0, 0, 0.3);
+}

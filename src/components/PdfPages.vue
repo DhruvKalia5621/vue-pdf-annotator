@@ -20,7 +20,7 @@
                               when it failed (passwordCancelled: the password
                               question was cancelled; retryPassword() asks again)
     #empty                    when no PDF is given
-    #selection-menu="{ annotation, locked, readOnly, placement, update, preview, remove, close, editNote, canReply, reply }"
+    #selection-menu="{ annotation, locked, readOnly, placement, update, preview, remove, close, editNote, canReply, reply, comment }"
                               the buttons of the floating menu next to the
                               selected annotation (our box stays around them)
     #selection-popover="{ ...same }"
@@ -42,6 +42,11 @@
   Comments: with the Comment tool a click places a pin, and a small box asks
   for its note (it is created only when saved). Double-click a pin, or click
   it with the Comment tool, to edit the note. The box sits where the menu does.
+
+  Comments on any annotation: the menu's Comment button (or, with
+  comment-after-draw, a new shape at once) opens the same box next to it; what
+  is typed becomes the first reply of its conversation. A shape with replies
+  shows a small badge with their number (comment-badges).
 
   Several <PdfPages> may show the same instance; goToPage() scrolls the one
   created last.
@@ -71,7 +76,16 @@ const props = defineProps({
   selectionMenu: { type: Boolean, default: true },
   // The colors its Color button offers (any CSS colors).
   colors: { type: Array, default: () => DEFAULT_COLORS },
+  // Right after the user draws a shape or marks words, open the box for a comment on it
+  // (Esc or a click elsewhere skips it).
+  commentAfterDraw: { type: Boolean, default: false },
+  // A small badge with the number of replies on every annotation that has some.
+  commentBadges: { type: Boolean, default: true },
 })
+
+// What comment-after-draw asks about: drawn shapes and marked words (a text box is typed
+// already; pins and text edits have their own note).
+const COMMENT_AFTER_DRAW_TYPES = ['rectangle', 'ellipse', 'arrow', 'freehand', 'highlight', 'underline', 'strikeout']
 
 const slots = useSlots()
 const annotator = useAnnotator(props.annotator, '<PdfPages>')
@@ -115,6 +129,7 @@ watch(
 /**
  * What the box edits, or null:
  *   { mode: 'edit', id }
+ *   { mode: 'reply', id }   a comment on any annotation: saved as a reply of its conversation
  *   { mode: 'new', type, parts, done? }
  *       parts: what saving creates: [{ type, pageNumber, geometry, content?, appearance? }]. The typed
  *              text goes into the first one. (One part; a replacement across pages has one per page.)
@@ -204,6 +219,40 @@ function editNote(id) {
   return true
 }
 
+/** Open the box for a comment on an annotation (a reply of its conversation). @returns {boolean} false when not allowed. */
+function commentOn(id) {
+  const annotation = annotator.getAnnotation(id)
+  if (!annotation || !internal.canReply(annotation)) return false
+  internal.userSelect(id)
+  note.value = { mode: 'reply', id }
+  return true
+}
+
+/** The menu's Reply button: the comments panel when there is one, else the box on the page. */
+function replyTo(id) {
+  const annotation = annotator.getAnnotation(id)
+  if (!annotation || !internal.canReply(annotation)) return false
+  return internal.hasConversationPanel.value ? internal.openConversation(id) : commentOn(id)
+}
+
+/** A shape was drawn (or words marked): with comment-after-draw, ask for a comment on it. */
+function afterDraw(result) {
+  if (!props.commentAfterDraw) return result
+  Promise.resolve(result)
+    .then((created) => {
+      if (created && COMMENT_AFTER_DRAW_TYPES.includes(created.type) && !note.value) commentOn(created.id)
+    })
+    .catch(() => {})
+  return result
+}
+const drawEnd = (shape) => afterDraw(internal.drawEnd(shape))
+
+/** A badge was clicked: show the conversation. */
+function openComments(id) {
+  if (internal.hasConversationPanel.value) internal.openConversation(id)
+  else internal.userSelect(id)
+}
+
 const focusPages = () => rootRef.value?.focus({ preventScroll: true }) // Delete, Ctrl+Z reach the pages again
 
 /** Save what was typed. A new annotation is created only now (one undo step); empty text saves nothing. */
@@ -222,6 +271,10 @@ function saveNote(text) {
     })
     return
   }
+  if (current.mode === 'reply') {
+    internal.userAddReply(current.id, clean)
+    return
+  }
   const annotation = annotator.getAnnotation(current.id)
   if (annotation && annotation.content.text !== clean) internal.userUpdate(current.id, { content: { text: clean } })
 }
@@ -233,7 +286,7 @@ function cancelNote() {
 
 // The box closes when what it edits goes away.
 watch(
-  () => note.value?.mode === 'edit' && !state.annotations.some((a) => a.id === note.value.id),
+  () => Boolean(note.value?.id) && !state.annotations.some((a) => a.id === note.value.id),
   (gone) => gone && (note.value = null),
 )
 watch(
@@ -313,6 +366,7 @@ function markText(type) {
   const results = current.pages.map(({ pageNumber, rects, quote, rotation }) =>
     internal.drawEnd({ type, pageNumber, geometry: { rects, rotation }, content: { quote } }),
   )
+  if (results.length) afterDraw(results[0]) // one comment, on the first page's mark
   return Promise.all(results.map((result) => Promise.resolve(result).catch(() => null)))
 }
 
@@ -357,7 +411,9 @@ provide(ANNOTATIONS_KEY, {
   drawingType: internal.drawingType,
   selectedId: internal.selectedId,
   isLocked: annotator.isAnnotationLocked,
-  onDrawEnd: internal.drawEnd,
+  onDrawEnd: drawEnd,
+  commentBadges: computed(() => props.commentBadges),
+  openComments,
   onSelect: internal.userSelect,
   onUpdate: internal.userUpdate,
   onDelete: internal.userDelete,
@@ -412,7 +468,7 @@ function anchorTarget() {
     const { pageNumber, rects } = textSelection.value.pages[0]
     return { type: 'highlight', pageNumber, geometry: unionBounds(rects) }
   }
-  const id = n?.mode === 'edit' ? n.id : state.selectedId
+  const id = n?.id ?? state.selectedId
   return id ? (state.annotations.find((a) => a.id === id) ?? null) : null
 }
 
@@ -496,7 +552,11 @@ const noteBox = computed(() => {
   const n = note.value
   if (!n) return null
   const target = n.mode === 'new' ? n.parts[0] : state.annotations.find((a) => a.id === n.id)
-  const key = n.mode === 'new' ? `new:${JSON.stringify(target.geometry)}` : `edit:${n.id}`
+  const key = n.mode === 'new' ? `new:${JSON.stringify(target.geometry)}` : `${n.mode}:${n.id}`
+  if (n.mode === 'reply') {
+    const first = !target?.replies.length && target?.type !== 'comment'
+    return { key, text: '', label: first ? 'Comment' : 'Reply', heading: '', placeholder: first ? 'Add a comment…' : 'Reply…' }
+  }
   const common = { key, text: target?.content?.text ?? '' }
   if (target?.type === 'replace') {
     return { ...common, label: 'Replace text', heading: `Replace “${target.content.quote}” with:`, placeholder: 'New text…' }
@@ -565,9 +625,12 @@ const menuProps = computed(() => {
     remove: () => internal.userDelete(id),
     close: () => internal.userSelect(null),
     editNote: () => editNote(id),
-    // Answer in its conversation: needs a comments panel (<PdfComments>) on the screen.
-    canReply: internal.hasConversationPanel.value && internal.canReply(annotation),
-    reply: () => (internal.canReply(annotator.getAnnotation(id)) ? internal.openConversation(id) : false),
+    // Its conversation. canReply: the user may comment or answer here.
+    canReply: internal.canReply(annotation),
+    // The comments panel when there is one, else the box on the page.
+    reply: () => replyTo(id),
+    // The box on the page, next to it: the typed text becomes a reply.
+    comment: () => commentOn(id),
   }
 })
 
@@ -693,6 +756,7 @@ defineExpose({
               :edit-note="menuProps.editNote"
               :can-reply="menuProps.canReply"
               :reply="menuProps.reply"
+              :comment="menuProps.comment"
             />
           </slot>
         </div>

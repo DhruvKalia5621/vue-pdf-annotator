@@ -7,7 +7,7 @@
     main view:   [● Color] [🗑 Delete]        (or "🔒 Locked")
                  a comment shows its note above (a replacement / insertion its words):
                  [✎ Edit] [● Color] [🗑 Delete]
-                 with a comments panel on the screen, also [↩ Reply]
+                 and [💬 Comment] (no replies yet: a box on the page) or [↩ Reply 2]
     Color  ->    panel:  ‹ Color
                          swatches + custom color
                          the few most-used controls for this type
@@ -44,12 +44,16 @@ const props = defineProps({
   preview: { type: Function, default: () => {} },
   // Comments, replacements, insertions: open the box for editing the text.
   editNote: { type: Function, default: () => {} },
-  // Show the Reply button (a comments panel is on the screen), and what it does.
+  // The user may comment / answer: show the Comment (no replies yet) or Reply button.
   canReply: { type: Boolean, default: false },
+  // Reply: the comments panel (or the box on the page). Comment: the box on the page.
   reply: { type: Function, default: () => {} },
+  comment: { type: Function, default: () => {} },
 })
 
 const isComment = computed(() => props.annotation.type === 'comment')
+// No conversation yet: the button says Comment (a pin's note already starts one).
+const startsConversation = computed(() => !isComment.value && !props.annotation.replies?.length)
 const hasNote = computed(() => NOTE_TYPES.includes(props.annotation.type))
 const noteText = computed(() => {
   const { type, content } = props.annotation
@@ -196,7 +200,11 @@ watch(
         <span class="pdfpv-swatch" :class="{ 'is-none': color === null }" :style="{ background: color ?? undefined }" />
         <span>Color</span>
       </button>
-      <button v-if="canReply" type="button" class="pdfpv-selmenu__btn" data-menu-action="reply" @click="reply()">
+      <button v-if="canReply && startsConversation" type="button" class="pdfpv-selmenu__btn" data-menu-action="comment" @click="comment()">
+        <PdfIcon name="message" :size="15" />
+        <span>Comment</span>
+      </button>
+      <button v-else-if="canReply" type="button" class="pdfpv-selmenu__btn" data-menu-action="reply" @click="reply()">
         <PdfIcon name="reply" :size="15" />
         <span>Reply</span>
         <span v-if="annotation.replies?.length" class="pdfpv-selmenu__count">{{ annotation.replies.length }}</span>

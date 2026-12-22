@@ -520,6 +520,9 @@ What both slots receive:
 | `remove()` | Deletes it like the user would |
 | `close()` | Deselects it (the menu closes) |
 | `editNote()` | Comments, replacements and insertions: opens the box for editing the text. `false` if it can not be edited. |
+| `canReply` | The user may comment or answer here (not read-only, not locked). |
+| `comment()` | Opens the box next to it; what is typed becomes a reply. `false` when not allowed. |
+| `reply()` | Opens its conversation in the comments panel (cursor in the reply field); without a panel, the same as `comment()`. |
 
 A slider of your own, live while dragging and one undo step on release:
 
@@ -795,6 +798,7 @@ await annotator.reopen(id) // resolved: null
 - A reply is `{ id, author, text, createdAt, updatedAt }`; `resolved` is `{ by, at }` or `null`.
 - They work like `updateAnnotation()`: `before-update` hooks run (with `context.reply`), each is **one undo step**, and `annotation-updated` fires before the reply event.
 - In the interface (the Comments tab, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
+- **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply**, which opens the comments panel (or, without one, the same box). Annotations with replies show a badge with their number (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark.
 - Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
 ```js
@@ -953,7 +957,7 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 
 | Component | What it is |
 | --- | --- |
-| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`) and `colors`. Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
+| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (default `false`) and `comment-badges` (default `true`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
 | `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
@@ -996,11 +1000,13 @@ pages.unmount()
 | `theme` | `'light'` | `'light'`, `'dark'`, `'amber'` |
 | `colors` | our palette | The colors in the selection menu |
 | `selectionMenu` | `true` | `false`: no menu next to the selected annotation |
+| `commentAfterDraw` | `false` | `true`: right after a shape is drawn (or words are marked), the box for a comment on it opens |
+| `commentBadges` | `true` | `false`: no badge with the number of replies on the annotations |
 | `parts` | | Your own menus and messages, see below |
 
 | Handle | |
 | --- | --- |
-| `update(options)` | Change `theme`, `colors`, `selectionMenu` or `parts`. What you leave out stays; parts are changed one by one |
+| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges` or `parts`. What you leave out stays; parts are changed one by one |
 | `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
 
 - **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.

@@ -123,6 +123,10 @@ const props = defineProps({
   showStyleBar: { type: Boolean, default: true },
   // The colors the style bar and the selection menu offer (any CSS colors). Empty = the default palette.
   colors: { type: Array, default: null },
+  // Right after the user draws a shape or marks words, ask for a comment on it.
+  commentAfterDraw: { type: Boolean, default: false },
+  // A small badge with the number of replies on every annotation that has some.
+  commentBadges: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
   // Replace its buttons with #selection-menu, or all of it with #selection-popover.
   showSelectionMenu: { type: Boolean, default: true },
@@ -320,7 +324,13 @@ defineExpose({
       </div>
       <PdfSidebar v-else v-show="showSidebar" />
 
-      <PdfPages class="pdfpv__stage" :selection-menu="showSelectionMenu" v-bind="colors?.length ? { colors } : {}">
+      <PdfPages
+        class="pdfpv__stage"
+        :selection-menu="showSelectionMenu"
+        :comment-after-draw="commentAfterDraw"
+        :comment-badges="commentBadges"
+        v-bind="colors?.length ? { colors } : {}"
+      >
         <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->
         <template v-if="$slots.loading" #loading><slot name="loading" /></template>
         <template v-if="$slots['password-prompt']" #password-prompt="prompt"><slot name="password-prompt" v-bind="prompt" /></template>

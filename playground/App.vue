@@ -51,6 +51,10 @@ function togglePanelTabs() {
 	panelTabs.value = commentsOnly() ? ['annotations', 'comments'] : ['comments']
 }
 
+// Ask for a comment right after a shape is drawn; reply badges on the shapes.
+const commentAfterDraw = ref(false)
+const commentBadges = ref(true)
+
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
 
@@ -199,7 +203,8 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 
 		<div class="demo__viewer">
 			<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
-				:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs" title="Sample Proof">
+				:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
+				:comment-after-draw="commentAfterDraw" :comment-badges="commentBadges" title="Sample Proof">
 				<!-- The developer's own buttons in the header -->
 				<template #header-actions>
 					<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>
@@ -227,6 +232,8 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<button class="demo__action" @click="viewer.clearAnnotations()">Clear all</button>
 			<button class="demo__action" @click="addLockedExample">Add locked annotation</button>
 			<button class="demo__action" @click="customSlots = !customSlots">Custom slots: {{ customSlots ? 'ON' : 'OFF' }}</button>
+			<button class="demo__action" @click="commentAfterDraw = !commentAfterDraw">Comment after drawing: {{ commentAfterDraw ? 'ON' : 'OFF' }}</button>
+			<button class="demo__action" @click="commentBadges = !commentBadges">Reply badges: {{ commentBadges ? 'ON' : 'OFF' }}</button>
 			<button class="demo__action" @click="togglePanelTabs">Right panel: {{ commentsOnly() ? 'comments only' : 'both tabs' }}</button>
 			<button class="demo__action" @click="readOnly = !readOnly">Viewer read-only: {{ readOnly ? 'ON' : 'OFF'
 				}}</button>

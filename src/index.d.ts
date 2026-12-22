@@ -1015,10 +1015,12 @@ export interface SelectionMenuSlotProps {
   close: () => void
   /** Comments, replacements, insertions: open the box for editing the text. false when it can not be edited (another type, or locked). */
   editNote: () => boolean
-  /** A comments panel (<PdfComments>) is shown and the user may answer: show a Reply button. */
+  /** The user may comment on it or answer (not read-only, not locked). */
   canReply: boolean
-  /** Open its conversation in the comments panel, cursor in the reply field. false when there is no panel (or it is locked). */
+  /** Its conversation: the comments panel when there is one (cursor in the reply field), else the box on the page. false when not allowed. */
   reply: () => boolean
+  /** Open the box next to it on the page; what is typed becomes a reply. false when not allowed. */
+  comment: () => boolean
 }
 
 /** What the #error slot receives. */
@@ -1131,6 +1133,10 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   showStyleBar?: boolean
   /** Show the floating menu next to the selected annotation. Default true. */
   showSelectionMenu?: boolean
+  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
+  commentAfterDraw?: boolean
+  /** A badge with the number of replies on annotations that have some. Default true. */
+  commentBadges?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1195,6 +1201,10 @@ export interface PdfPagesProps extends BlockProps {
   selectionMenu?: boolean
   /** The colors its Color button offers (any CSS colors). */
   colors?: string[]
+  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
+  commentAfterDraw?: boolean
+  /** A badge with the number of replies on annotations that have some. Default true. */
+  commentBadges?: boolean
 }
 
 export interface PdfPagesSlots {
@@ -1267,6 +1277,10 @@ export interface MountPagesLook {
   colors?: string[]
   /** Show the menu next to the selected annotation. Default true. */
   selectionMenu?: boolean
+  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
+  commentAfterDraw?: boolean
+  /** A badge with the number of replies on annotations that have some. Default true. */
+  commentBadges?: boolean
   parts?: MountPagesParts
 }
 

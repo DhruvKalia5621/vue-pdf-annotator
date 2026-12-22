@@ -25,13 +25,31 @@ Give a `user`: it is saved as the author of every reply. The replies are part of
 | `['comments']` | Only the comments and their replies |
 | `['annotations']` | Only the list of annotations |
 
+## A comment on a shape
+
+Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. A small box opens next to it. What you type becomes the first reply of its conversation, so it also shows in the Comments tab.
+
+Shapes with replies get a small badge with their number. A click on it shows the conversation.
+
+Ask for a comment right after each drawing:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" comment-after-draw />
+```
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `comment-after-draw` | `false` | After a rectangle, ellipse, arrow, freehand line or text mark is made, the comment box opens. Esc or a click elsewhere skips it. |
+| `comment-badges` | `true` | The badge with the number of replies on each annotation that has some |
+
 ## What people can do
 
 | Where | What |
 | --- | --- |
 | The Comments tab | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. |
 | A card | A click selects the annotation and scrolls the pages to it |
-| The page | Select an annotation, then press **Reply** in its menu |
+| The page | Select an annotation, then press **Comment** (no replies yet: a box next to it) or **Reply** (the Comments tab) |
+| A badge | A click shows the conversation |
 | Their own reply | Change it or delete it (the pencil and the bin next to it) |
 | Ctrl + Z | Undo a reply, a change or a resolve, like any other change |
 
@@ -120,7 +138,7 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | `@select` | A card was clicked |
 | `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
 
-The **Reply** button appears in the menu on the pages while a `<PdfComments>` is on the screen.
+Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead. `<PdfPages>` also takes `comment-after-draw` and `comment-badges`.
 
 ## Good to know
 
