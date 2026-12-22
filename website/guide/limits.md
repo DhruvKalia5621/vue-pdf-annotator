@@ -29,3 +29,4 @@ Thousands of annotations are slow. We measured:
 - **Server-side rendering (SSR),** such as Nuxt.
 - **Undoing several changes made by your code in one step.** Each change is its own step.
 - **Annotations on the thumbnails.** They show the PDF only.
+- **Live comments between people.** Replies are saved in the annotations. To show other people's new replies, load the newest list from your server. There are no @mentions, emails or reactions.

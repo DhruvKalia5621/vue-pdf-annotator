@@ -4,7 +4,7 @@
 // developers can save it straight into their own database.
 //
 //   {
-//     schemaVersion: 1                      format version of this object (see "Versions" below)
+//     schemaVersion: 2                      format version of this object (see "Versions" below)
 //     id:         'ann_...'                 unique id
 //     type:       'rectangle'               what it is (see ANNOTATION_TYPES)
 //     pageNumber: 1                         1-based page it sits on
@@ -18,6 +18,10 @@
 //     updatedAt:  '2026-11-09T17:09:38Z'
 //     readOnly:   false                     true = the USER cannot move/resize/edit/delete it
 //     custom:     {}                        the developer's own data; we store it, never touch it
+//
+//     replies:    [{ id, author, text,      the conversation about it (see "Replies" below)
+//                    createdAt, updatedAt }]
+//     resolved:   { by, at } | null         who marked the conversation done, and when
 //   }
 //
 // Rules of the model:
@@ -49,8 +53,8 @@
 //     replace / insert are "text edits": they belong to the words too, so they
 //     are not moved or resized either; their new text can be edited.
 //     comment: a pin drawn at a constant screen size, so its box is a point
-//     (zero size); it is moved, never resized. Replies / status are NOT part
-//     of the library: keep a thread id in `custom` and use your own backend.
+//     (zero size); it is moved, never resized. Its content.text is the first
+//     note of a conversation; the answers are in `replies`.
 //     text: fontSize is in PDF POINTS, so text grows with zoom like the page.
 //     autoSize true = the box grows with the text (made by a click);
 //     false = fixed width, the text wraps (made by dragging, or resized).
@@ -59,6 +63,11 @@
 //     An insertion in sideways text has a width (the line height) and no height.
 //   - No library internals leak into the data (no PDF.js objects): the JSON
 //     stays valid even if we change how things are drawn.
+//
+// Replies: ANY annotation can have a conversation. `replies` is a list of
+// { id, author: { id, name } | null, text, createdAt, updatedAt }, oldest first;
+// `resolved` is { by: author | null, at: date } once someone marked it done.
+// It is all in the annotation's JSON: the library still sends nothing anywhere.
 //
 // Versions: every annotation carries `schemaVersion` (SCHEMA_VERSION). When
 // a future release changes the shape, SCHEMA_VERSION goes up and a step is
@@ -344,6 +353,44 @@ function buildAuthor(input) {
   return { id, name: typeof input.name === 'string' ? input.name : '' }
 }
 
+/**
+ * The list of replies: broken items (no text) and repeated ids are dropped,
+ * a missing id or date is filled in. Oldest first, as given.
+ */
+function buildReplies(input) {
+  if (!Array.isArray(input)) return []
+  const seen = new Set()
+  const replies = []
+  for (const item of input) {
+    const reply = buildReply(item)
+    if (reply && !seen.has(reply.id)) {
+      seen.add(reply.id)
+      replies.push(reply)
+    }
+  }
+  return replies
+}
+
+/** One reply, or null when it has no text. */
+export function buildReply(input) {
+  if (!isPlainObject(input) || typeof input.text !== 'string' || !input.text.trim()) return null
+  const createdAt = isoDate(input.createdAt)
+  return {
+    id: typeof input.id === 'string' && input.id ? input.id : createId(),
+    author: buildAuthor(input.author),
+    text: input.text,
+    createdAt,
+    updatedAt: isoDate(input.updatedAt, createdAt),
+  }
+}
+
+/** { by, at } or null. `true` means "resolved, by nobody known, now". */
+function buildResolved(input) {
+  if (input === true) return { by: null, at: new Date().toISOString() }
+  if (!isPlainObject(input)) return null
+  return { by: buildAuthor(input.by), at: isoDate(input.at) }
+}
+
 /** A deep, JSON-safe copy (so outside code can never change our internal data). */
 function cloneJson(value, fallback) {
   try {
@@ -369,7 +416,7 @@ export function cloneAnnotation(annotation) {
  * The format version this release writes (as `schemaVersion` on every annotation).
  * Raise it ONLY together with a new step in MIGRATIONS.
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /**
  * Upgrade steps: MIGRATIONS[n] turns version n into version n + 1.
@@ -398,6 +445,13 @@ const MIGRATIONS = {
       schemaVersion: 1,
     }
   },
+
+  /**
+   * 1 -> 2. `replies` and `resolved` were added. Old annotations get none
+   * (createAnnotation fills in [] and null); any given are kept, so data
+   * written by hand without a version keeps its replies.
+   */
+  1: (input) => ({ ...input, schemaVersion: 2 }),
 }
 
 // Each kind of warning is logged once, not once per annotation of a big list.
@@ -483,6 +537,8 @@ export function createAnnotation(input) {
     updatedAt: isoDate(data.updatedAt, createdAt),
     readOnly: data.readOnly === true,
     custom: isPlainObject(data.custom) ? cloneJson(data.custom, {}) : {},
+    replies: buildReplies(data.replies),
+    resolved: buildResolved(data.resolved),
   }
 }
 
@@ -519,7 +575,7 @@ export function sanitizeList(list) {
  * - `geometry`, `appearance` and `content` are MERGED with the existing values.
  * - For arrow / freehand / highlight, changing only the box (x, y, width,
  *   height) moves and scales their points / rects along with it.
- * - `author`, `readOnly` and `custom` are REPLACED when present in the patch.
+ * - `author`, `readOnly`, `custom`, `replies` and `resolved` are REPLACED when present in the patch.
  * - `id`, `type`, `pageNumber` and `createdAt` can NOT be changed.
  * - `updatedAt` is set to now.
  * - The result is validated like any new annotation; a patch that would make
@@ -554,6 +610,8 @@ export function patchAnnotation(existing, patch) {
     author: 'author' in patch ? patch.author : existing.author,
     readOnly: 'readOnly' in patch ? patch.readOnly : existing.readOnly,
     custom: 'custom' in patch ? patch.custom : existing.custom,
+    replies: 'replies' in patch ? patch.replies : existing.replies,
+    resolved: 'resolved' in patch ? patch.resolved : existing.resolved,
     updatedAt: new Date().toISOString(),
   })
 }
@@ -609,6 +667,12 @@ export function resizeMode(annotation) {
  * @param {{ readOnly?: boolean }} annotation
  * @param {boolean} [viewerReadOnly] - The viewer's `readOnly` prop.
  */
+/**
+ * Is it shown in the Comments panel? Comment pins always are (their note
+ * starts a conversation); any other annotation once it has a reply.
+ */
+export const isConversation = (annotation) => annotation?.type === 'comment' || annotation?.replies?.length > 0
+
 export function isAnnotationLocked(annotation, viewerReadOnly = false) {
   return viewerReadOnly || annotation?.readOnly === true
 }

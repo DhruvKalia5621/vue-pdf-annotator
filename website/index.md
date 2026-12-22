@@ -121,7 +121,7 @@ annotator.on('annotation-created', (annotation) => {
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "ann_4f1c",
   "type": "comment",
   "pageNumber": 2,
@@ -132,7 +132,17 @@ annotator.on('annotation-created', (annotation) => {
   "createdAt": "2026-12-19T09:30:00.000Z",
   "updatedAt": "2026-12-19T09:30:00.000Z",
   "readOnly": false,
-  "custom": {}
+  "custom": {},
+  "replies": [
+    {
+      "id": "ann_9b2e",
+      "author": { "id": "8", "name": "Ben" },
+      "text": "Yes, it is the new price.",
+      "createdAt": "2026-12-19T09:42:00.000Z",
+      "updatedAt": "2026-12-19T09:42:00.000Z"
+    }
+  ],
+  "resolved": null
 }
 ```
 

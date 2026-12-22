@@ -7,6 +7,7 @@
     main view:   [● Color] [🗑 Delete]        (or "🔒 Locked")
                  a comment shows its note above (a replacement / insertion its words):
                  [✎ Edit] [● Color] [🗑 Delete]
+                 with a comments panel on the screen, also [↩ Reply]
     Color  ->    panel:  ‹ Color
                          swatches + custom color
                          the few most-used controls for this type
@@ -43,6 +44,9 @@ const props = defineProps({
   preview: { type: Function, default: () => {} },
   // Comments, replacements, insertions: open the box for editing the text.
   editNote: { type: Function, default: () => {} },
+  // Show the Reply button (a comments panel is on the screen), and what it does.
+  canReply: { type: Boolean, default: false },
+  reply: { type: Function, default: () => {} },
 })
 
 const isComment = computed(() => props.annotation.type === 'comment')
@@ -191,6 +195,11 @@ watch(
       >
         <span class="pdfpv-swatch" :class="{ 'is-none': color === null }" :style="{ background: color ?? undefined }" />
         <span>Color</span>
+      </button>
+      <button v-if="canReply" type="button" class="pdfpv-selmenu__btn" data-menu-action="reply" @click="reply()">
+        <PdfIcon name="reply" :size="15" />
+        <span>Reply</span>
+        <span v-if="annotation.replies?.length" class="pdfpv-selmenu__count">{{ annotation.replies.length }}</span>
       </button>
       <button type="button" class="pdfpv-selmenu__btn" data-menu-action="delete" @click="remove()">
         <PdfIcon name="trash" :size="16" />

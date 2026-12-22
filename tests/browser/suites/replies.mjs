@@ -1,0 +1,237 @@
+// Comments with replies: the Comments tab, <PdfComments>, the Reply button, panel-tabs.
+import { BASE, launchBrowser } from '../support/setup.mjs'
+const browser = await launchBrowser({ width: 1500, height: 1000 })
+const page = await browser.newPage()
+const problems = []
+page.on('console', (m) => { if (['error', 'warn'].includes(m.type()) && !m.text().includes('404')) problems.push(`[${m.type()}] ${m.text()}`) })
+page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`))
+await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+let failures = 0
+const check = (label, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : '  -> ' + JSON.stringify(extra)}`) }
+const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms))
+const P = `document.querySelector('#app').__vue_app__._instance.refs.viewer.instance`
+const run = (fn, arg) => page.evaluate(`(${fn})(${P}, ${JSON.stringify(arg ?? null)})`)
+const ctrl = async (key) => { await page.keyboard.down('Control'); await page.keyboard.press(key); await page.keyboard.up('Control'); await wait() }
+const clickButton = (text) => page.evaluate((t) => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.includes(t)).click(), text)
+
+/** What the right panel shows. */
+const panel = () => page.evaluate(() => {
+  const visible = (el) => Boolean(el && el.offsetParent)
+  const comments = document.querySelector('.pdfpv-comments')
+  return {
+    tabs: [...document.querySelectorAll('[data-panel-tab]')].map((t) => `${t.dataset.panelTab}${t.getAttribute('aria-selected') === 'true' ? '*' : ''} ${t.querySelector('.pdfpv-count').textContent}`),
+    listShown: visible(document.querySelector('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')),
+    listMounted: Boolean(document.querySelector('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')),
+    commentsShown: visible(comments),
+    commentsHeader: visible(comments?.querySelector('.pdfpv-annotations__header')),
+    filters: [...document.querySelectorAll('[data-filter]')].map((b) => `${b.dataset.filter}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''} ${b.querySelector('span').textContent}`),
+    cards: [...document.querySelectorAll('.pdfpv-thread')].map((c) => ({
+      id: c.dataset.conversationId,
+      selected: c.classList.contains('is-selected'),
+      resolved: c.classList.contains('is-resolved'),
+      text: c.querySelector('.pdfpv-thread__text')?.textContent.trim() ?? '',
+      replies: [...c.querySelectorAll('.pdfpv-reply')].map((r) => ({ text: r.querySelector('.pdfpv-reply__text')?.textContent ?? null, who: r.querySelector('strong').textContent, edit: Boolean(r.querySelector('[data-reply-action="edit"]')), meta: r.querySelector('.pdfpv-thread__meta').textContent.replace(/\s+/g, ' ').trim() })),
+      box: Boolean(c.querySelector(':scope > .pdfpv-replybox')),
+      resolve: c.querySelector('[data-thread-action="resolve"]')?.getAttribute('aria-label') ?? null,
+      resolvedLine: c.querySelector('.pdfpv-thread__resolved')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+    })),
+    empty: comments?.querySelector('.pdfpv-empty__title')?.textContent.trim() ?? null,
+    focus: document.activeElement?.hasAttribute('data-reply-field') ? `reply:${document.activeElement.closest('[data-conversation-id]')?.dataset.conversationId}` : document.activeElement?.className,
+    menu: [...document.querySelectorAll('.pdfpv-selmenu [data-menu-action]')].map((b) => b.dataset.menuAction),
+    toggle: document.querySelector('.pdfpv-header .pdfpv-iconbtn:last-child')?.getAttribute('aria-label'),
+    badge: document.querySelector('.pdfpv-header .pdfpv-badge')?.textContent ?? null,
+  }
+})
+const card = async (id) => (await panel()).cards.find((c) => c.id === id)
+
+// A clean start: a comment pin with a note, a rectangle, a highlight, and a comment by someone else.
+await run(async (p) => {
+  await p.clearAnnotations(); p.clearHistory(); p.setReadOnly(false); p.setTool('select'); p.setLayoutMode('continuous')
+  await p.addAnnotation({ id: 'pin', type: 'comment', pageNumber: 1, geometry: { x: 0.6, y: 0.2 }, content: { text: 'Is this the final title?' }, author: { id: '7', name: 'Ana' } })
+  await p.addAnnotation({ id: 'box', type: 'rectangle', pageNumber: 1, geometry: { x: 0.1, y: 0.5, width: 0.3, height: 0.1 } })
+  await p.addAnnotation({
+    id: 'old', type: 'comment', pageNumber: 2, geometry: { x: 0.3, y: 0.3 }, content: { text: 'Check the date' }, author: { id: '8', name: 'Ben' },
+    replies: [{ id: 'rb', author: { id: '8', name: 'Ben' }, text: 'Still open?', createdAt: '2026-01-05T10:00:00.000Z' }],
+  })
+  p.selectAnnotation(null)
+  window.__ev = []; p.on('*', (n, payload, m) => window.__ev.push({ n, source: m.source, cause: m.cause }))
+})
+await wait(300)
+
+// ----- The two tabs -----
+let s = await panel()
+check('two tabs, Annotations open first, with counts', JSON.stringify(s.tabs) === JSON.stringify(['annotations* 3', 'comments 2']), s.tabs)
+check('the list shows; the comments are mounted but hidden', s.listShown && !s.commentsShown, s)
+check('header button names the panel and counts annotations', s.toggle === 'Toggle annotations panel' && s.badge === '3', [s.toggle, s.badge])
+s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
+check('the annotation list says "1 reply" on the row with a reply', s === '1 reply', s)
+
+await page.click('[data-panel-tab="comments"]')
+await wait()
+s = await panel()
+check('Comments tab: open, the list hidden', s.commentsShown && !s.listShown && s.tabs[1] === 'comments* 2', s.tabs)
+check('inside tabs, the block header is hidden (the tab names it)', !s.commentsHeader, s)
+check('filters: Open is on, with counts', JSON.stringify(s.filters) === JSON.stringify(['open* 2', 'resolved 0', 'all 2']), s.filters)
+check('cards: the two pins, by page; the rectangle has no conversation yet', JSON.stringify(s.cards.map((c) => c.id)) === '["pin","old"]', s.cards)
+const pin = s.cards[0]
+check('a card shows the first note; no reply box until selected', pin.text === 'Is this the final title?' && !pin.box && pin.resolve === 'Resolve', pin)
+const old = s.cards[1]
+check("Ben's reply: name, a date, no edit buttons for Ana", old.replies.length === 1 && old.replies[0].who === 'Ben' && old.replies[0].text === 'Still open?' && !old.replies[0].edit && /\d/.test(old.replies[0].meta), old.replies)
+
+// ----- Clicking a card selects the annotation -----
+await page.click('[data-conversation-id="pin"] [data-thread-action="select"]')
+await wait(500)
+s = await run((p) => p.state.selectedId)
+check('clicking a card selects its annotation', s === 'pin', s)
+s = await card('pin')
+check('the selected card is marked and has a reply box', s.selected && s.box, s)
+
+// ----- Writing a reply -----
+await page.click('[data-conversation-id="pin"] [data-reply-field]')
+await page.keyboard.type('Yes, it is final')
+await page.keyboard.down('Shift'); await page.keyboard.press('Enter'); await page.keyboard.up('Shift')
+await page.keyboard.type('Thanks!')
+await page.keyboard.press('Backspace') // must not delete the annotation
+await page.keyboard.type('!')
+await page.keyboard.press('Enter')
+await wait(300)
+s = await run((p) => p.getAnnotation('pin')?.replies.map((r) => ({ text: r.text, author: r.author })))
+check('Enter sends the reply (Shift+Enter is a new line); Backspace in the field deletes no annotation', JSON.stringify(s) === JSON.stringify([{ text: 'Yes, it is final\nThanks!', author: { id: '7', name: 'Ana' } }]), s)
+s = await run(() => window.__ev.filter((e) => e.n.startsWith('reply') || e.n === 'annotation-updated').map((e) => `${e.n}:${e.source}`))
+check('events: annotation-updated, then reply-added, from the user', JSON.stringify(s) === JSON.stringify(['annotation-updated:user', 'reply-added:user']), s)
+s = await card('pin')
+check('the reply shows under the note, by Ana, "just now", with edit buttons', s.replies.length === 1 && s.replies[0].who === 'Ana' && s.replies[0].meta === 'just now' && s.replies[0].edit, s.replies)
+s = await page.$eval('[data-conversation-id="pin"] [data-reply-field]', (f) => f.value)
+check('the field is empty again', s === '', s)
+
+// ----- Editing and deleting your own reply -----
+await page.hover('[data-conversation-id="pin"] .pdfpv-reply')
+await page.click('[data-conversation-id="pin"] [data-reply-action="edit"]')
+await wait()
+s = await page.evaluate(() => ({ value: document.activeElement?.value, editing: document.activeElement?.getAttribute('aria-label') }))
+check('Edit opens a field with the text, focused', s.value === 'Yes, it is final\nThanks!' && s.editing === 'Edit reply', s)
+await page.keyboard.press('Escape')
+await wait()
+s = await card('pin')
+check('Esc cancels the edit (the annotation stays selected)', s.replies[0].text === 'Yes, it is final\nThanks!' && (await run((p) => p.state.selectedId)) === 'pin', s.replies)
+await page.hover('[data-conversation-id="pin"] .pdfpv-reply')
+await page.click('[data-conversation-id="pin"] [data-reply-action="edit"]')
+await wait()
+await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control')
+await page.keyboard.type('Yes, final.')
+await page.keyboard.press('Enter')
+await wait(300)
+s = await card('pin')
+check('the edit is saved', s.replies[0].text === 'Yes, final.', s.replies)
+await page.hover('[data-conversation-id="pin"] .pdfpv-reply')
+await page.click('[data-conversation-id="pin"] [data-reply-action="delete"]')
+await wait(300)
+s = await run((p) => p.getAnnotation('pin').replies.length)
+check('Delete removes the reply', s === 0, s)
+await page.click('.pdfpv-page[data-page-number="1"]', { offset: { x: 5, y: 5 } }).catch(() => {})
+await run((p) => p.selectAnnotation('pin'))
+await page.focus('.pdfpv-pages')
+await ctrl('z')
+s = await run((p) => p.getAnnotation('pin').replies.map((r) => r.text))
+check('Ctrl+Z brings the deleted reply back (each reply change is one undo step)', JSON.stringify(s) === '["Yes, final."]', s)
+
+// ----- The Reply button on the page -----
+await page.click('[data-panel-tab="annotations"]')
+await run((p) => p.selectAnnotation('box'))
+await wait(300)
+s = await panel()
+check('the selection menu has a Reply button', s.menu.includes('reply'), s.menu)
+await page.click('.pdfpv-selmenu [data-menu-action="reply"]')
+await wait(400)
+s = await panel()
+check('Reply opens the Comments tab with a card for the rectangle, cursor in its field', s.commentsShown && s.cards.some((c) => c.id === 'box' && c.box) && s.focus === 'reply:box', s)
+await page.keyboard.type('Make this box smaller')
+await page.keyboard.press('Enter')
+await wait(300)
+s = await panel()
+check('the rectangle is a conversation now; the count follows', s.cards.some((c) => c.id === 'box' && c.replies.length === 1) && s.tabs[1] === 'comments* 3', s)
+s = await page.$eval('.pdfpv-selmenu [data-menu-action="reply"] .pdfpv-selmenu__count', (e) => e.textContent).catch(() => null)
+check('the Reply button shows the number of replies', s === '1', s)
+
+// ----- Selecting on the page shows its card -----
+await run((p) => p.selectAnnotation('old'))
+await wait(300)
+s = await card('old')
+check('selecting an annotation marks its card', s.selected && s.box, s)
+
+// ----- Resolving -----
+await run((p) => p.selectAnnotation(null))
+await wait()
+await page.click('[data-conversation-id="pin"] [data-thread-action="resolve"]')
+await wait(300)
+s = await run((p) => p.getAnnotation('pin').resolved)
+check('Resolve stores who and when', s?.by?.name === 'Ana' && !Number.isNaN(Date.parse(s.at)), s)
+s = await panel()
+check('with "Open", the resolved card goes away; counts follow', !s.cards.some((c) => c.id === 'pin') && JSON.stringify(s.filters) === JSON.stringify(['open* 2', 'resolved 1', 'all 3']), s)
+await page.click('[data-filter="resolved"]')
+await wait()
+s = await panel()
+check('"Resolved" shows it, with who resolved it and a Reopen button', s.cards.length === 1 && s.cards[0].resolved && s.cards[0].resolvedLine === 'Resolved by Ana' && s.cards[0].resolve === 'Reopen', s.cards)
+await page.click('[data-conversation-id="pin"] [data-thread-action="resolve"]')
+await wait(300)
+s = await panel()
+check('Reopen: the filter shows nothing resolved now', s.cards.length === 0 && s.empty === 'No resolved comments' && (await run((p) => p.getAnnotation('pin').resolved)) === null, s)
+await page.click('[data-filter="all"]')
+await wait()
+s = await panel()
+check('"All" shows every conversation', s.cards.length === 3, s.cards.map((c) => c.id))
+s = await run(() => window.__ev.filter((e) => e.n === 'annotation-resolved' || e.n === 'annotation-reopened').map((e) => e.n))
+check('events: annotation-resolved, annotation-reopened', JSON.stringify(s) === '["annotation-resolved","annotation-reopened"]', s)
+
+// ----- Locked and read-only -----
+await run(async (p) => { await p.updateAnnotation('old', { readOnly: true }); p.selectAnnotation('old') })
+await wait(300)
+s = await panel()
+check('a locked annotation: no Reply button, no reply box, no Resolve', !s.menu.includes('reply') && !(await card('old')).box && (await card('old')).resolve === null, s)
+await run((p) => { p.setReadOnly(true); p.selectAnnotation('pin') })
+await wait(300)
+s = await panel()
+check('read-only viewer: replies still show; no box, no Resolve, no edit buttons', s.cards.length === 3 && s.cards.every((c) => !c.box && c.resolve === null && c.replies.every((r) => !r.edit)) && !s.menu.includes('reply'), s)
+await run((p) => p.setReadOnly(false))
+
+// ----- panel-tabs: only the comments -----
+await clickButton('Right panel:')
+await wait(400)
+s = await panel()
+check("panel-tabs ['comments']: no tabs, no annotation list, the comments with their header", s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
+check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel' && s.badge === '3', [s.toggle, s.badge])
+await run((p) => p.selectAnnotation('box'))
+await wait(300)
+s = await panel()
+check('the Reply button still works with comments only', s.menu.includes('reply'), s.menu)
+await clickButton('Right panel:')
+await wait(400)
+s = await panel()
+check('back to both tabs', s.tabs.length === 2 && s.listMounted, s.tabs)
+
+// ----- A theme -----
+await page.evaluate(() => [...document.querySelectorAll('.demo__row button')].find((b) => b.textContent.trim() === 'dark').click())
+await page.click('[data-panel-tab="comments"]')
+await wait(300)
+s = await page.evaluate(() => {
+  const card = getComputedStyle(document.querySelector('.pdfpv-thread'))
+  const field = document.querySelector('[data-reply-field]')
+  return { card: card.backgroundColor, field: field ? getComputedStyle(field).color : null }
+})
+check('dark theme: the cards use the theme colours', s.card === 'rgb(27, 31, 40)' && s.field === 'rgb(231, 234, 241)', s)
+await page.evaluate(() => [...document.querySelectorAll('.demo__row button')].find((b) => b.textContent.trim() === 'light').click())
+
+// ----- A narrow viewer: the panel floats over the pages, the blocks stay inside it -----
+await page.setViewport({ width: 700, height: 900 })
+await wait(400)
+s = await page.evaluate(() => {
+  const panelBox = getComputedStyle(document.querySelector('.pdfpv-rightpanel'))
+  const inner = getComputedStyle(document.querySelector('.pdfpv-comments'))
+  return { panel: panelBox.position, inner: inner.position }
+})
+check('narrow: the right panel floats, the block inside it does not', s.panel === 'absolute' && s.inner === 'static', s)
+await page.setViewport({ width: 1500, height: 1000 })
+
+check('no errors or warnings in the console', problems.length === 0, problems)
+await browser.close()
+process.exit(failures ? 1 : 0)

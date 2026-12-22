@@ -180,7 +180,42 @@ export interface AnnotationBase {
   readOnly: boolean
   /** Your own data: stored and returned, never touched. Must be JSON. */
   custom: Record<string, unknown>
+  /** The conversation about it, oldest first. Any type can have replies. */
+  replies: Reply[]
+  /** Set when someone marked the conversation done (resolve()); null while it is open. */
+  resolved: Resolved | null
 }
+
+/** One answer in the conversation of an annotation. */
+export interface Reply {
+  id: string
+  /** Who wrote it (the `user` at the time), or null. */
+  author: AnnotationAuthor | null
+  text: string
+  /** ISO 8601 date. */
+  createdAt: string
+  /** ISO 8601 date; later than createdAt once the text was changed. */
+  updatedAt: string
+}
+
+/** Who marked a conversation done, and when. */
+export interface Resolved {
+  by: AnnotationAuthor | null
+  /** ISO 8601 date. */
+  at: string
+}
+
+/** A reply as you may give it (saved data, setAnnotations): only `text` is needed. */
+export interface ReplyInput {
+  id?: string
+  author?: { id: string | number; name?: string } | null
+  text: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** What a resolved conversation may be given as: { by, at }, or true for "resolved now, by nobody known". */
+export type ResolvedInput = { by?: { id: string | number; name?: string } | null; at?: string } | true | null
 
 export interface RectangleAnnotation extends AnnotationBase {
   type: 'rectangle'
@@ -300,6 +335,8 @@ interface AnnotationInputBase {
   updatedAt?: string
   readOnly?: boolean
   custom?: Record<string, unknown>
+  replies?: ReplyInput[]
+  resolved?: ResolvedInput
   /** Leave out for new data. Saved data keeps the version it was saved with. */
   schemaVersion?: number
 }
@@ -364,6 +401,9 @@ export interface AnnotationPatch {
   author?: { id: string | number; name?: string } | null
   readOnly?: boolean
   custom?: Record<string, unknown>
+  /** Replaces the whole list (addReply() and the others are easier). */
+  replies?: ReplyInput[]
+  resolved?: ResolvedInput
 }
 
 /** The format version written on every annotation (`schemaVersion`). */
@@ -474,6 +514,16 @@ export interface PdfAnnotatorEventMap {
   'history-change': HistoryInfo
   /** The look of NEW annotations of a type changed (setToolStyle, the style bar). */
   'tool-style-change': ToolStyleChange
+  /** A reply was added. `annotation` is the result (also sent with `annotation-updated` just before). */
+  'reply-added': { annotation: Annotation; reply: Reply }
+  /** The text of a reply was changed. */
+  'reply-updated': { annotation: Annotation; reply: Reply }
+  /** A reply was removed. */
+  'reply-deleted': { annotation: Annotation; replyId: string }
+  /** The conversation was marked done. */
+  'annotation-resolved': { annotation: Annotation; resolved: Resolved }
+  /** The conversation was opened again. */
+  'annotation-reopened': { annotation: Annotation }
 }
 
 /** Payload of `history-change`. */
@@ -530,6 +580,8 @@ export interface BeforeUpdateContext extends HookContext {
   previous: Annotation
   /** The change that was asked for. */
   patch: AnnotationPatch
+  /** Set when the change is about the conversation (addReply(), resolve()...). */
+  reply?: { action: 'add' | 'update' | 'delete' | 'resolve' | 'reopen'; replyId?: string }
 }
 
 /**
@@ -804,6 +856,21 @@ export interface PdfAnnotator {
   /** true if the USER may not change it (read-only instance, or a locked annotation). */
   isAnnotationLocked(idOrAnnotation: string | Annotation): boolean
 
+  // ----- Conversations (any annotation can have replies) -----
+  // Like updateAnnotation(): `before-update` hooks run (context.reply says what),
+  // each is one undo step, `annotation-updated` fires, then the reply event.
+  // Code is not stopped by locks or read-only; the interface is.
+  /** Answer as the current user. Resolves a copy of the reply, or null (unknown id, empty text, cancelled). */
+  addReply(id: string, text: string): Promise<Reply | null>
+  /** Change the text of a reply. Resolves a copy of it, or null. */
+  updateReply(id: string, replyId: string, text: string): Promise<Reply | null>
+  /** Resolves true if it was removed. */
+  deleteReply(id: string, replyId: string): Promise<boolean>
+  /** Mark the conversation done, by the current user. Resolves a copy of the annotation, or null (already resolved...). */
+  resolve(id: string): Promise<Annotation | null>
+  /** Open a resolved conversation again. Resolves a copy of the annotation, or null. */
+  reopen(id: string): Promise<Annotation | null>
+
   // ----- Undo / redo -----
   // Recorded: changes by the user and by code (add / update / delete / clear).
   // Not recorded: setAnnotations() and v-model, which clear the history (so does load()).
@@ -916,6 +983,8 @@ export interface AnnotationItemSlotProps {
   icon: string
   /** The text, or the highlighted words in quotes; '' otherwise. */
   snippet: string
+  /** How many replies its conversation has. */
+  replyCount: number
   /** Select it and go to its page. */
   select: () => void
   /** Delete it like the trash button (lock rules and hooks apply). */
@@ -946,6 +1015,10 @@ export interface SelectionMenuSlotProps {
   close: () => void
   /** Comments, replacements, insertions: open the box for editing the text. false when it can not be edited (another type, or locked). */
   editNote: () => boolean
+  /** A comments panel (<PdfComments>) is shown and the user may answer: show a Reply button. */
+  canReply: boolean
+  /** Open its conversation in the comments panel, cursor in the reply field. false when there is no panel (or it is locked). */
+  reply: () => boolean
 }
 
 /** What the #error slot receives. */
@@ -1043,6 +1116,11 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   hooks?: HookOptions | null
   defaultShowSidebar?: boolean
   defaultShowAnnotationsSidebar?: boolean
+  /**
+   * The tabs of the right panel, in this order; the first is open at the start.
+   * Default ['annotations', 'comments']. ['comments'] shows only the comments and their replies.
+   */
+  panelTabs?: PanelTab[]
   /** Extra inline styles for the outer box, e.g. { height: '600px' }. */
   layoutStyle?: Record<string, string | number>
   /** The look of NEW annotations, per type. Read once; later: instance.setToolStyle(). */
@@ -1255,6 +1333,27 @@ export interface PdfAnnotationListSlots {
 
 /** All annotations, sorted by page. */
 export declare const PdfAnnotationList: ComponentType<PdfAnnotationListProps, PdfAnnotationListSlots>
+
+/** A tab of the full viewer's right panel. */
+export type PanelTab = 'annotations' | 'comments'
+
+/** Which conversations <PdfComments> shows. */
+export type CommentFilter = 'open' | 'resolved' | 'all'
+
+export interface PdfCommentsProps extends BlockProps {
+  /** Which conversations show first. Default 'open'. */
+  defaultFilter?: CommentFilter
+  /** After a card was clicked and its annotation selected. */
+  onSelect?: (annotation: Annotation | null) => void
+}
+
+export interface PdfCommentsSlots {
+  /** When no conversation matches the filter. */
+  empty?: SlotFn<{ filter: CommentFilter; readOnly: boolean }>
+}
+
+/** Conversations: comment pins and every annotation with replies. Answer, edit your own replies, resolve. */
+export declare const PdfComments: ComponentType<PdfCommentsProps, PdfCommentsSlots>
 
 // ===========================================================================
 // Plugin

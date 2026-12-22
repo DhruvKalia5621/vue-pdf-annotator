@@ -165,7 +165,7 @@ describe('versions of saved data', () => {
     const a = createAnnotation({ type: 'rectangle', pageNumber: 1, ...BOX, color: '#00ff00', strokeWidth: 5 })
     assert.deepEqual(a.geometry, BOX)
     assert.deepEqual([a.appearance.strokeColor, a.appearance.fillColor, a.appearance.strokeWidth], ['#00ff00', '#00ff00', 5])
-    assert.equal(a.schemaVersion, 1)
+    assert.equal(a.schemaVersion, 2)
     assert.equal('color' in a, false)
   })
 

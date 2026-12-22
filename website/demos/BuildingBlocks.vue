@@ -2,7 +2,7 @@
 import {
   createPdfAnnotator,
   provideAnnotator,
-  PdfAnnotationList,
+  PdfComments,
   PdfPages,
   PdfStyleBar,
   PdfThumbnails,
@@ -34,9 +34,9 @@ function openFile(event) {
   <PdfToolbar />
   <PdfStyleBar />
 
-  <!-- Your own layout: list on the left, thumbnails on the right -->
+  <!-- Your own layout: the comments on the left, thumbnails on the right -->
   <div class="layout">
-    <PdfAnnotationList />
+    <PdfComments default-filter="all" />
     <PdfPages />
     <PdfThumbnails :width="90" />
   </div>
@@ -57,13 +57,13 @@ function openFile(event) {
 }
 .layout {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 130px;
+  grid-template-columns: 250px minmax(0, 1fr) 130px;
   height: 560px;
 }
 @media (max-width: 700px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 140px 1fr 140px;
+    grid-template-rows: 220px 1fr 140px;
   }
 }
 </style>

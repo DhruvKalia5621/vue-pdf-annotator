@@ -37,6 +37,10 @@ stop() // stop listening
 | `annotation-selected` | The annotation, or `null` |
 | `annotations-change` | The whole list |
 | `history-change` | `{ canUndo, canRedo, undoCount, redoCount }` |
+| `reply-added`, `reply-updated` | `{ annotation, reply }` |
+| `reply-deleted` | `{ annotation, replyId }` |
+| `annotation-resolved` | `{ annotation, resolved }` |
+| `annotation-reopened` | `{ annotation }` |
 
 `annotations-change` does **not** fire when [`load(src, { annotations })`](/guide/opening-pdfs#open-another-pdf) replaces the list. If your app has its own list or counter, refresh it on `document-loaded`.
 

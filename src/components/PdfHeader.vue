@@ -14,6 +14,8 @@ defineProps({
   annotationsOpen: { type: Boolean, default: false },
   // Number shown as a badge on the annotations button.
   annotationCount: { type: Number, default: 0 },
+  // What the right panel shows, for the button's name: 'annotations' or 'comments'.
+  panelName: { type: String, default: 'annotations' },
 })
 
 defineEmits(['toggle-sidebar', 'toggle-annotations'])
@@ -42,8 +44,8 @@ defineEmits(['toggle-sidebar', 'toggle-annotations'])
     <button
       type="button"
       class="pdfpv-iconbtn"
-      title="Toggle annotations panel"
-      aria-label="Toggle annotations panel"
+      :title="`Toggle ${panelName} panel`"
+      :aria-label="`Toggle ${panelName} panel`"
       :aria-pressed="annotationsOpen"
       @click="$emit('toggle-annotations')"
     >

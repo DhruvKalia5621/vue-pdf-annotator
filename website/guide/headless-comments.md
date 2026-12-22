@@ -56,47 +56,40 @@ annotator.on('document-loaded', showComments)
 | `createdAt`, `updatedAt` | When |
 | `custom` | Your own data |
 
-## Solved or open
+## Replies and resolving
 
-This is not built in. Keep it in `custom`:
-
-```js
-await annotator.updateAnnotation(id, { custom: { solved: true } })
-
-const open = annotator.state.annotations.filter((a) => a.type === 'comment' && !a.custom.solved)
-```
-
-::: warning `custom` is replaced as a whole
-Include everything you want to keep:
+Every annotation can have a conversation. It is saved in the annotation, as `replies` and `resolved`:
 
 ```js
-const { custom } = annotator.getAnnotation(id)
-await annotator.updateAnnotation(id, { custom: { ...custom, solved: true } })
+const reply = await annotator.addReply(comment.id, 'The date is right.') // as the current user
+await annotator.updateReply(comment.id, reply.id, 'The date is right, thanks.')
+await annotator.deleteReply(comment.id, reply.id)
+
+await annotator.resolve(comment.id) // resolved: { by: the user, at: now }
+await annotator.reopen(comment.id) // resolved: null
+
+const open = annotator.state.annotations.filter((a) => a.type === 'comment' && !a.resolved)
 ```
-:::
 
-## Replies
+Show them in your own list:
 
-Replies belong to your users and your server, so they are not built in either. There are two ways:
+```js
+for (const reply of comment.replies) {
+  console.log(reply.author?.name, reply.createdAt, reply.text)
+}
+```
 
-| Way | Good for |
+| Event | When |
 | --- | --- |
-| Keep the replies in your own database, and only their id in `custom`: `{ threadId: 't-9' }` | Several people who write at the same time |
-| Keep the replies in `custom`: `{ replies: [{ author, text }] }` | A small app |
+| `reply-added`, `reply-updated`, `reply-deleted` | A reply changed. You get `{ annotation, reply }` (or `replyId`) |
+| `annotation-resolved`, `annotation-reopened` | It was marked done, or opened again |
 
-This makes a conversation on your server first, and then the pin:
-
-```js
-annotator.addHook('before-create', async (annotation) => {
-  if (annotation.type !== 'comment') return
-  const thread = await api.createThread(annotation.content.text) // your own code
-  annotation.custom.threadId = thread.id
-})
-```
+More in [Comments and replies](/guide/comments): what is saved, who may do what, and a hook that saves each reply on your server.
 
 ## Good to know
 
 - The box saves nothing when the note is empty. From your code an empty note is allowed, so check it yourself.
 - Double-click a pin to change its note.
 - Show the note as normal text, and never with `innerHTML` or `v-html`. Someone else may have written it.
-- Every change of a note or of `custom` is one undo step.
+- Every change of a note, a reply or `resolved` is one undo step.
+- Your code may answer and resolve even when the annotation is locked. The interface may not.

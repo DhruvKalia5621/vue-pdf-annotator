@@ -32,6 +32,11 @@ In a Vue template you often don't need events, because `annotator.state` is reac
 | `annotation-selected` | Another one is selected | The annotation, or `null` |
 | `annotations-change` | The list changed in any way | The whole list |
 | `history-change` | The undo steps changed | `{ canUndo, canRedo, undoCount, redoCount }` |
+| `reply-added` | Someone answered | `{ annotation, reply }` |
+| `reply-updated` | A reply was changed | `{ annotation, reply }` |
+| `reply-deleted` | A reply was deleted | `{ annotation, replyId }` |
+| `annotation-resolved` | A conversation was marked done | `{ annotation, resolved }` |
+| `annotation-reopened` | It was opened again | `{ annotation }` |
 
 ## Who did it?
 
@@ -65,7 +70,7 @@ const annotator = createPdfAnnotator({
 | Hook | First value | Second value |
 | --- | --- | --- |
 | `beforeCreate` | The new annotation | `{ source, user }` |
-| `beforeUpdate` | The annotation **after** the change | `{ source, user, previous, patch }` |
+| `beforeUpdate` | The annotation **after** the change | `{ source, user, previous, patch, reply }`. `reply` is set for replies and resolving, see [Comments and replies](/guide/comments#save-each-reply-on-your-server). |
 | `beforeDelete` | The annotation | `{ source, user }` |
 
 | You return | What happens |

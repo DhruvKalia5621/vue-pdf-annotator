@@ -29,7 +29,10 @@
  *   hook            first argument               context (second argument)
  *   --------------  ---------------------------  ---------------------------------
  *   before-create   the new annotation (a copy)  { source, user }
- *   before-update   the RESULT of the change     { source, user, previous, patch }
+ *   before-update   the RESULT of the change     { source, user, previous, patch, reply? }
+ *                                                reply: { action, replyId? } for a change of the
+ *                                                conversation; action 'add' | 'update' | 'delete' |
+ *                                                'resolve' | 'reopen'
  *   before-delete   the annotation (a copy)      { source, user }
  */
 export const HOOKS = Object.freeze(['before-create', 'before-update', 'before-delete'])

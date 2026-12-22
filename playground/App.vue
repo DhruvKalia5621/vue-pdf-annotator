@@ -44,6 +44,13 @@ const user = { id: '7', name: 'Ana' }
 // true = nobody can draw or delete in the interface.
 const readOnly = ref(false)
 
+// The tabs of the right panel: both, or only the comments (the panel-tabs prop).
+const panelTabs = ref(['annotations', 'comments'])
+const commentsOnly = () => panelTabs.value.length === 1
+function togglePanelTabs() {
+	panelTabs.value = commentsOnly() ? ['annotations', 'comments'] : ['comments']
+}
+
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
 
@@ -192,7 +199,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 
 		<div class="demo__viewer">
 			<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
-				:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" title="Sample Proof">
+				:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs" title="Sample Proof">
 				<!-- The developer's own buttons in the header -->
 				<template #header-actions>
 					<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>
@@ -220,6 +227,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<button class="demo__action" @click="viewer.clearAnnotations()">Clear all</button>
 			<button class="demo__action" @click="addLockedExample">Add locked annotation</button>
 			<button class="demo__action" @click="customSlots = !customSlots">Custom slots: {{ customSlots ? 'ON' : 'OFF' }}</button>
+			<button class="demo__action" @click="togglePanelTabs">Right panel: {{ commentsOnly() ? 'comments only' : 'both tabs' }}</button>
 			<button class="demo__action" @click="readOnly = !readOnly">Viewer read-only: {{ readOnly ? 'ON' : 'OFF'
 				}}</button>
 		</div>

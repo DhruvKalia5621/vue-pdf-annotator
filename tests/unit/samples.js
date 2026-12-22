@@ -22,4 +22,4 @@ const GEOMETRY = {
 
 /** A fresh input: sample('arrow', { readOnly: true }). */
 export const sample = (type = 'rectangle', more = {}) =>
-  structuredClone({ schemaVersion: 1, type, pageNumber: 1, geometry: GEOMETRY[type], ...more })
+  structuredClone({ schemaVersion: 2, type, pageNumber: 1, geometry: GEOMETRY[type], ...more })

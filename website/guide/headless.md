@@ -72,7 +72,7 @@ It makes a **picture** of a page, for small previews. Its text can't be selected
 | [Text marks](/guide/headless-text-marks) | Highlight, underline, strikeout, replace and insert |
 | [Annotations](/guide/headless-annotations) | Add, change, delete, select and lock |
 | [Appearance](/guide/headless-appearance) | Colours, lines, opacity and fonts |
-| [Comments](/guide/headless-comments) | Notes, replies, solved or open |
+| [Comments](/guide/headless-comments) | Notes, replies, resolved or open |
 | [Undo and redo](/guide/headless-undo) | Buttons, shortcuts, what is a step |
 | [Save and load](/guide/headless-saving) | Store the annotations on your server |
 | [Events and hooks](/guide/headless-events) | Hear about changes, or stop them |

@@ -6,7 +6,7 @@ The right panel lists all annotations. Change one row, the empty message, or the
 | --- | --- | --- |
 | `#annotation-item` | The content of one row | See below |
 | `#empty-annotations` | The message of an empty list | `readOnly` |
-| `#annotation-panel` | The whole panel, with its title | `annotator`, `state` |
+| `#annotation-panel` | The whole panel, with both tabs (Annotations and Comments) | `annotator`, `state` |
 
 ## Change one row
 
@@ -29,6 +29,7 @@ The right panel lists all annotations. Change one row, the empty message, or the
 | `label` | Its name: "Rectangle", "Comment" |
 | `icon` | The name of our icon for it |
 | `snippet` | The words in it: the note, the marked words or the correction. `''` for shapes |
+| `replyCount` | How many replies it has |
 | `selected` | It is the selected one |
 | `locked` | The user may not change it |
 | `select()` | Selects it and shows it on the page |

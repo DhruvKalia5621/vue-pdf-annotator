@@ -31,7 +31,7 @@ import { useLayoutMode } from '../composables/useLayoutMode.js'
 import { usePagination } from '../composables/usePagination.js'
 import { useZoom } from '../composables/useZoom.js'
 import { useAnnotationStore } from '../annotations/annotationStore.js'
-import { ANNOTATION_TYPES, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
+import { ANNOTATION_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
 import { TOOLS } from '../tools.js'
 import { DEFAULT_LAYOUT } from '../layouts.js'
 import { PIN_SIZE, ZOOM_DEFAULT } from '../constants.js'
@@ -660,6 +660,115 @@ export function createPdfAnnotator(options = {}) {
       }, false)
     }
 
+    // ===================================================================
+    // Conversations: replies and resolving (see "Replies" in annotationModel.js)
+    // ===================================================================
+
+    /**
+     * Change the conversation of an annotation. Works like updateAnnotation (the
+     * `before-update` hooks, with `reply: { action, replyId }` in their context; one
+     * undo step; `annotation-updated`), then `tell(updated)` emits the reply event
+     * and gives the result.
+     */
+    function changeConversation(id, patch, reply, tell) {
+      const previous = findAnnotation(id)
+      const next = previous ? patchAnnotation(previous, patch) : null
+      if (!next) return Promise.resolve(null)
+      const extra = { previous: cloneAnnotation(previous), patch: JSON.parse(JSON.stringify(patch)), reply }
+      return guarded('before-update', cloneAnnotation(next), extra, (final) => {
+        const before = findAnnotation(id)
+        const updated = store.replaceAnnotation(id, final)
+        if (!updated) return null
+        emit('annotation-updated', cloneAnnotation(updated))
+        const result = tell(updated)
+        announceList()
+        if (before && !sameContent(before, updated)) {
+          record([{ before: cloneAnnotation(before), after: cloneAnnotation(updated), index: indexOf(id) }])
+        }
+        return result
+      }, null)
+    }
+
+    /** The text of a reply, or '' when it can not be one. */
+    const replyText = (text) => (typeof text === 'string' ? text.trim() : '')
+    const findReply = (annotation, replyId) => annotation?.replies.find((reply) => reply.id === replyId) ?? null
+    const copyOf = (value) => (value ? JSON.parse(JSON.stringify(value)) : null)
+
+    /**
+     * addReply(id, text): answer in the conversation of an annotation, as the current user.
+     * @returns {Promise<object|null>} A copy of the stored reply, or null (unknown id,
+     *          empty text, or a hook cancelled it).
+     */
+    function addReply(id, text) {
+      const annotation = findAnnotation(id)
+      const reply = replyText(text) && annotation ? buildReply({ text: replyText(text), author: currentUser.value }) : null
+      if (!reply) return Promise.resolve(null)
+      const patch = { replies: [...annotation.replies, reply] }
+      return changeConversation(id, patch, { action: 'add', replyId: reply.id }, (updated) => {
+        const stored = findReply(updated, reply.id)
+        if (stored) emit('reply-added', { annotation: cloneAnnotation(updated), reply: copyOf(stored) })
+        return copyOf(stored)
+      })
+    }
+
+    /**
+     * Change the text of a reply. Its author and creation date stay.
+     * @returns {Promise<object|null>} A copy of the stored reply, or null.
+     */
+    function updateReply(id, replyId, text) {
+      const annotation = findAnnotation(id)
+      const reply = findReply(annotation, replyId)
+      const value = replyText(text)
+      if (!reply || !value) return Promise.resolve(null)
+      if (value === reply.text) return Promise.resolve(copyOf(reply)) // nothing to change
+      const changed = { ...reply, text: value, updatedAt: new Date().toISOString() }
+      const patch = { replies: annotation.replies.map((item) => (item.id === replyId ? changed : item)) }
+      return changeConversation(id, patch, { action: 'update', replyId }, (updated) => {
+        const stored = findReply(updated, replyId)
+        if (stored) emit('reply-updated', { annotation: cloneAnnotation(updated), reply: copyOf(stored) })
+        return copyOf(stored)
+      })
+    }
+
+    /** Remove a reply. @returns {Promise<boolean>} true if it was removed. */
+    function deleteReply(id, replyId) {
+      const annotation = findAnnotation(id)
+      if (!findReply(annotation, replyId)) return Promise.resolve(false)
+      const patch = { replies: annotation.replies.filter((item) => item.id !== replyId) }
+      return changeConversation(id, patch, { action: 'delete', replyId }, (updated) => {
+        if (findReply(updated, replyId)) return false // a hook put it back
+        emit('reply-deleted', { annotation: cloneAnnotation(updated), replyId })
+        return true
+      }).then((removed) => removed === true)
+    }
+
+    /**
+     * Mark the conversation done: `resolved` becomes { by: the current user, at: now }.
+     * @returns {Promise<object|null>} A copy of the annotation, or null (unknown id,
+     *          already resolved, or cancelled).
+     */
+    function resolve(id) {
+      const annotation = findAnnotation(id)
+      if (!annotation || annotation.resolved) return Promise.resolve(null)
+      const patch = { resolved: { by: currentUser.value, at: new Date().toISOString() } }
+      return changeConversation(id, patch, { action: 'resolve' }, (updated) => {
+        if (!updated.resolved) return null
+        emit('annotation-resolved', { annotation: cloneAnnotation(updated), resolved: copyOf(updated.resolved) })
+        return cloneAnnotation(updated)
+      })
+    }
+
+    /** Open a resolved conversation again. @returns {Promise<object|null>} A copy of the annotation, or null. */
+    function reopen(id) {
+      const annotation = findAnnotation(id)
+      if (!annotation?.resolved) return Promise.resolve(null)
+      return changeConversation(id, { resolved: null }, { action: 'reopen' }, (updated) => {
+        if (updated.resolved) return null
+        emit('annotation-reopened', { annotation: cloneAnnotation(updated) })
+        return cloneAnnotation(updated)
+      })
+    }
+
     /**
      * Remove every annotation the `before-delete` hooks allow (they run once per
      * annotation; refused ones stay). One `annotation-deleted` event per item.
@@ -1101,6 +1210,10 @@ export function createPdfAnnotator(options = {}) {
     // ===================================================================
     // PRIVATE: for the library's own components only
     // ===================================================================
+    const conversationPanels = new Set()
+    const conversationOpeners = new Set()
+    const hasConversationPanel = shallowRef(false)
+
     const internal = {
       act,
       // Raw refs the components render from (no read-only proxies around PDF.js objects).
@@ -1190,6 +1303,63 @@ export function createPdfAnnotator(options = {}) {
         if (!annotation || isLocked(annotation)) return undefined
         return act('user', () => updateAnnotation(id, patch))
       },
+      /** May the user answer in (or resolve) this annotation's conversation? */
+      canReply(annotation) {
+        return !destroyed && !isReadOnly.value && Boolean(annotation) && !isLocked(annotation)
+      },
+      /** May the user change or remove this reply? Only its author can (or anyone, for a reply without one). */
+      canEditReply(reply) {
+        if (destroyed || isReadOnly.value || !reply) return false
+        return !reply.author || reply.author.id === String(currentUser.value?.id ?? '')
+      },
+      /** The user's conversation actions. Each returns the method's Promise, or undefined when refused. */
+      userAddReply(id, text) {
+        if (!internal.canReply(findAnnotation(id))) return undefined
+        return act('user', () => addReply(id, text))
+      },
+      userUpdateReply(id, replyId, text) {
+        const annotation = findAnnotation(id)
+        if (!internal.canReply(annotation) || !internal.canEditReply(findReply(annotation, replyId))) return undefined
+        return act('user', () => updateReply(id, replyId, text))
+      },
+      userDeleteReply(id, replyId) {
+        const annotation = findAnnotation(id)
+        if (!internal.canReply(annotation) || !internal.canEditReply(findReply(annotation, replyId))) return undefined
+        return act('user', () => deleteReply(id, replyId))
+      },
+      userResolve(id) {
+        if (!internal.canReply(findAnnotation(id))) return undefined
+        return act('user', () => resolve(id))
+      },
+      userReopen(id) {
+        if (!internal.canReply(findAnnotation(id))) return undefined
+        return act('user', () => reopen(id))
+      },
+      // ----- Opening a conversation (the Reply button -> a comments panel) -----
+      /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
+      hasConversationPanel,
+      /** A comments panel registers: open(id) shows that conversation, ready to answer. @returns {() => void} */
+      addConversationPanel(open) {
+        conversationPanels.add(open)
+        hasConversationPanel.value = true
+        return () => {
+          conversationPanels.delete(open)
+          hasConversationPanel.value = conversationPanels.size > 0
+        }
+      },
+      /** Told before a conversation opens (the viewer shows its Comments tab). @returns {() => void} */
+      onOpenConversation(listener) {
+        conversationOpeners.add(listener)
+        return () => conversationOpeners.delete(listener)
+      },
+      /** The user wants to answer: select the annotation and open its conversation. @returns {boolean} false when no panel can show it. */
+      openConversation(id) {
+        if (destroyed || !conversationPanels.size || !findAnnotation(id)) return false
+        act('user', () => store.selectAnnotation(id))
+        for (const listener of [...conversationOpeners]) listener(id)
+        for (const open of [...conversationPanels]) open(id)
+        return true
+      },
       userDelete(id) {
         const annotation = findAnnotation(id)
         if (!annotation || isLocked(annotation)) return
@@ -1278,6 +1448,13 @@ export function createPdfAnnotator(options = {}) {
       getSelectedAnnotation: () => copyOrNull(store.selectedAnnotation.value),
       exportAnnotations: () => store.exportAnnotations(),
       isAnnotationLocked: isLocked,
+
+      // Conversations (any annotation can have replies; see "Replies" in annotationModel.js)
+      addReply: method(addReply),
+      updateReply: method(updateReply),
+      deleteReply: method(deleteReply),
+      resolve: method(resolve),
+      reopen: method(reopen),
 
       // Undo / redo (no hooks run; events carry meta.cause = 'undo' | 'redo')
       /** Go back one step. @returns {boolean} true if something changed. */

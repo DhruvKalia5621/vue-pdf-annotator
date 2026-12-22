@@ -33,6 +33,8 @@ Both get the same things.
 | `remove()` | Deletes it |
 | `close()` | Closes the menu and selects nothing |
 | `editNote()` | Opens our box to change the words of a comment, replacement or insertion |
+| `canReply` | The Comments tab (or a `<PdfComments>`) is there, and the user may answer |
+| `reply()` | Opens its conversation in the Comments tab, with the cursor in the reply field |
 
 ## Other buttons for each type
 
@@ -86,24 +88,18 @@ With `#selection-popover` nothing of our menu is left. This one shows who made t
 </PdfAnnotatorViewer>
 ```
 
-## Solved comments
+## A Reply button
 
-`custom` holds your own data, such as "solved":
+`reply()` opens the conversation in the Comments tab, with the cursor in the reply field:
 
 ```vue
-<template #selection-menu="{ annotation, locked, update, remove }">
-  <button
-    v-if="annotation.type === 'comment'"
-    :disabled="locked"
-    @click="update({ custom: { ...annotation.custom, solved: !annotation.custom.solved } })"
-  >
-    {{ annotation.custom.solved ? 'Open again' : 'Solved' }}
-  </button>
+<template #selection-menu="{ annotation, locked, canReply, reply, remove }">
+  <button v-if="canReply" @click="reply()">Reply ({{ annotation.replies.length }})</button>
   <button :disabled="locked" @click="remove()">Delete</button>
 </template>
 ```
 
-Replies are not built in. See [Comments](/guide/headless-comments#replies).
+`canReply` is `false` without a Comments tab (or `<PdfComments>`), in a read-only viewer and for a locked annotation. See [Comments and replies](/guide/comments).
 
 ## No menu
 

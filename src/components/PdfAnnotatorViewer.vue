@@ -14,7 +14,9 @@
           +-- PdfToolbar          page, zoom, layout, tools       (building block)
           +-- PdfSidebar          tabs: PdfThumbnails, PdfOutline (building blocks)
           +-- PdfPages            the pages, drawing, keys        (building block)
-          +-- PdfAnnotationList   annotation list                 (building block)
+          +-- right panel         tabs (see `panelTabs`):
+                PdfAnnotationList   annotation list                 (building block)
+                PdfComments         conversations and replies       (building block)
 
   The building blocks are exported too: developers can place them in their
   own layout around their own createPdfAnnotator() instance.
@@ -23,7 +25,7 @@
     #header-actions                       extra buttons in the header
     #toolbar="{ annotator, state }"        the whole toolbar
     #sidebar="{ annotator, state }"        the whole left panel
-    #annotation-panel="{ annotator, state }"  the whole right panel
+    #annotation-panel="{ annotator, state }"  the whole right panel (both tabs)
     #annotation-item="{ annotation, selected, locked, label, icon, snippet, select, remove }"
                                           one row of the annotation list
     #empty-annotations="{ readOnly }"     the list's "no annotations" message
@@ -38,21 +40,25 @@
     <PdfAnnotatorViewer ref="viewer" />   ->   viewer.value.instance.on('annotation-created', ...)
 -->
 <script setup>
-import { provide, ref, toRaw, watch } from 'vue'
+import { computed, provide, ref, toRaw, watch } from 'vue'
 import PdfHeader from './PdfHeader.vue'
 import PdfToolbar from './PdfToolbar.vue'
 import PdfStyleBar from './PdfStyleBar.vue'
 import PdfSidebar from './PdfSidebar.vue'
 import PdfPages from './PdfPages.vue'
 import PdfAnnotationList from './PdfAnnotationList.vue'
+import PdfComments from './PdfComments.vue'
 import { createPdfAnnotator, INTERNAL } from '../core/createPdfAnnotator.js'
 import { provideAnnotator, THEME_ROOT_KEY } from '../core/context.js'
 import { EVENTS } from '../core/events.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { isSameSource } from '../pdf/pdfSource.js'
-import { sanitizeList } from '../annotations/annotationModel.js'
+import { isConversation, sanitizeList } from '../annotations/annotationModel.js'
 import { LAYOUTS, DEFAULT_LAYOUT } from '../layouts.js'
 import { THEMES, ZOOM_DEFAULT } from '../constants.js'
+
+// The tabs the right panel can have (see the `panelTabs` prop).
+const PANEL_TABS = ['annotations', 'comments']
 
 // ----- Public props (the developer's "settings") -----
 const props = defineProps({
@@ -122,8 +128,17 @@ const props = defineProps({
   showSelectionMenu: { type: Boolean, default: true },
   // Whether the left panel (thumbnails / outline) starts open.
   defaultShowSidebar: { type: Boolean, default: true },
-  // Whether the right panel (annotations) starts open.
+  // Whether the right panel (annotations / comments) starts open.
   defaultShowAnnotationsSidebar: { type: Boolean, default: true },
+  // The tabs of the right panel, in this order; the first one is open at the start.
+  //   ['annotations', 'comments']   both (the default)
+  //   ['comments']                  only the comments and their replies
+  //   ['annotations']               only the list of annotations
+  panelTabs: {
+    type: Array,
+    default: () => ['annotations', 'comments'],
+    validator: (value) => value.length > 0 && value.every((tab) => ['annotations', 'comments'].includes(tab)),
+  },
   // Extra inline styles for the outer box, e.g. { height: '600px' }.
   layoutStyle: { type: Object, default: () => ({}) },
 })
@@ -222,6 +237,29 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
 const showSidebar = ref(props.defaultShowSidebar)
 const showAnnotations = ref(props.defaultShowAnnotationsSidebar)
 
+// The right panel's tabs: known names only, each once (a wrong value falls back to both).
+const panelTabs = computed(() => {
+  const tabs = [...new Set((props.panelTabs ?? []).filter((tab) => PANEL_TABS.includes(tab)))]
+  return tabs.length ? tabs : PANEL_TABS
+})
+const activeTab = ref(panelTabs.value[0])
+watch(panelTabs, (tabs) => {
+  if (!tabs.includes(activeTab.value)) activeTab.value = tabs[0]
+})
+const tabLabels = { annotations: 'Annotations', comments: 'Comments' }
+const openConversations = computed(() => annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).length)
+const tabCounts = computed(() => ({ annotations: annotations.value.length, comments: openConversations.value }))
+// The header button: named after the first tab, with its count.
+const panelName = computed(() => (panelTabs.value.length > 1 ? 'annotations' : tabLabels[panelTabs.value[0]].toLowerCase()))
+const panelBadge = computed(() => tabCounts.value[panelTabs.value[0]])
+
+// The Reply button on a page: show the Comments tab (its block then opens the conversation).
+internal.onOpenConversation(() => {
+  if (!panelTabs.value.includes('comments')) return
+  showAnnotations.value = true
+  activeTab.value = 'comments'
+})
+
 // ----- Public methods (template ref) -----
 // `instance` gives the full API. The shortcuts below are kept so existing code
 // (viewer.value.addAnnotation(...)) keeps working.
@@ -255,7 +293,8 @@ defineExpose({
       :title="title"
       :sidebar-open="showSidebar"
       :annotations-open="showAnnotations"
-      :annotation-count="annotations.length"
+      :annotation-count="panelBadge"
+      :panel-name="panelName"
       @toggle-sidebar="showSidebar = !showSidebar"
       @toggle-annotations="showAnnotations = !showAnnotations"
     >
@@ -296,12 +335,37 @@ defineExpose({
       <div v-if="$slots['annotation-panel']" v-show="showAnnotations" class="pdfpv-slot-panel pdfpv-slot-panel--right">
         <slot name="annotation-panel" :annotator="instance" :state="state" />
       </div>
-      <PdfAnnotationList v-else v-show="showAnnotations">
-        <template v-if="$slots['annotation-item']" #item="item"><slot name="annotation-item" v-bind="item" /></template>
-        <template v-if="$slots['empty-annotations']" #empty="{ readOnly }">
-          <slot name="empty-annotations" :read-only="readOnly" />
-        </template>
-      </PdfAnnotationList>
+      <aside
+        v-else
+        v-show="showAnnotations"
+        class="pdfpv-rightpanel"
+        :class="{ 'has-tabs': panelTabs.length > 1 }"
+        :aria-label="panelTabs.length > 1 ? 'Annotations and comments' : tabLabels[panelTabs[0]]"
+      >
+        <div v-if="panelTabs.length > 1" class="pdfpv-tabs" role="tablist">
+          <button
+            v-for="tab in panelTabs"
+            :key="tab"
+            type="button"
+            role="tab"
+            class="pdfpv-tab"
+            :class="{ 'is-active': activeTab === tab }"
+            :aria-selected="activeTab === tab"
+            :data-panel-tab="tab"
+            @click="activeTab = tab"
+          >
+            {{ tabLabels[tab] }} <span class="pdfpv-count">{{ tabCounts[tab] }}</span>
+          </button>
+        </div>
+        <!-- v-show (not v-if): switching tabs keeps scroll positions and a half-typed reply -->
+        <PdfAnnotationList v-if="panelTabs.includes('annotations')" v-show="activeTab === 'annotations'">
+          <template v-if="$slots['annotation-item']" #item="item"><slot name="annotation-item" v-bind="item" /></template>
+          <template v-if="$slots['empty-annotations']" #empty="{ readOnly }">
+            <slot name="empty-annotations" :read-only="readOnly" />
+          </template>
+        </PdfAnnotationList>
+        <PdfComments v-if="panelTabs.includes('comments')" v-show="activeTab === 'comments'" />
+      </aside>
     </div>
   </div>
 </template>

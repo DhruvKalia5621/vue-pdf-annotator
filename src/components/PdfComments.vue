@@ -1,0 +1,310 @@
+<!--
+  src/components/PdfComments.vue
+  BUILDING BLOCK: the conversations of an annotator instance. A conversation
+  is a comment pin (its note starts it) or any annotation with replies.
+
+    <PdfComments :annotator="annotator" style="height: 600px" />
+
+  Each card shows the first note, then the replies (name, time), and, on the
+  selected card, a field to answer. Resolve marks it done; the filter shows
+  Open, Resolved or All. Clicking a card selects the annotation and scrolls
+  the pages to it; selecting an annotation on a page brings its card into view.
+  The Reply button of the selection menu (on the pages) opens a card here.
+
+  All changes go through the instance (source 'user'): read-only, locks and
+  before-hooks apply. Only the author of a reply can change or delete it.
+
+  Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all')
+  Event:   select(annotation), after it was selected
+  Slots:   #empty="{ filter, readOnly }"   shown when no conversation matches
+-->
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import PdfIcon from './PdfIcon.vue'
+import PdfReplyBox from './PdfReplyBox.vue'
+import { INTERNAL } from '../core/createPdfAnnotator.js'
+import { useBlockTheme, useAnnotator } from '../core/context.js'
+import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation } from '../annotations/annotationModel.js'
+import { annotationSnippet } from '../utils/snippet.js'
+import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
+
+const FILTERS = ['open', 'resolved', 'all']
+
+const props = defineProps({
+  annotator: { type: Object, default: null },
+  theme: { type: String, default: 'light' },
+  // Which conversations show first: 'open' (not resolved), 'resolved' or 'all'.
+  defaultFilter: { type: String, default: 'open', validator: (value) => ['open', 'resolved', 'all'].includes(value) },
+})
+
+const emit = defineEmits(['select'])
+
+const annotator = useAnnotator(props.annotator, '<PdfComments>')
+const internal = annotator[INTERNAL]
+const state = annotator.state
+const themeAttrs = useBlockTheme(props)
+
+const { annotations, selectedId } = internal
+const readOnly = computed(() => state.readOnly)
+
+const filter = ref(props.defaultFilter)
+const filterLabels = { open: 'Open', resolved: 'Resolved', all: 'All' }
+
+/** The annotation the Reply button opened: shown even before it has a reply. */
+const draftFor = ref(null)
+
+const byPlace = (a, b) => a.pageNumber - b.pageNumber || a.geometry.y - b.geometry.y || a.geometry.x - b.geometry.x
+const conversations = computed(() => annotations.value.filter(isConversation))
+const counts = computed(() => {
+  const resolved = conversations.value.filter((annotation) => annotation.resolved).length
+  return { open: conversations.value.length - resolved, resolved, all: conversations.value.length }
+})
+
+const matches = (annotation) =>
+  filter.value === 'all' || (filter.value === 'resolved' ? Boolean(annotation.resolved) : !annotation.resolved)
+
+/** The cards: conversations that match the filter, plus the selected one and the one being answered. */
+const cards = computed(() =>
+  annotations.value
+    .filter((annotation) =>
+      isConversation(annotation)
+        ? matches(annotation) || annotation.id === selectedId.value || annotation.id === draftFor.value
+        : annotation.id === draftFor.value,
+    )
+    .sort(byPlace),
+)
+
+// ---------------------------------------------------------------------------
+// Times: "just now", "5 min ago", "3 h ago", then the date. Updated every minute.
+// ---------------------------------------------------------------------------
+const now = ref(Date.now())
+let clock = 0
+onMounted(() => (clock = setInterval(() => (now.value = Date.now()), 60_000)))
+onBeforeUnmount(() => clearInterval(clock))
+
+function timeAgo(iso) {
+  const minutes = Math.floor((now.value - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`
+  const date = new Date(iso)
+  const sameYear = date.getFullYear() === new Date(now.value).getFullYear()
+  return date.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { dateStyle: 'medium' })
+}
+const fullDate = (iso) => new Date(iso).toLocaleString()
+const edited = (reply) => Date.parse(reply.updatedAt) - Date.parse(reply.createdAt) > 1000
+
+const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
+
+// ---------------------------------------------------------------------------
+// Acting
+// ---------------------------------------------------------------------------
+const canReply = (annotation) => internal.canReply(annotation)
+const canEdit = (annotation, reply) => canReply(annotation) && internal.canEditReply(reply)
+
+/** A card was clicked: select the annotation and bring it into view. */
+function select(annotation) {
+  internal.act('user', () => annotator.scrollToAnnotation(annotation.id))
+  emit('select', annotator.getAnnotation(annotation.id))
+}
+
+/** The reply being changed: { annotationId, replyId } or null. */
+const editing = ref(null)
+const isEditing = (annotation, reply) => editing.value?.annotationId === annotation.id && editing.value?.replyId === reply.id
+
+function send(annotation, text) {
+  const result = internal.userAddReply(annotation.id, text)
+  if (draftFor.value === annotation.id) draftFor.value = null
+  return result
+}
+function saveEdit(annotation, reply, text) {
+  editing.value = null
+  internal.userUpdateReply(annotation.id, reply.id, text)
+}
+const removeReply = (annotation, reply) => internal.userDeleteReply(annotation.id, reply.id)
+const toggleResolved = (annotation) =>
+  annotation.resolved ? internal.userReopen(annotation.id) : internal.userResolve(annotation.id)
+
+// ---------------------------------------------------------------------------
+// Bringing a card into view
+// ---------------------------------------------------------------------------
+const listRef = ref(null)
+const replyBoxes = new Map()
+const setReplyBox = (id, box) => (box ? replyBoxes.set(id, box) : replyBoxes.delete(id))
+
+function cardElement(id) {
+  return listRef.value?.querySelector(`[data-conversation-id="${CSS.escape(id)}"]`) ?? null
+}
+
+/** Scroll the panel (not the page) so the card is visible. Nothing while the panel is hidden. */
+function reveal(id) {
+  const card = cardElement(id)
+  if (!card || !card.offsetParent) return
+  const body = card.closest('.pdfpv-annotations__body')
+  if (!body) return
+  const cardBox = card.getBoundingClientRect()
+  const bodyBox = body.getBoundingClientRect()
+  if (cardBox.top < bodyBox.top) body.scrollTop -= bodyBox.top - cardBox.top + 8
+  else if (cardBox.bottom > bodyBox.bottom) body.scrollTop += cardBox.bottom - bodyBox.bottom + 8
+}
+
+// Selected on a page: show its card.
+watch(selectedId, async (id) => {
+  if (draftFor.value && draftFor.value !== id) draftFor.value = null
+  if (!id) return
+  await nextTick()
+  reveal(id)
+})
+
+// The Reply button: show the card and put the cursor in its field.
+const forget = internal.addConversationPanel(async (id) => {
+  draftFor.value = id
+  await nextTick() // the viewer may have just shown this panel
+  await nextTick()
+  reveal(id)
+  replyBoxes.get(id)?.focus()
+})
+onBeforeUnmount(forget)
+</script>
+
+<template>
+  <aside class="pdfpv-annotations pdfpv-comments" v-bind="themeAttrs" aria-label="Comments">
+    <div class="pdfpv-annotations__header">
+      <h3 class="pdfpv-annotations__title">
+        Comments
+        <span class="pdfpv-count">{{ counts.open }}</span>
+      </h3>
+    </div>
+
+    <div class="pdfpv-comments__filters" role="group" aria-label="Show">
+      <button
+        v-for="option in FILTERS"
+        :key="option"
+        type="button"
+        class="pdfpv-comments__filter"
+        :aria-pressed="filter === option"
+        :data-filter="option"
+        @click="filter = option"
+      >
+        {{ filterLabels[option] }} <span>{{ counts[option] }}</span>
+      </button>
+    </div>
+
+    <div class="pdfpv-annotations__body">
+      <div v-if="!cards.length" class="pdfpv-empty">
+        <slot name="empty" :filter="filter" :read-only="readOnly">
+          <PdfIcon name="message" :size="28" />
+          <p class="pdfpv-empty__title">
+            {{ filter === 'resolved' ? 'No resolved comments' : filter === 'open' && counts.all ? 'All comments are resolved' : 'No comments yet' }}
+          </p>
+          <p v-if="filter !== 'resolved'" class="pdfpv-empty__hint">
+            {{ readOnly ? 'This document is read-only.' : 'Place a comment pin, or select an annotation and press Reply.' }}
+          </p>
+        </slot>
+      </div>
+
+      <ul v-else ref="listRef" class="pdfpv-threads">
+        <li
+          v-for="annotation in cards"
+          :key="annotation.id"
+          class="pdfpv-thread"
+          :class="{ 'is-selected': annotation.id === selectedId, 'is-resolved': annotation.resolved }"
+          :data-conversation-id="annotation.id"
+        >
+          <div class="pdfpv-thread__top">
+            <button
+              type="button"
+              class="pdfpv-thread__main"
+              :aria-current="annotation.id === selectedId ? 'true' : undefined"
+              data-thread-action="select"
+              @click="select(annotation)"
+            >
+              <span class="pdfpv-thread__line">
+                <span class="pdfpv-thread__icon" :style="{ color: annotation.appearance[MAIN_COLOR_KEY[annotation.type]] }">
+                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="14" />
+                </span>
+                <strong>{{ nameOf(annotation.author) }}</strong>
+                <span class="pdfpv-thread__meta" :title="fullDate(annotation.createdAt)">{{ timeAgo(annotation.createdAt) }}</span>
+              </span>
+              <span class="pdfpv-thread__where">
+                {{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}
+              </span>
+              <span v-if="annotationSnippet(annotation)" class="pdfpv-thread__text">{{ annotationSnippet(annotation) }}</span>
+              <span v-else-if="annotation.type === 'comment'" class="pdfpv-thread__text is-empty">No note</span>
+            </button>
+
+            <button
+              v-if="canReply(annotation)"
+              type="button"
+              class="pdfpv-iconbtn pdfpv-thread__resolve"
+              :class="{ 'is-on': annotation.resolved }"
+              :title="annotation.resolved ? 'Reopen' : 'Resolve'"
+              :aria-label="annotation.resolved ? 'Reopen' : 'Resolve'"
+              :aria-pressed="Boolean(annotation.resolved)"
+              data-thread-action="resolve"
+              @click="toggleResolved(annotation)"
+            >
+              <PdfIcon name="check" :size="16" />
+            </button>
+          </div>
+
+          <p v-if="annotation.resolved" class="pdfpv-thread__resolved" :title="fullDate(annotation.resolved.at)">
+            <PdfIcon name="check" :size="12" />
+            Resolved<template v-if="annotation.resolved.by"> by {{ nameOf(annotation.resolved.by) }}</template>
+          </p>
+
+          <ul v-if="annotation.replies.length" class="pdfpv-replies">
+            <li v-for="reply in annotation.replies" :key="reply.id" class="pdfpv-reply" :data-reply-id="reply.id">
+              <div class="pdfpv-reply__line">
+                <strong>{{ nameOf(reply.author) }}</strong>
+                <span class="pdfpv-thread__meta" :title="fullDate(reply.createdAt)">
+                  {{ timeAgo(reply.createdAt) }}<template v-if="edited(reply)"> · edited</template>
+                </span>
+                <span v-if="canEdit(annotation, reply) && !isEditing(annotation, reply)" class="pdfpv-reply__actions">
+                  <button
+                    type="button"
+                    class="pdfpv-iconbtn"
+                    title="Edit reply"
+                    aria-label="Edit reply"
+                    data-reply-action="edit"
+                    @click="editing = { annotationId: annotation.id, replyId: reply.id }"
+                  >
+                    <PdfIcon name="pen" :size="13" />
+                  </button>
+                  <button
+                    type="button"
+                    class="pdfpv-iconbtn"
+                    title="Delete reply"
+                    aria-label="Delete reply"
+                    data-reply-action="delete"
+                    @click="removeReply(annotation, reply)"
+                  >
+                    <PdfIcon name="trash" :size="13" />
+                  </button>
+                </span>
+              </div>
+              <PdfReplyBox
+                v-if="isEditing(annotation, reply)"
+                :text="reply.text"
+                label="Edit reply"
+                action="Save"
+                cancellable
+                autofocus
+                @save="saveEdit(annotation, reply, $event)"
+                @cancel="editing = null"
+              />
+              <p v-else class="pdfpv-reply__text">{{ reply.text }}</p>
+            </li>
+          </ul>
+
+          <PdfReplyBox
+            v-if="canReply(annotation) && (annotation.id === selectedId || annotation.id === draftFor)"
+            :ref="(box) => setReplyBox(annotation.id, box)"
+            :placeholder="annotation.replies.length || annotation.type === 'comment' ? 'Reply…' : 'Start a conversation…'"
+            @save="send(annotation, $event)"
+          />
+        </li>
+      </ul>
+    </div>
+  </aside>
+</template>

@@ -49,11 +49,12 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
 | `<PdfOutline>` | The table of contents of the PDF | `@select` |
 | `<PdfAnnotationList>` | All annotations, page by page | `@select` |
+| `<PdfComments>` | The conversations: replies, resolve, a filter. See [Comments and replies](/guide/comments). | `default-filter`, `@select` |
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 
 ::: tip Give them a height
-`<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>` and `<PdfAnnotationList>` fill their box and scroll inside it. Give them, or the element around them, a height.
+`<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>` and `<PdfComments>` fill their box and scroll inside it. Give them, or the element around them, a height.
 :::
 
 ## Add your own parts
@@ -98,6 +99,6 @@ const newVersion = createPdfAnnotator({ src: '/version-2.pdf' })
 
 ## Slots of the parts
 
-`<PdfPages>` has all the slots from [Slots on the pages](/guide/slots#slots-on-the-pages). `<PdfAnnotationList>` has `#item` (one row) and `#empty`.
+`<PdfPages>` has all the slots from [Slots on the pages](/guide/slots#slots-on-the-pages). `<PdfAnnotationList>` has `#item` (one row) and `#empty`. `<PdfComments>` has `#empty`.
 
 Do you want to build every part yourself, or work without Vue templates? Go on to [Headless](/guide/headless).

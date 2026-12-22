@@ -51,8 +51,8 @@ const r = await page.evaluate(async () => {
   const origWarn = console.warn
   console.warn = (...a) => warnings.push(a.join(' '))
   const created = await p.addAnnotation({ type: 'rectangle', pageNumber: 1, geometry: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 } })
-  out.newHasVersion = created.schemaVersion === 1 && Object.keys(created)[0] === 'schemaVersion'
-  out.exportHasVersion = p.exportAnnotations().every((a) => a.schemaVersion === 1)
+  out.newHasVersion = created.schemaVersion === 2 && Object.keys(created)[0] === 'schemaVersion'
+  out.exportHasVersion = p.exportAnnotations().every((a) => a.schemaVersion === 2)
 
   // version 0, flat
   const flat = await p.addAnnotation({ id: 'flat', type: 'rectangle', pageNumber: 1, x: 0.2, y: 0.3, width: 0.1, height: 0.1, color: '#00ff00', strokeWidth: 5 })
@@ -62,9 +62,9 @@ const r = await page.evaluate(async () => {
   out.flatAppearanceWins = flat2.appearance.strokeColor === '#0000ff' && flat2.appearance.fillColor === '#00ff00'
   // version 0, current shape without a number
   const nov = await p.addAnnotation({ id: 'nov', type: 'arrow', pageNumber: 1, geometry: { points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] } })
-  out.noVersionShape = nov?.schemaVersion === 1 && nov.geometry.points.length === 2
+  out.noVersionShape = nov?.schemaVersion === 2 && nov.geometry.points.length === 2
   // newer and invalid versions
-  out.newer = await p.addAnnotation({ schemaVersion: 2, type: 'rectangle', pageNumber: 1, geometry: { x: 0.1, y: 0.1, width: 0.1, height: 0.1 } })
+  out.newer = await p.addAnnotation({ schemaVersion: 3, type: 'rectangle', pageNumber: 1, geometry: { x: 0.1, y: 0.1, width: 0.1, height: 0.1 } })
   const before = p.state.annotations.length
   p.setAnnotations([
     ...p.exportAnnotations(),
@@ -75,7 +75,7 @@ const r = await page.evaluate(async () => {
   ])
   out.setDropsUnreadable = p.state.annotations.length === before && !p.getAnnotation('n1') && !p.getAnnotation('s1')
   out.newerWarnings = warnings.filter((w) => w.includes('schemaVersion 7')).length
-  out.newerWarning2 = warnings.some((w) => w.includes('schemaVersion 2') && w.includes('update vue-pdf-annotator'))
+  out.newerWarning2 = warnings.some((w) => w.includes('schemaVersion 3') && w.includes('update vue-pdf-annotator'))
   out.invalidWarnings = warnings.filter((w) => w.includes('invalid schemaVersion')).length
   console.warn = origWarn
 
@@ -87,10 +87,10 @@ const r = await page.evaluate(async () => {
 
   // patch + hook cannot change the version
   const patched = await p.updateAnnotation('flat', { geometry: { x: 0.5 } })
-  out.patchKeepsVersion = patched.schemaVersion === 1
+  out.patchKeepsVersion = patched.schemaVersion === 2
   p.addHook('before-update', (next) => { next.schemaVersion = 5 })
   const hooked = await p.updateAnnotation('flat', { geometry: { x: 0.6 } })
-  out.hookCannotChangeVersion = hooked?.schemaVersion === 1 && hooked.geometry.x === 0.6
+  out.hookCannotChangeVersion = hooked?.schemaVersion === 2 && hooked.geometry.x === 0.6
 
   p.destroy()
   return out
@@ -117,10 +117,10 @@ check('unknown -> load-failed', r.unit.unknown === 'load-failed')
 check('old MissingPDFException -> not-found', r.unit.legacyMissing === 'not-found')
 
 console.log('--- #5 schema version ---')
-check('SCHEMA_VERSION exported = 1', r.SCHEMA_VERSION === 1)
-check('new annotation: schemaVersion 1, first key', r.newHasVersion)
+check('SCHEMA_VERSION exported = 2', r.SCHEMA_VERSION === 2)
+check('new annotation: schemaVersion 2, first key', r.newHasVersion)
 check('exportAnnotations carries the version', r.exportHasVersion)
-check('version 0 flat format upgraded', r.flat && r.flat.v === 1 && r.flat.g.x === 0.2 && r.flat.g.width === 0.1 && r.flat.stroke === '#00ff00' && r.flat.fill === '#00ff00' && r.flat.w === 5 && !r.flat.hasTopX, r.flat)
+check('version 0 flat format upgraded', r.flat && r.flat.v === 2 && r.flat.g.x === 0.2 && r.flat.g.width === 0.1 && r.flat.stroke === '#00ff00' && r.flat.fill === '#00ff00' && r.flat.w === 5 && !r.flat.hasTopX, r.flat)
 check('version 0: explicit appearance wins over old color', r.flatAppearanceWins)
 check('version 0 in the current shape (no number) loads', r.noVersionShape)
 check('newer version refused by addAnnotation', r.newer === null)

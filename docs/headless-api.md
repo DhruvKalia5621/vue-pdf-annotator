@@ -130,6 +130,10 @@ Every listener gets `(payload, meta)`. **`meta.source`** says who caused the cha
 | `annotations-change` | the full list (read-only, do not modify) |
 | `history-change` | `{ canUndo, canRedo, undoCount, redoCount }`. See [Undo / redo](#undo--redo). |
 | `tool-style-change` | `{ type, appearance }`: the look of **new** annotations of a type changed. See [Styles](#styles-and-the-style-bar). |
+| `reply-added` · `reply-updated` | `{ annotation, reply }`. See [Comments](#comments). |
+| `reply-deleted` | `{ annotation, replyId }` |
+| `annotation-resolved` | `{ annotation, resolved }` (`resolved` is `{ by, at }`) |
+| `annotation-reopened` | `{ annotation }` |
 
 Changes made by undo / redo carry **`meta.cause`**: `'undo'` or `'redo'` (it is absent otherwise).
 
@@ -348,6 +352,7 @@ annotator.on('error', async ({ code }) => {
 | `getAnnotation(id)` · `getSelectedAnnotation()` | A copy, or `null` |
 | `exportAnnotations()` | Deep copies of all annotations, ready to save |
 | `isAnnotationLocked(idOrAnnotation)` | `true` if the **user** may not change it (read-only instance or locked annotation) |
+| `addReply(id, text)` · `updateReply(id, replyId, text)` · `deleteReply(id, replyId)` · `resolve(id)` · `reopen(id)` | The conversation of an annotation. See [Comments](#comments). |
 | `undo()` · `redo()` | `true` if something changed. See [Undo / redo](#undo--redo). |
 | `clearHistory()` | Forgets every undo step |
 | `setToolStyle(type, style \| null)` · `getToolStyle(type)` | The look of new annotations. See [Styles](#styles-and-the-style-bar). |
@@ -579,7 +584,7 @@ remove() // take the hook away again
 | Hook | First argument | Context (second argument) |
 | --- | --- | --- |
 | `before-create` | the new annotation (a copy, with its id) | `{ source, user }` |
-| `before-update` | the annotation **after** the change | `{ source, user, previous, patch }` |
+| `before-update` | the annotation **after** the change | `{ source, user, previous, patch, reply? }`. `reply` is `{ action, replyId? }` for a reply or resolve: `action` is `'add'`, `'update'`, `'delete'`, `'resolve'` or `'reopen'`. |
 | `before-delete` | the annotation (a copy) | `{ source, user }` |
 
 What a hook returns:
@@ -633,7 +638,7 @@ annotator.state.tools                          // ['select', 'highlight']
 
 ## Annotation types
 
-Every annotation is plain JSON: `{ schemaVersion, id, type, pageNumber, geometry, appearance, content?, author, createdAt, updatedAt, readOnly, custom }`.
+Every annotation is plain JSON: `{ schemaVersion, id, type, pageNumber, geometry, appearance, content?, author, createdAt, updatedAt, readOnly, custom, replies, resolved }`. `replies` is `[]` and `resolved` is `null` until someone answers or resolves (see [Comments](#comments)).
 All positions are **fractions of the page** (0 to 1), so they survive zoom, resize and layout changes. Every type has a bounding box `geometry: { x, y, width, height }`; some add more:
 
 | `type` | Extra `geometry` | `content` | `appearance` (defaults) |
@@ -770,26 +775,27 @@ If you replace `#text-selection-menu` but not `#text-insert-menu`, a click betwe
 
 ## Comments
 
-The library gives you **single comments**: a pin on the page with a short note. **Replies, Open/Resolved and notifications are not built in**: they belong to your app (your users, your server). Link them with `custom`:
+A comment is a pin on the page with a short note. **Any** annotation can also have a conversation: replies, and Open / Resolved. They are saved in the annotation (`replies`, `resolved`); the library sends nothing anywhere.
 
 ```js
-// Keep your own thread id on the pin
-annotator.addHook('before-create', async (annotation) => {
-  if (annotation.type !== 'comment') return
-  const thread = await api.createThread({ note: annotation.content.text })
-  annotation.custom.threadId = thread.id // saved with the pin
-})
+const reply = await annotator.addReply(id, 'Looks good') // author: the current user
+await annotator.updateReply(id, reply.id, 'Looks good to me')
+await annotator.deleteReply(id, reply.id)
+await annotator.resolve(id) // resolved: { by, at }
+await annotator.reopen(id) // resolved: null
 ```
 
-```vue
-<!-- Show YOUR thread next to the selected pin -->
-<PdfAnnotatorViewer>
-  <template #selection-popover="{ annotation, close, editNote }">
-    <MyThread v-if="annotation.type === 'comment'" :thread-id="annotation.custom.threadId" @close="close" />
-    <MyMenu v-else :annotation="annotation" />
-  </template>
-</PdfAnnotatorViewer>
-```
+| Method | Returns |
+| --- | --- |
+| `addReply(id, text)` | `Promise<Reply \| null>`: a copy of the stored reply; `null` for an unknown id, empty text, or a cancel |
+| `updateReply(id, replyId, text)` | `Promise<Reply \| null>`. Its author and `createdAt` stay; `updatedAt` changes |
+| `deleteReply(id, replyId)` | `Promise<boolean>` |
+| `resolve(id)` · `reopen(id)` | `Promise<Annotation \| null>`: `null` when it already was resolved / open |
+
+- A reply is `{ id, author, text, createdAt, updatedAt }`; `resolved` is `{ by, at }` or `null`.
+- They work like `updateAnnotation()`: `before-update` hooks run (with `context.reply`), each is **one undo step**, and `annotation-updated` fires before the reply event.
+- In the interface (the Comments tab, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
+- Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
 ```js
 // Your own comment list: click = go to the pin
@@ -911,7 +917,7 @@ import { PdfAnnotatorError, ERROR_CODES } from 'vue-pdf-annotator'
 
 ## Saved data and versions
 
-Every annotation carries **`schemaVersion`** (today `1`, exported as `SCHEMA_VERSION`). Save annotations exactly as you get them, one by one or as a list, and give them back later: the library reads the version and handles the rest.
+Every annotation carries **`schemaVersion`** (today `2`, exported as `SCHEMA_VERSION`; version 2 added `replies` and `resolved`). Save annotations exactly as you get them, one by one or as a list, and give them back later: the library reads the version and handles the rest.
 
 | Loaded data | What happens |
 | --- | --- |

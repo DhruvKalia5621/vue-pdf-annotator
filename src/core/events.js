@@ -31,6 +31,15 @@
 //   history-change        { canUndo, canRedo,          the undo / redo history changed (a new step,
 //                           undoCount, redoCount }     undo, redo, or it was cleared)
 //   tool-style-change     { type, appearance }         the look of NEW annotations of a type changed
+//   reply-added           { annotation, reply }        a reply was added to an annotation's conversation
+//   reply-updated         { annotation, reply }        a reply's text was changed
+//   reply-deleted         { annotation, replyId }      a reply was removed
+//   annotation-resolved   { annotation, resolved }     the conversation was marked done ({ by, at })
+//   annotation-reopened   { annotation }               the conversation was opened again
+//
+// A reply change is also an annotation change: `annotation-updated` fires first,
+// then the reply event (the `annotation` in both is the result). Undo / redo of a
+// reply change fires only `annotation-updated`.
 //
 // Per-item events (created / updated / deleted) fire for every single change,
 // including clearAnnotations() (one `annotation-deleted` per item).
@@ -54,6 +63,11 @@ export const EVENTS = Object.freeze([
   'annotations-change',
   'history-change',
   'tool-style-change',
+  'reply-added',
+  'reply-updated',
+  'reply-deleted',
+  'annotation-resolved',
+  'annotation-reopened',
 ])
 
 /**

@@ -14,7 +14,7 @@
   Event:   select(annotation), after it was selected
 
   Slots (all optional):
-    #item="{ annotation, selected, locked, label, icon, snippet, select, remove }"
+    #item="{ annotation, selected, locked, label, icon, snippet, replyCount, select, remove }"
         The content of ONE row (the <li> around it, with its "selected" style,
         stays ours). `annotation` is read-only; call select() / remove() to act.
     #empty="{ readOnly }"
@@ -27,6 +27,7 @@ import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { ANNOTATION_LABELS, ANNOTATION_ICONS } from '../annotations/annotationModel.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
+import { annotationSnippet } from '../utils/snippet.js'
 
 const props = defineProps({
   annotator: { type: Object, default: null },
@@ -48,18 +49,7 @@ const readOnly = computed(() => state.readOnly)
 // We sort a COPY: the instance's list must never be changed.
 const sortedAnnotations = computed(() => [...annotations.value].sort((a, b) => a.pageNumber - b.pageNumber))
 
-/** What the annotation says, if anything: the typed text or note, the marked words in quotes, or the correction. */
-function snippet(annotation) {
-  if (annotation.type === 'replace') return `“${annotation.content.quote}” → “${annotation.content.text}”`
-  if (annotation.type === 'insert') {
-    const { text, before, after } = annotation.content
-    if (before) return `“${text}” after “${before}”`
-    return after ? `“${text}” before “${after}”` : `“${text}”`
-  }
-  if (annotation.type === 'text' || annotation.type === 'comment') return annotation.content?.text ?? ''
-  if (['highlight', 'underline', 'strikeout'].includes(annotation.type) && annotation.content?.quote) return `“${annotation.content.quote}”`
-  return ''
-}
+const snippet = annotationSnippet
 
 /** Locked for the user: the instance is read-only, or this annotation is. */
 const isLocked = (annotation) => annotator.isAnnotationLocked(annotation)
@@ -81,6 +71,7 @@ function itemProps(annotation) {
     label: ANNOTATION_LABELS[annotation.type],
     icon: ANNOTATION_ICONS[annotation.type],
     snippet: snippet(annotation),
+    replyCount: annotation.replies.length,
     select: () => select(annotation),
     remove: () => remove(annotation.id),
   }
@@ -129,6 +120,10 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
                 <strong>{{ ANNOTATION_LABELS[annotation.type] }}</strong>
                 <span>Page {{ annotation.pageNumber }}<template v-if="annotation.author?.name"> · {{ annotation.author.name }}</template></span>
                 <span v-if="snippet(annotation)" class="pdfpv-annot-item__snippet" :title="snippet(annotation)">{{ snippet(annotation) }}</span>
+                <span v-if="annotation.replies.length" class="pdfpv-annot-item__replies" data-reply-count>
+                  <PdfIcon name="message" :size="12" />
+                  {{ annotation.replies.length === 1 ? '1 reply' : `${annotation.replies.length} replies` }}<template v-if="annotation.resolved"> · resolved</template>
+                </span>
               </span>
             </button>
 

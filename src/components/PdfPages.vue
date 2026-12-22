@@ -20,7 +20,7 @@
                               when it failed (passwordCancelled: the password
                               question was cancelled; retryPassword() asks again)
     #empty                    when no PDF is given
-    #selection-menu="{ annotation, locked, readOnly, placement, update, preview, remove, close, editNote }"
+    #selection-menu="{ annotation, locked, readOnly, placement, update, preview, remove, close, editNote, canReply, reply }"
                               the buttons of the floating menu next to the
                               selected annotation (our box stays around them)
     #selection-popover="{ ...same }"
@@ -565,6 +565,9 @@ const menuProps = computed(() => {
     remove: () => internal.userDelete(id),
     close: () => internal.userSelect(null),
     editNote: () => editNote(id),
+    // Answer in its conversation: needs a comments panel (<PdfComments>) on the screen.
+    canReply: internal.hasConversationPanel.value && internal.canReply(annotation),
+    reply: () => (internal.canReply(annotator.getAnnotation(id)) ? internal.openConversation(id) : false),
   }
 })
 
@@ -688,6 +691,8 @@ defineExpose({
               :remove="menuProps.remove"
               :preview="menuProps.preview"
               :edit-note="menuProps.editNote"
+              :can-reply="menuProps.canReply"
+              :reply="menuProps.reply"
             />
           </slot>
         </div>

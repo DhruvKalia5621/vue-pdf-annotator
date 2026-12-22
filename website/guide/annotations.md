@@ -8,7 +8,7 @@ Each annotation is plain JSON, so you can store it in any database:
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "ann_1",
   "type": "rectangle",
   "pageNumber": 1,
@@ -24,13 +24,16 @@ Each annotation is plain JSON, so you can store it in any database:
   "createdAt": "2026-12-19T10:00:00.000Z",
   "updatedAt": "2026-12-19T10:00:00.000Z",
   "readOnly": false,
-  "custom": {}
+  "custom": {},
+  "replies": [],
+  "resolved": null
 }
 ```
 
 - **`geometry`** is in fractions of the page: `x: 0.5` is the middle. It stays right at every zoom.
 - **`content`** holds the words of text boxes, comments and text marks. Shapes don't have it.
 - **`custom`** is for your own data. The library saves it and never changes it.
+- **`replies`** and **`resolved`** are the conversation about it. See [Comments and replies](/guide/comments).
 
 ## Complete example: load, draw, save
 
@@ -202,13 +205,7 @@ The library keeps 100 steps. Replacing the whole list, with `setAnnotations()` o
 
 ## Comments and replies
 
-A comment is one pin with one note. Replies and "resolved" are not built in, because they belong to your users and your server. Keep the id of your own conversation in `custom`:
-
-```js
-annotator.updateAnnotation(id, { custom: { threadId: 'thread-9' } })
-```
-
-`custom` is replaced as a whole, so include everything you want to keep.
+Replies are saved in the annotation, in `replies`, and Open / Resolved in `resolved`. So the same save code keeps them. See [Comments and replies](/guide/comments).
 
 ## Newer versions of the library
 

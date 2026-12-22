@@ -96,6 +96,7 @@ export default defineConfig({
           { text: 'Opening PDFs', link: '/guide/opening-pdfs' },
           { text: 'Large PDFs', link: '/guide/large-pdfs' },
           { text: 'Tools and styles', link: '/guide/tools' },
+          { text: 'Comments and replies', link: '/guide/comments' },
           { text: 'Themes and page layouts', link: '/guide/themes-and-layouts' },
           { text: 'Saving annotations', link: '/guide/annotations' },
           { text: 'Events and hooks', link: '/guide/events-and-hooks' },

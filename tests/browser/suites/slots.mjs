@@ -44,7 +44,7 @@ check('#toolbar replaces the built-in toolbar', (await page.$$('.pdfpv-toolbar')
 check('#toolbar gets live state', (await page.$eval('.my-page', (e) => e.textContent)) === 'p1/5', await page.$eval('.my-page', (e) => e.textContent))
 await page.click('.my-arrow'); await wait(100)
 check('#toolbar gets the instance (setTool works)', (await page.evaluate(`${P}.state.activeTool`)) === 'arrow')
-check('other parts kept (sidebar, pages, list)', (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-pages')).length === 1 && (await page.$$('.pdfpv-annotations')).length === 1)
+check('other parts kept (sidebar, pages, list, comments)', (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-pages')).length === 1 && (await page.$$('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')).length === 1 && (await page.$$('.pdfpv-rightpanel > .pdfpv-comments')).length === 1)
 
 // ---- 2. annotation-item + empty-annotations ----
 await page.evaluate(() => {
@@ -118,7 +118,7 @@ check('header toggles hide the slotted panels', hidden.every((d) => d === 'none'
 
 // ---- 5. no slots: all defaults ----
 await page.evaluate(() => window.__mount({})); await wait(1200)
-check('without slots: built-in toolbar, sidebar, list', (await page.$$('.pdfpv-toolbar')).length === 1 && (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-annotations .pdfpv-empty__title')).length === 1)
+check('without slots: built-in toolbar, sidebar, list, comments', (await page.$$('.pdfpv-toolbar')).length === 1 && (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-annotations:not(.pdfpv-comments) .pdfpv-empty__title')).length === 1 && (await page.$$('.pdfpv-comments')).length === 1)
 check('without slots: no slot wrappers', (await page.$$('.pdfpv-slot-panel')).length === 0)
 
 check('no console errors / warnings', problems.length === 0, problems.join('\n'))
