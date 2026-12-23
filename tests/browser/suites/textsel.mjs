@@ -60,7 +60,8 @@ s = await page.evaluate(() => ({ cls: document.querySelector('.pdfpv-text-layer'
 check('text layer in select mode; style bar: "New text marks" with 3 colors + reset', s.cls && s.title === 'New text marks' && ['highlight', 'underline', 'strikeout', 'reset'].every((k) => s.pickers.includes(k)), s)
 
 // ----- Select words: menu above, nothing created -----
-let sel = await selectSpan(1, 0)
+// (A line with room above it: the heading's top is under the floating style bar, see "Menu flips below".)
+let sel = await selectSpan(1, 4)
 s = await menu()
 let l = await list()
 check('selecting words: nothing created, selection kept as blue boxes', l.length === 0 && s.pending >= 1 && (await page.evaluate(() => document.getSelection().isCollapsed)), { l, pending: s.pending })
@@ -129,12 +130,18 @@ check('empty space shows a normal cursor (not the drawing crosshair)', s === 'de
 
 // ----- Menu flips below near the top -----
 const s2 = await span(2, 0)
-await page.evaluate((y) => { const sc = document.querySelector('.pdfpv-scroll'); sc.scrollTop += y - sc.getBoundingClientRect().top - 12 }, s2.y)
+// Just under the top of the free area: under the floating style bar (shown for the Select text tool).
+await page.evaluate((y) => {
+  const sc = document.querySelector('.pdfpv-scroll')
+  const bar = document.querySelector('.pdfpv__floatbar .pdfpv-stylebar')?.getBoundingClientRect()
+  sc.scrollTop += y - (bar ? bar.bottom : sc.getBoundingClientRect().top) - 12
+}, s2.y)
 await wait(300)
 await selectSpan(2, 0)
 s = await menu()
 const s2b = await span(2, 0)
-check('no room above: menu goes below the words', s.shown && s.placement === 'below' && s.rect.top >= s2b.y + s2b.h - 1, { s, s2b })
+const barBottom = await page.evaluate(() => document.querySelector('.pdfpv__floatbar .pdfpv-stylebar')?.getBoundingClientRect().bottom ?? 0)
+check('no room above (the floating style bar is there): menu goes below the words', s.shown && s.placement === 'below' && s.rect.top >= s2b.y + s2b.h - 1 && barBottom > 0, { s, s2b, barBottom })
 await page.keyboard.press('Escape'); await wait()
 
 // ----- Tool change closes it -----

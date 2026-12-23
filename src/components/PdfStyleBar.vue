@@ -11,8 +11,11 @@
                                   (annotator.setToolStyle; not an undo step)
     the Select text tool       -> the colors of the next highlight, underline,
                                   strikeout, replacement and insertion
-    neither                    -> a short hint
+    neither                    -> a short hint (with `floating`: nothing at all)
   In a read-only instance it shows nothing to change.
+
+  `floating`: the full viewer shows it as a small bar over the top of the pages,
+  only while there is something to style (so the pages never move).
 
   Each type gets only the controls that make sense for it (STYLE_CONTROLS in
   annotations/styleControls.js, shared with the selection menu).
@@ -45,6 +48,8 @@ const props = defineProps({
   theme: { type: String, default: 'light' },
   // The colors offered (any CSS colors). A custom color can always be picked too.
   colors: { type: Array, default: () => DEFAULT_COLORS },
+  // A small floating bar, shown only while there is something to style (no hint).
+  floating: { type: Boolean, default: false },
 })
 
 const annotator = useAnnotator(props.annotator, '<PdfStyleBar>')
@@ -120,7 +125,14 @@ function withCurrent(values, current) {
 </script>
 
 <template>
-  <div class="pdfpv-stylebar" v-bind="themeAttrs" role="toolbar" aria-label="Annotation style">
+  <div
+    v-if="!floating || target"
+    class="pdfpv-stylebar"
+    :class="{ 'is-floating': floating }"
+    v-bind="themeAttrs"
+    role="toolbar"
+    aria-label="Annotation style"
+  >
     <template v-if="target">
       <span class="pdfpv-stylebar__title" data-style-title>
         {{ title }}

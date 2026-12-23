@@ -18,8 +18,9 @@ await run(async (p) => {
   window.__ev = []; p.on('*', (n, payload, m) => window.__ev.push({ n, payload, source: m.source }))
 })
 await wait()
-let s = await page.evaluate(() => ({ bar: !!document.querySelector('.pdfpv-stylebar'), hint: document.querySelector('.pdfpv-stylebar__hint')?.textContent.trim() }))
-check('style bar shown with a hint when nothing is selected', s.bar && /Select an annotation/.test(s.hint ?? ''), s)
+// In the full viewer the style bar floats over the pages, and only when there is something to style.
+let s = await page.evaluate(() => ({ bar: !!document.querySelector('.pdfpv-stylebar'), hint: !!document.querySelector('.pdfpv-stylebar__hint') }))
+check('no style bar (and no hint) when nothing is selected', !s.bar && !s.hint, s)
 
 // ----- Tool style: pick rectangle tool, choose blue line -----
 await run((p) => p.setTool('rectangle'))

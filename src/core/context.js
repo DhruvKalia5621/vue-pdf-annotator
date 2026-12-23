@@ -30,6 +30,13 @@ export const ANNOTATOR_KEY = Symbol('pdfpv-annotator')
  */
 export const THEME_ROOT_KEY = Symbol('pdfpv-theme-root')
 
+/**
+ * Set by <PdfAnnotatorViewer>: a ref with how many px at the top of the pages
+ * its floating style bar covers (0 when it is not shown). <PdfPages> keeps its
+ * menus out of that strip, so they never hide behind the bar.
+ */
+export const TOP_INSET_KEY = Symbol('pdfpv-top-inset')
+
 const isInstance = (value) => Boolean(value && typeof value === 'object' && value[INTERNAL])
 
 /**

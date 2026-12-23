@@ -59,7 +59,7 @@
   created last.
 -->
 <script setup>
-import { computed, onBeforeUnmount, provide, reactive, readonly, ref, shallowRef, useSlots, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, provide, reactive, readonly, ref, shallowRef, useSlots, watch } from 'vue'
 import PdfScrollView from './PdfScrollView.vue'
 import PdfSelectionMenu from './PdfSelectionMenu.vue'
 import PdfCommentEditor from './PdfCommentEditor.vue'
@@ -70,7 +70,7 @@ import { unionBounds } from '../annotations/geometry.js'
 import { NOTE_TYPES } from '../annotations/annotationModel.js'
 import { DEFAULT_COLORS } from '../constants.js'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
-import { useBlockTheme, useAnnotator } from '../core/context.js'
+import { useBlockTheme, useAnnotator, TOP_INSET_KEY } from '../core/context.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 
@@ -492,6 +492,8 @@ function onPointerDown() {
 const busyPages = reactive(new Set())
 const MENU_GAP = 12 // px between the annotation (and its handles) and the menu
 const EDGE = 8 // px kept free at the edges of the visible area
+// Inside the full viewer: the px at the top covered by its floating style bar.
+const topInset = inject(TOP_INSET_KEY, ref(0))
 
 /** What the floating box sits next to: what is being typed, else the selected words / spot, else the selected annotation. */
 function anchorTarget() {
@@ -608,7 +610,9 @@ const noteBox = computed(() => {
 const menuPlacement = computed(() => {
   const input = placementInput.value
   if (!input) return null
-  const { anchor, area } = input
+  const { anchor } = input
+  // The strip under the viewer's floating style bar is not free.
+  const area = { ...input.area, top: Math.min(input.area.top + topInset.value, input.area.bottom) }
   const { width, height } = menuSize.value
   const below = anchor.bottom + MENU_GAP
   const above = anchor.top - MENU_GAP - height

@@ -5,7 +5,7 @@ aside: false
 
 # Themes and page layouts
 
-Choose a theme and a layout here. The layout buttons in the toolbar change the same setting.
+Choose a theme and a layout here. The layout menu in the toolbar changes the same setting.
 
 [Open full screen in a new tab](/demo/themes-and-layouts){.full-screen target="_blank"}
 
@@ -76,6 +76,7 @@ Use `[data-theme='dark']` or `[data-theme='amber']` to change another theme.
 | `--pdfpv-accent-soft` | A light version of the main colour |
 | `--pdfpv-error` | Error messages |
 | `--pdfpv-success`, `--pdfpv-success-soft` | Resolved comments: the text and its light background |
+| `--pdfpv-page-shadow` | The shadow under each page (a CSS `box-shadow`) |
 
 ### With building blocks
 

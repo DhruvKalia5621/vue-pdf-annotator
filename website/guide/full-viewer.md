@@ -59,7 +59,7 @@ import 'vue-pdf-annotator/style.css'
 | `tools` | all | Which tools to offer, and in which order. See [Tools and styles](/guide/tools). |
 | `tool-styles` | `null` | The starting look of new annotations, per type |
 | `colors` | built-in palette | The colours the user can choose from |
-| `show-style-bar` | `true` | The bar with colours, widths and fonts |
+| `show-style-bar` | `true` | The bar with colours, widths and fonts. See [The style bar](#the-style-bar). |
 | `show-selection-menu` | `true` | The small menu next to a selected annotation |
 | `comment-after-draw` | `true` | Ask for a comment right after each shape. `'required'`: no shape without a comment. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
 | `keep-tool` | `false` | `true`: a tool stays on after drawing, so the user can draw several in a row. See [One drawing at a time](#one-drawing-at-a-time). |
@@ -111,6 +111,29 @@ All methods are in the [API](/api#methods).
 ## Change the colours of the interface
 
 Choose a theme, or set your own colours with CSS. See [Themes and page layouts](/guide/themes-and-layouts).
+
+## The toolbar and the style bar
+
+| Part | Where | What it has |
+| --- | --- | --- |
+| Toolbar, left | Page and zoom | Previous / next page, the page number, − and +, and a zoom menu |
+| Toolbar, middle | The tools | One button per tool |
+| Toolbar, right | Layout and history | A menu with the four page layouts, then undo and redo |
+| Style bar | Over the top of the pages | Colours, widths and fonts |
+
+### The style bar
+
+The style bar floats over the top of the pages. It shows only when there is something to style:
+
+| The user… | The style bar |
+| --- | --- |
+| Selects an annotation | Shows, for that annotation |
+| Picks a drawing tool | Shows, for the next drawing of that tool |
+| Has nothing selected, with Select | Is not there |
+
+The pages never move when it comes or goes, and the menus on the pages open where the bar does not cover them. It is not shown while the viewer is read-only.
+
+The two menus work with the keyboard too: Enter, Space or the arrow keys open them, the arrows choose, and Esc closes them.
 
 ## One drawing at a time
 

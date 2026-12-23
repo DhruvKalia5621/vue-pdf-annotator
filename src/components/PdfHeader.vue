@@ -16,6 +16,8 @@ defineProps({
   annotationCount: { type: Number, default: 0 },
   // What the right panel shows, for the button's name: 'annotations' or 'comments'.
   panelName: { type: String, default: 'annotations' },
+  // The number of pages, shown after the title ("· 5 pages"); 0 = not shown.
+  pageCount: { type: Number, default: 0 },
 })
 
 defineEmits(['toggle-sidebar', 'toggle-annotations'])
@@ -34,7 +36,10 @@ defineEmits(['toggle-sidebar', 'toggle-annotations'])
       <PdfIcon name="panel-left" />
     </button>
 
-    <h2 class="pdfpv-header__title" :title="title">{{ title }}</h2>
+    <div class="pdfpv-header__name">
+      <h2 class="pdfpv-header__title" :title="title">{{ title }}</h2>
+      <span v-if="pageCount" class="pdfpv-header__meta">{{ title ? '· ' : '' }}{{ pageCount === 1 ? '1 page' : `${pageCount} pages` }}</span>
+    </div>
 
     <!-- Developers can put their own buttons here: <template #header-actions> -->
     <div class="pdfpv-header__actions">

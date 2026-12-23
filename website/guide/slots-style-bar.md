@@ -4,7 +4,7 @@ The style bar changes colours, lines and fonts. Replace it with your own using `
 
 | Slot | What it replaces | What you get |
 | --- | --- | --- |
-| `#style-bar` | The bar under the toolbar | `annotator`, `state` |
+| `#style-bar` | The bar that floats over the top of the pages | `annotator`, `state` |
 
 ## You may not need the slot
 
@@ -42,8 +42,11 @@ function setColor(annotator, color) {
 <template>
   <div style="height: 700px">
     <PdfAnnotatorViewer src="/my-file.pdf">
-      <template #style-bar="{ annotator }">
-        <div style="display: flex; gap: 8px; padding: 8px">
+      <template #style-bar="{ annotator, state }">
+        <div
+          v-if="state.selectedAnnotation || state.activeTool !== 'select'"
+          style="display: flex; gap: 8px; padding: 8px; background: white; border-radius: 10px"
+        >
           <button
             v-for="color in colors"
             :key="color"
@@ -113,6 +116,8 @@ What each one means is in [Appearance](/guide/headless-appearance#what-each-sett
 ## Good to know
 
 - The slot is not shown when the viewer is read-only.
+- Your bar floats over the top of the pages, in the middle, and the pages do not move for it. Give it a background, as the page is behind it.
+- Your bar is always there. Ours hides when there is nothing to style: use `v-if`, as in the first example, to do the same.
 - Check `isAnnotationLocked()` as in the first example. Your code is not stopped by a lock.
 - Each `updateAnnotation()` is one undo step. With a slider, save on `@change` and not on `@input`.
 - The menu next to a selected annotation has its own colours and sliders. See [Menus for annotations](/guide/slots-annotation-menus).

@@ -1372,6 +1372,12 @@ export declare const PdfToolbar: ComponentType<BlockProps, {}>
 export interface PdfStyleBarProps extends BlockProps {
   /** The colors offered (any CSS colors). A custom color can always be picked too. */
   colors?: string[]
+  /**
+   * A small floating bar (as the full viewer shows it over the pages), shown
+   * only while there is something to style: no hint when there is not.
+   * Default false.
+   */
+  floating?: boolean
 }
 
 /**

@@ -13,6 +13,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
+import PdfMenu from './PdfMenu.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { LAYOUTS } from '../layouts.js'
@@ -36,7 +37,7 @@ const canZoomIn = computed(() => state.canZoomIn)
 const canZoomOut = computed(() => state.canZoomOut)
 const zoomOptions = internal.zoomOptions
 const zoomValue = internal.zoomSelectValue
-const layoutOptions = LAYOUTS
+const layoutOptions = LAYOUTS.map(({ id, label, icon }) => ({ value: id, label, icon }))
 const layoutValue = computed(() => state.layoutMode)
 // The instance decides which tools are offered, and in which order (the `tools` option / setTools()).
 const tools = computed(() => state.tools.map((id) => TOOLS.find((tool) => tool.id === id)).filter(Boolean))
@@ -98,150 +99,138 @@ const keepTool = (tool) => tool.id !== 'select' && actions.setTool(tool.id, { ke
 
 <template>
   <div class="pdfpv-toolbar" v-bind="themeAttrs" role="toolbar" aria-label="PDF controls">
-    <!-- Page navigation -->
-    <div class="pdfpv-toolbar__group">
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Previous page"
-        aria-label="Previous page"
-        :disabled="disabled || !canGoPrev"
-        @click="actions.prev()"
-      >
-        <PdfIcon name="chevron-up" />
-      </button>
+    <!-- Left: the page and the zoom -->
+    <div class="pdfpv-toolbar__area pdfpv-toolbar__area--start">
+      <div class="pdfpv-toolbar__group">
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Previous page"
+          aria-label="Previous page"
+          :disabled="disabled || !canGoPrev"
+          @click="actions.prev()"
+        >
+          <PdfIcon name="chevron-up" />
+        </button>
 
-      <input
-        v-model="pageDraft"
-        class="pdfpv-toolbar__page-input"
-        type="number"
-        min="1"
-        :max="totalPages"
-        aria-label="Page number"
+        <input
+          v-model="pageDraft"
+          class="pdfpv-toolbar__page-input"
+          type="number"
+          min="1"
+          :max="totalPages"
+          aria-label="Page number"
+          :disabled="disabled"
+          @change="commitPage"
+          @keydown.enter="commitPage"
+        />
+        <span class="pdfpv-toolbar__text">/ {{ totalPages }}</span>
+
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Next page"
+          aria-label="Next page"
+          :disabled="disabled || !canGoNext"
+          @click="actions.next()"
+        >
+          <PdfIcon name="chevron-down" />
+        </button>
+      </div>
+
+      <div class="pdfpv-toolbar__group">
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Zoom out"
+          aria-label="Zoom out"
+          :disabled="disabled || !canZoomOut"
+          @click="actions.zoomOut()"
+        >
+          <PdfIcon name="minus" />
+        </button>
+
+        <PdfMenu
+          class="pdfpv-toolbar__zoom"
+          label="Zoom level"
+          :options="zoomOptions"
+          :value="zoomValue"
+          :disabled="disabled"
+          @select="actions.setZoom"
+        />
+
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Zoom in"
+          aria-label="Zoom in"
+          :disabled="disabled || !canZoomIn"
+          @click="actions.zoomIn()"
+        >
+          <PdfIcon name="plus" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Middle: the annotation tools the instance offers (state.tools), in that order -->
+    <div class="pdfpv-toolbar__area pdfpv-toolbar__area--center">
+      <div v-if="tools.length" class="pdfpv-toolbar__group pdfpv-toolbar__tools" role="group" aria-label="Annotation tools">
+        <button
+          v-for="tool in tools"
+          :key="tool.id"
+          type="button"
+          class="pdfpv-iconbtn pdfpv-tool"
+          :class="{ 'is-active': tool.id === activeTool, 'is-kept': tool.id === activeTool && state.toolKept }"
+          :title="toolTitle(tool)"
+          :aria-label="tool.label"
+          :aria-pressed="tool.id === activeTool"
+          :disabled="isToolDisabled(tool)"
+          :data-tool="tool.id"
+          @click="actions.setTool(tool.id)"
+          @dblclick="keepTool(tool)"
+        >
+          <PdfIcon :name="tool.icon" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: the page layout (one button with a list: see src/layouts.js), undo and redo -->
+    <div class="pdfpv-toolbar__area pdfpv-toolbar__area--end">
+      <PdfMenu
+        class="pdfpv-toolbar__layout"
+        label="Page layout"
+        icon-only
+        align="end"
+        :options="layoutOptions"
+        :value="layoutValue"
         :disabled="disabled"
-        @change="commitPage"
-        @keydown.enter="commitPage"
+        @select="actions.setLayoutMode"
       />
-      <span class="pdfpv-toolbar__text">/ {{ totalPages }}</span>
 
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Next page"
-        aria-label="Next page"
-        :disabled="disabled || !canGoNext"
-        @click="actions.next()"
-      >
-        <PdfIcon name="chevron-down" />
-      </button>
-    </div>
-
-    <span class="pdfpv-toolbar__divider" />
-
-    <!-- Zoom -->
-    <div class="pdfpv-toolbar__group">
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Zoom out"
-        aria-label="Zoom out"
-        :disabled="disabled || !canZoomOut"
-        @click="actions.zoomOut()"
-      >
-        <PdfIcon name="minus" />
-      </button>
-
-      <select
-        class="pdfpv-toolbar__select"
-        aria-label="Zoom level"
-        :value="zoomValue"
-        :disabled="disabled"
-        @change="actions.setZoom($event.target.value)"
-      >
-        <option v-for="option in zoomOptions" :key="option.value" :value="option.value">
-          {{ option.label }}
-        </option>
-      </select>
-
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Zoom in"
-        aria-label="Zoom in"
-        :disabled="disabled || !canZoomIn"
-        @click="actions.zoomIn()"
-      >
-        <PdfIcon name="plus" />
-      </button>
-    </div>
-
-    <span class="pdfpv-toolbar__divider" />
-
-    <!-- Page layout: one button per entry in src/layouts.js -->
-    <div class="pdfpv-toolbar__group" role="group" aria-label="Page layout">
-      <button
-        v-for="layout in layoutOptions"
-        :key="layout.id"
-        type="button"
-        class="pdfpv-iconbtn"
-        :title="layout.label"
-        :aria-label="layout.label"
-        :aria-pressed="layout.id === layoutValue"
-        :disabled="disabled"
-        @click="actions.setLayoutMode(layout.id)"
-      >
-        <PdfIcon :name="layout.icon" />
-      </button>
-    </div>
-
-    <span class="pdfpv-toolbar__divider" />
-
-    <!-- Undo / redo -->
-    <div class="pdfpv-toolbar__group" role="group" aria-label="History">
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Undo (Ctrl+Z)"
-        aria-label="Undo"
-        data-action="undo"
-        :disabled="!canUndo"
-        @click="actions.undo()"
-      >
-        <PdfIcon name="undo" />
-      </button>
-      <button
-        type="button"
-        class="pdfpv-iconbtn"
-        title="Redo (Ctrl+Y)"
-        aria-label="Redo"
-        data-action="redo"
-        :disabled="!canRedo"
-        @click="actions.redo()"
-      >
-        <PdfIcon name="redo" />
-      </button>
-    </div>
-
-    <span class="pdfpv-toolbar__divider" />
-
-    <!-- Annotation tools: the ones the instance offers (state.tools), in that order -->
-    <div class="pdfpv-toolbar__group pdfpv-toolbar__tools" role="group" aria-label="Annotation tools">
-      <button
-        v-for="tool in tools"
-        :key="tool.id"
-        type="button"
-        class="pdfpv-iconbtn pdfpv-tool"
-        :class="{ 'is-active': tool.id === activeTool, 'is-kept': tool.id === activeTool && state.toolKept }"
-        :title="toolTitle(tool)"
-        :aria-label="tool.label"
-        :aria-pressed="tool.id === activeTool"
-        :disabled="isToolDisabled(tool)"
-        :data-tool="tool.id"
-        @click="actions.setTool(tool.id)"
-        @dblclick="keepTool(tool)"
-      >
-        <PdfIcon :name="tool.icon" />
-      </button>
+      <div class="pdfpv-toolbar__group" role="group" aria-label="History">
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          data-action="undo"
+          :disabled="!canUndo"
+          @click="actions.undo()"
+        >
+          <PdfIcon name="undo" />
+        </button>
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          title="Redo (Ctrl+Y)"
+          aria-label="Redo"
+          data-action="redo"
+          :disabled="!canRedo"
+          @click="actions.redo()"
+        >
+          <PdfIcon name="redo" />
+        </button>
+      </div>
     </div>
   </div>
 </template>

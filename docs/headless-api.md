@@ -439,7 +439,7 @@ annotator.on('tool-style-change', ({ type, appearance }) => localStorage.setItem
 
 Tool styles are a preference, not data: they are **not** undo steps. Bad values fall back to the defaults, and unknown keys are dropped.
 
-**The style bar** (`<PdfStyleBar>`, shown by the viewer under the toolbar) does both. With an annotation selected it edits that annotation; with a drawing tool active it edits that tool's style (with a reset button). It shows only the controls that fit the type:
+**The style bar** (`<PdfStyleBar>`) does both. The viewer shows it floating over the top of the pages, only while there is something to style (its `floating` prop); on its own it is always there, with a short hint when there is nothing to style. With an annotation selected it edits that annotation; with a drawing tool active it edits that tool's style (with a reset button). It shows only the controls that fit the type:
 
 | Type | Controls |
 | --- | --- |

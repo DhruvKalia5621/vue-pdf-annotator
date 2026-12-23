@@ -41,7 +41,7 @@
     <PdfAnnotatorViewer ref="viewer" />   ->   viewer.value.instance.on('annotation-created', ...)
 -->
 <script setup>
-import { computed, provide, ref, toRaw, useSlots, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, toRaw, useSlots, watch, watchEffect } from 'vue'
 import PdfHeader from './PdfHeader.vue'
 import PdfToolbar from './PdfToolbar.vue'
 import PdfStyleBar from './PdfStyleBar.vue'
@@ -50,7 +50,7 @@ import PdfPages from './PdfPages.vue'
 import PdfAnnotationList from './PdfAnnotationList.vue'
 import PdfComments from './PdfComments.vue'
 import { createPdfAnnotator, INTERNAL } from '../core/createPdfAnnotator.js'
-import { provideAnnotator, THEME_ROOT_KEY } from '../core/context.js'
+import { provideAnnotator, THEME_ROOT_KEY, TOP_INSET_KEY } from '../core/context.js'
 import { EVENTS } from '../core/events.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { isSameSource } from '../pdf/pdfSource.js'
@@ -186,6 +186,23 @@ const state = instance.state
 // viewer's theme instead of starting its own.
 provideAnnotator(instance)
 provide(THEME_ROOT_KEY, true)
+
+// How much of the pages' top the floating style bar covers: the menus on the
+// pages (selection menu, text menu, comment box) keep out of it.
+const floatBarRef = ref(null)
+const topInset = ref(0)
+let floatBarObserver = null
+const measureFloatBar = (element) => (topInset.value = element?.offsetHeight ? element.offsetTop + element.offsetHeight : 0)
+watch(floatBarRef, (element) => {
+  floatBarObserver?.disconnect()
+  floatBarObserver = null
+  measureFloatBar(element)
+  if (!element || typeof ResizeObserver !== 'function') return
+  floatBarObserver = new ResizeObserver(() => measureFloatBar(element))
+  floatBarObserver.observe(element)
+})
+onBeforeUnmount(() => floatBarObserver?.disconnect())
+provide(TOP_INSET_KEY, topInset)
 
 // Raw ref (template refs at the top level auto-unwrap).
 const { annotations } = internal
@@ -323,6 +340,7 @@ defineExpose({
       :annotations-open="showAnnotations"
       :annotation-count="panelBadge"
       :panel-name="panelName"
+      :page-count="state.totalPages"
       @toggle-sidebar="showSidebar = !showSidebar"
       @toggle-annotations="showAnnotations = !showAnnotations"
     >
@@ -334,13 +352,6 @@ defineExpose({
       <PdfToolbar />
     </slot>
 
-    <!-- Hidden while read-only: there is nothing the user could change -->
-    <template v-if="showStyleBar && !state.readOnly">
-      <slot name="style-bar" :annotator="instance" :state="state">
-        <PdfStyleBar v-bind="colors?.length ? { colors } : {}" />
-      </slot>
-    </template>
-
     <div class="pdfpv__main">
       <!-- v-show keeps panels alive (scroll position, tab, loaded thumbnails) while hidden -->
       <div v-if="$slots.sidebar" v-show="showSidebar" class="pdfpv-slot-panel pdfpv-slot-panel--left">
@@ -348,24 +359,33 @@ defineExpose({
       </div>
       <PdfSidebar v-else v-show="showSidebar" />
 
-      <PdfPages
-        class="pdfpv__stage"
-        :selection-menu="showSelectionMenu"
-        :comment-after-draw="commentAfterDraw"
-        :keep-tool="keepTool"
-        :comment-badges="commentBadges"
-        v-bind="colors?.length ? { colors } : {}"
-      >
-        <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->
-        <template v-if="$slots.loading" #loading><slot name="loading" /></template>
-        <template v-if="$slots['password-prompt']" #password-prompt="prompt"><slot name="password-prompt" v-bind="prompt" /></template>
-        <template v-if="$slots.error" #error="error"><slot name="error" v-bind="error" /></template>
-        <template v-if="$slots.empty" #empty><slot name="empty" /></template>
-        <template v-if="$slots['selection-menu']" #selection-menu="menu"><slot name="selection-menu" v-bind="menu" /></template>
-        <template v-if="$slots['selection-popover']" #selection-popover="menu"><slot name="selection-popover" v-bind="menu" /></template>
-        <template v-if="$slots['text-selection-menu']" #text-selection-menu="menu"><slot name="text-selection-menu" v-bind="menu" /></template>
-        <template v-if="$slots['text-insert-menu']" #text-insert-menu="menu"><slot name="text-insert-menu" v-bind="menu" /></template>
-      </PdfPages>
+      <!-- The pages, with the style bar floating over their top edge -->
+      <div class="pdfpv__center">
+        <!-- Hidden while read-only: there is nothing the user could change. Ours shows only when there is something to style -->
+        <div v-if="showStyleBar && !state.readOnly" ref="floatBarRef" class="pdfpv__floatbar">
+          <slot name="style-bar" :annotator="instance" :state="state">
+            <PdfStyleBar floating v-bind="colors?.length ? { colors } : {}" />
+          </slot>
+        </div>
+        <PdfPages
+          class="pdfpv__stage"
+          :selection-menu="showSelectionMenu"
+          :comment-after-draw="commentAfterDraw"
+          :keep-tool="keepTool"
+          :comment-badges="commentBadges"
+          v-bind="colors?.length ? { colors } : {}"
+        >
+          <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->
+          <template v-if="$slots.loading" #loading><slot name="loading" /></template>
+          <template v-if="$slots['password-prompt']" #password-prompt="prompt"><slot name="password-prompt" v-bind="prompt" /></template>
+          <template v-if="$slots.error" #error="error"><slot name="error" v-bind="error" /></template>
+          <template v-if="$slots.empty" #empty><slot name="empty" /></template>
+          <template v-if="$slots['selection-menu']" #selection-menu="menu"><slot name="selection-menu" v-bind="menu" /></template>
+          <template v-if="$slots['selection-popover']" #selection-popover="menu"><slot name="selection-popover" v-bind="menu" /></template>
+          <template v-if="$slots['text-selection-menu']" #text-selection-menu="menu"><slot name="text-selection-menu" v-bind="menu" /></template>
+          <template v-if="$slots['text-insert-menu']" #text-insert-menu="menu"><slot name="text-insert-menu" v-bind="menu" /></template>
+        </PdfPages>
+      </div>
 
       <div v-if="$slots['annotation-panel']" v-show="showAnnotations" class="pdfpv-slot-panel pdfpv-slot-panel--right">
         <slot name="annotation-panel" :annotator="instance" :state="state" />

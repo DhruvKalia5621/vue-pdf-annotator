@@ -31,9 +31,10 @@ check('thumbnail 3 marked active', await page.$eval('.pdfpv-thumb[data-thumb="3"
 await page.click('.pdfpv-tool[aria-label="Next page"]').catch(() => {})
 await page.click('button[aria-label="Next page"]'); await wait(300)
 check('toolbar Next page works (page 4)', (await page.evaluate(`${P}.state.currentPage`)) === 4)
-await page.select('.pdfpv-toolbar__select', '1.5'); await wait(300)
-check('toolbar zoom select works', (await page.evaluate(`${P}.state.scale`)) === 1.5)
-await page.select('.pdfpv-toolbar__select', 'fit-width'); await wait(300)
+const pickZoom = async (value) => { await page.click('.pdfpv-toolbar__zoom .pdfpv-menu__button'); await wait(100); await page.click(`.pdfpv-toolbar__zoom [data-value="${value}"]`); await wait(300) }
+await pickZoom('1.5')
+check('toolbar zoom menu works', (await page.evaluate(`${P}.state.scale`)) === 1.5)
+await pickZoom('fit-width')
 await page.click('#pdfpv-tab-outline'); await wait(200)
 check('outline tab shows the outline block', await page.$eval('.pdfpv-outline-panel', (e) => e.offsetParent !== null))
 await page.click('#pdfpv-tab-thumbnails'); await wait(200)
