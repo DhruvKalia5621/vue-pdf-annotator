@@ -27,7 +27,7 @@ function openFile(event) {
   <!-- Your own part: it uses the same instance -->
   <p class="status">
     <label>Open your own PDF <input type="file" accept="application/pdf" @change="openFile" /></label>
-    Page {{ state.currentPage }} of {{ state.totalPages }} · Annotations: {{ state.annotations.length }}
+    Page {{ state.currentPage }} of {{ state.totalPages }}, annotations: {{ state.annotations.length }}
     <button class="button" @click="annotator.clearAnnotations()">Remove all</button>
   </p>
 

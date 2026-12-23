@@ -1,25 +1,68 @@
-/* The viewer's own blue, so the site and the demo look like one thing. */
+/*
+  The viewer's own colours ("the reviewer's desk", src/style.css), so the site and the demos look
+  like one thing: an ink teal accent on graphite text and thin grey lines, the system font, small
+  corners. Strong colour is kept for the marks (the yellow highlighter on the home page).
+*/
 :root {
-  --vp-c-brand-1: #2347c5;
-  --vp-c-brand-2: #2f5bea;
-  --vp-c-brand-3: #2f5bea;
-  --vp-c-brand-soft: rgba(47, 91, 234, 0.14);
-  --site-band: #2347c5;
+  --vp-font-family-base: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --vp-c-brand-1: #12695f; /* links */
+  --vp-c-brand-2: #0e564e; /* hover */
+  --vp-c-brand-3: #12695f; /* buttons */
+  --vp-c-brand-soft: rgba(18, 105, 95, 0.12);
+  --vp-c-bg: #fff;
+  --vp-c-bg-alt: #f3f3f2;
+  --vp-c-bg-elv: #fff;
+  --vp-c-bg-soft: #f3f3f2;
+  --vp-c-text-1: #1e1f22;
+  --vp-c-text-2: #5f656e;
+  --vp-c-text-3: #80868f;
+  --vp-c-border: #dcdde0;
+  --vp-c-divider: #ebebec;
+  --vp-c-gutter: #ebebec;
+  --site-desk: #e8e8e5; /* what the pages lie on, in the viewer */
+  --site-lib: #12695f; /* "from the library" in the pictures of the four ways */
+  --site-shadow: 0 0 0 1px rgba(20, 22, 24, 0.06), 0 2px 4px rgba(20, 22, 24, 0.06), 0 12px 32px rgba(20, 22, 24, 0.12);
   --site-marker: #ffe066; /* the highlighter */
-  --site-ink: #1d2333; /* large titles */
+  --site-ink: #1e1f22; /* large titles */
   --site-own: #a87b00;
   --site-own-fill: #fff6d6;
 }
 .dark {
-  --vp-c-brand-1: #9db4ff;
-  --vp-c-brand-2: #7f9bff;
-  --vp-c-brand-3: #2f5bea;
-  --site-band: #1b2f80;
+  --vp-c-brand-1: #5cbfb1;
+  --vp-c-brand-2: #7dcfc3;
+  --vp-c-brand-3: #5cbfb1;
+  --vp-c-brand-soft: rgba(92, 191, 177, 0.16);
+  --vp-button-brand-text: #0f1a18;
+  --vp-button-brand-hover-text: #0f1a18;
+  --vp-button-brand-active-text: #0f1a18;
+  --vp-c-bg: #1d1e21;
+  --vp-c-bg-alt: #141517;
+  --vp-c-bg-elv: #26282c;
+  --vp-c-bg-soft: #26282c;
+  --vp-c-text-1: #e8e9eb;
+  --vp-c-text-2: #9ba1a9;
+  --vp-c-text-3: #737981;
+  --vp-c-border: #33363b;
+  --vp-c-divider: #2a2c30;
+  --vp-c-gutter: #141517;
+  --site-desk: #101113;
+  --site-lib: #2f8a7e;
+  --site-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.5);
   --site-marker: #ffd43b;
-  --site-ink: #f3f4f8;
+  --site-ink: #e8e9eb;
   --site-own: #e0b020;
   --site-own-fill: #453a14;
 }
+
+/* Small corners, as in the viewer. */
+.vp-doc div[class*='language-'],
+.vp-code-group .tabs,
+.vp-doc .custom-block {
+  border-radius: 6px;
+}
+.vp-code-group .tabs { border-radius: 6px 6px 0 0; }
+.vp-code-group div[class*='language-'] { border-radius: 0 0 6px 6px; }
+:focus-visible { outline-color: var(--vp-c-brand-1); }
 
 /* Pages with a live demo: more room, because the viewer needs it. */
 @media (min-width: 960px) {
@@ -38,15 +81,15 @@
   margin-right: 10px;
   padding: 6px 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   font: inherit;
   font-weight: 600;
-  color: #fff;
-  background: #2f5bea;
+  color: var(--vp-button-brand-text);
+  background: var(--vp-c-brand-3);
   cursor: pointer;
 }
 .live-demo input[type='file']::file-selector-button:hover {
-  background: #2347c5;
+  background: var(--vp-c-brand-2);
 }
 .live-demo {
   margin: 20px 0 28px;

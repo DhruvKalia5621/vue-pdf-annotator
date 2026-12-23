@@ -215,7 +215,7 @@ input {
 }
 button.active {
   color: #fff;
-  background: #2f5bea;
+  background: #12695f;
 }
 button:disabled {
   opacity: 0.4;

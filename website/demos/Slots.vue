@@ -103,6 +103,6 @@ function openFile(event) {
 }
 .button.active {
   color: #fff;
-  background: #2f5bea;
+  background: #12695f;
 }
 </style>

@@ -99,10 +99,11 @@ function openSample() {
 </template>
 
 <style scoped>
-.open { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid #8a94a6; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.main { color: #fff; background: #2f5bea; border-color: #2f5bea; }
-.main:hover { background: #2347c5; }
-.main:focus-within { outline: 3px solid #a87b00; outline-offset: 2px; }
+.open { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--pdfpv-border); border-radius: 4px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+/* In the viewer's header, so in the viewer's own colours. */
+.main { color: var(--pdfpv-accent-contrast); background: var(--pdfpv-accent); border-color: var(--pdfpv-accent); }
+.main:hover { filter: brightness(0.92); }
+.main:focus-within { outline: 2px solid var(--pdfpv-accent); outline-offset: 2px; }
 /* Invisible, but still there for the keyboard and screen readers. */
 input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 @media (max-width: 640px) {

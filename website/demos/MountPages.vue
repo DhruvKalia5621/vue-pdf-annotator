@@ -36,7 +36,7 @@ onBeforeUnmount(() => annotator?.destroy())
 }
 .mount-demo button[aria-pressed='true'] {
   color: #fff;
-  background: #2f5bea;
+  background: #12695f;
 }
 .mount-demo .columns {
   display: flex;

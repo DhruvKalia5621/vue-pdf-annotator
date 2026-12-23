@@ -29,7 +29,7 @@ const WAYS = {
 
 <style scoped>
 .way-picture { display: block; width: 100%; }
-.lib { fill: var(--vp-c-brand-3); }
+.lib { fill: var(--site-lib); }
 .own { fill: var(--site-own-fill); stroke: var(--site-own); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .page { fill: #fff; stroke: var(--vp-c-divider); }
 .ink path { fill: none; stroke: #8b94a8; stroke-width: 2; }
