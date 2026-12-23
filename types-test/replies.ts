@@ -68,3 +68,13 @@ function menu({ canReply, comment, reply }: SelectionMenuSlotProps) {
   return opened
 }
 console.log(viewerOptions, pagesOptions, menu)
+
+// The list row: its opening comment (a Reply, or null) and the number of answers after it.
+import type { AnnotationItemSlotProps } from 'vue-pdf-annotator'
+function row({ comment, replyCount }: AnnotationItemSlotProps) {
+  const text: string = comment?.text ?? ''
+  // @ts-expect-error read-only
+  if (comment) comment.text = 'changed'
+  return `${text} (${replyCount})`
+}
+console.log(row)

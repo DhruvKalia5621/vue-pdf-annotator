@@ -673,6 +673,17 @@ export function resizeMode(annotation) {
  */
 export const isConversation = (annotation) => annotation?.type === 'comment' || annotation?.replies?.length > 0
 
+/**
+ * The comment that starts its conversation, or null. A comment pin's note is its
+ * own opening comment (so null here); on any other annotation it is the first
+ * reply: what was typed with Comment in its menu.
+ */
+export const openingComment = (annotation) =>
+  annotation?.type !== 'comment' && annotation?.replies?.length ? annotation.replies[0] : null
+
+/** The answers in its conversation: the replies after the opening comment (on a pin: all of them). */
+export const answerCount = (annotation) => (annotation?.replies?.length ?? 0) - (openingComment(annotation) ? 1 : 0)
+
 export function isAnnotationLocked(annotation, viewerReadOnly = false) {
   return viewerReadOnly || annotation?.readOnly === true
 }

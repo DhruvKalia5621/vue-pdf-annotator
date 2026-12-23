@@ -79,7 +79,7 @@ const props = defineProps({
   // Right after the user draws a shape or marks words, open the box for a comment on it
   // (Esc or a click elsewhere skips it).
   commentAfterDraw: { type: Boolean, default: false },
-  // A small badge with the number of replies on every annotation that has some.
+  // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
 })
 

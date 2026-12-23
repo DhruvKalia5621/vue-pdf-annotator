@@ -29,6 +29,8 @@ const panel = () => page.evaluate(() => {
       id: c.dataset.conversationId,
       selected: c.classList.contains('is-selected'),
       resolved: c.classList.contains('is-resolved'),
+      who: c.querySelector('.pdfpv-thread__line strong')?.textContent ?? null,
+      quote: c.querySelector('.pdfpv-thread__quote')?.textContent ?? null,
       text: c.querySelector('.pdfpv-thread__text')?.textContent.trim() ?? '',
       replies: [...c.querySelectorAll('.pdfpv-reply')].map((r) => ({ text: r.querySelector('.pdfpv-reply__text')?.textContent ?? null, who: r.querySelector('strong').textContent, edit: Boolean(r.querySelector('[data-reply-action="edit"]')), meta: r.querySelector('.pdfpv-thread__meta').textContent.replace(/\s+/g, ' ').trim() })),
       box: Boolean(c.querySelector(':scope > .pdfpv-replybox')),
@@ -161,12 +163,12 @@ await wait(300)
 await page.click('[data-panel-tab="comments"]')
 await wait(200)
 s = await panel()
-check('the rectangle is a conversation now; the count follows', s.cards.some((c) => c.id === 'box' && c.replies.length === 1) && s.tabs[1] === 'comments* 3', s)
+check('the rectangle is a conversation now: the comment is its card\'s text, not a reply; the count follows', s.cards.some((c) => c.id === 'box' && c.text === 'Make this box smaller' && c.who === 'Ana' && c.replies.length === 0) && s.tabs[1] === 'comments* 3', s)
 await page.click('[data-panel-tab="annotations"]')
 await run((p) => { p.selectAnnotation(null); p.selectAnnotation('box') })
 await wait(300)
 s = await page.$eval('.pdfpv-selmenu [data-menu-action="reply"] .pdfpv-selmenu__count', (e) => e.textContent).catch(() => null)
-check('then the menu has Reply, with the number of replies', s === '1', s)
+check('then the menu has Reply, without a number: nobody has answered yet', s === null && (await panel()).menu.includes('reply'), s)
 await page.click('.pdfpv-selmenu [data-menu-action="reply"]')
 await wait(400)
 s = await panel()
@@ -239,6 +241,68 @@ s = await page.evaluate(() => {
 })
 check('dark theme: the cards use the theme colours', s.card === 'rgb(27, 31, 40)' && s.field === 'rgb(231, 234, 241)', s)
 await page.evaluate(() => [...document.querySelectorAll('.demo__row button')].find((b) => b.textContent.trim() === 'light').click())
+
+// ----- The opening comment of a shape -----
+// Ben drew the rectangle, Ana commented on it; on the highlight, Ben also answered.
+await run(async (p) => {
+  await p.addAnnotation({
+    id: 'ben', type: 'rectangle', pageNumber: 1, author: { id: '8', name: 'Ben' }, geometry: { x: 0.55, y: 0.6, width: 0.2, height: 0.08 },
+    replies: [{ id: 'o1', author: { id: '7', name: 'Ana' }, text: 'Make it blue', createdAt: '2026-01-06T10:00:00.000Z' }],
+  })
+  await p.addAnnotation({
+    id: 'mark', type: 'highlight', pageNumber: 1, geometry: { rects: [{ x: 0.1, y: 0.75, width: 0.3, height: 0.02 }] }, content: { quote: 'some words' },
+    replies: [
+      { id: 'o2', author: { id: '7', name: 'Ana' }, text: 'Check these', createdAt: '2026-01-06T10:00:00.000Z' },
+      { id: 'a2', author: { id: '8', name: 'Ben' }, text: 'Checked', createdAt: '2026-01-06T11:00:00.000Z' },
+    ],
+  })
+  p.selectAnnotation('ben')
+})
+await page.click('[data-panel-tab="comments"]')
+await wait(300)
+s = await card('ben')
+check('a commented shape: the card is named after who commented (not who drew it), the comment is its text, nothing under it', s.who === 'Ana' && s.text === 'Make it blue' && s.quote === null && s.replies.length === 0, s)
+s = { menu: (await panel()).menu, count: await page.$('.pdfpv-selmenu__count'), badge: await page.$eval('[data-comment-badge="ben"]', (e) => [e.textContent.trim(), e.title]) }
+check('its menu: Reply without a number; its badge counts the comment: 1', s.menu.includes('reply') && !s.count && s.badge[0] === '1' && s.badge[1] === '1 comment', { menu: s.menu, badge: s.badge })
+await run((p) => p.selectAnnotation('mark'))
+await wait(300)
+s = await card('mark')
+check('a commented highlight: the marked words as a quote, then the comment, then the one answer', s.who === 'Ana' && s.quote === '“some words”' && s.text === 'Check these' && s.replies.length === 1 && s.replies[0].text === 'Checked', s)
+s = { count: await page.$eval('.pdfpv-selmenu [data-menu-action="reply"] .pdfpv-selmenu__count', (e) => e.textContent).catch(() => null), badge: await page.$eval('[data-comment-badge="mark"]', (e) => [e.textContent.trim(), e.title]) }
+check('its menu counts the answers: Reply 1; its badge everything said: 2 comments', s.count === '1' && s.badge[0] === '2' && s.badge[1] === '2 comments', s)
+await page.click('[data-panel-tab="annotations"]')
+await wait(200)
+s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item.is-selected [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
+check('the annotation list says "1 comment · 1 reply"', s === '1 comment · 1 reply', s)
+await run((p) => p.selectAnnotation('ben'))
+await wait(200)
+s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item.is-selected [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
+check('and "1 comment" for the rectangle', s === '1 comment', s)
+await page.click('[data-panel-tab="comments"]')
+await wait(200)
+
+// Its author edits the opening comment from the card, like a reply.
+await page.click('[data-conversation-id="ben"] [data-reply-action="edit"]')
+await wait()
+s = await page.evaluate(() => ({ value: document.activeElement?.value, label: document.activeElement?.getAttribute('aria-label') }))
+check('Edit comment opens a field with its text, focused', s.value === 'Make it blue' && s.label === 'Edit comment', s)
+await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control')
+await page.keyboard.type('Make it dark blue')
+await page.keyboard.press('Enter')
+await wait(300)
+s = { card: await card('ben'), saved: await run((p) => p.getAnnotation('ben').replies.map((r) => r.text)) }
+check('saved: still the opening comment (the first reply), marked "edited"', s.card.text === 'Make it dark blue' && JSON.stringify(s.saved) === '["Make it dark blue"]', s)
+
+// Deleting it: the answer after it starts the conversation now.
+await run((p) => p.selectAnnotation('mark'))
+await wait(300)
+await page.click('[data-conversation-id="mark"] [data-reply-action="delete"]')
+await wait(300)
+s = await card('mark')
+check('deleting the opening comment: the next reply becomes it', s.who === 'Ben' && s.text === 'Checked' && s.replies.length === 0, s)
+check('only the author of the opening comment gets Edit and Delete for it', !(await page.$('[data-conversation-id="mark"] .pdfpv-thread__actions')), s)
+await run((p) => { p.deleteAnnotation('ben'); p.deleteAnnotation('mark') })
+await wait(200)
 
 // ----- A narrow viewer: the panel floats over the pages, the blocks stay inside it -----
 await page.setViewport({ width: 700, height: 900 })

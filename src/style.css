@@ -1818,6 +1818,47 @@
   color: var(--pdfpv-muted);
   font-style: italic;
 }
+/* The marked words (or the correction) a comment on a text mark is about */
+.pdfpv-thread__quote {
+  overflow: hidden;
+  padding-left: 8px;
+  color: var(--pdfpv-muted);
+  border-left: 2px solid var(--pdfpv-border);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Edit / Delete of the opening comment: on the name line, shown on hover like those
+   of a reply. Placed over the line, so they do not make the comment narrower. */
+.pdfpv-thread__top {
+  position: relative;
+}
+.pdfpv-thread__actions {
+  position: absolute;
+  top: 0;
+  right: 32px;
+  display: flex;
+  background: var(--pdfpv-surface);
+  border-radius: 6px;
+  opacity: 0;
+}
+.pdfpv-thread__actions .pdfpv-iconbtn {
+  width: 26px;
+  height: 26px;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-thread__top:hover .pdfpv-thread__actions,
+.pdfpv-thread__actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pdfpv-thread__actions {
+    opacity: 1;
+  }
+}
+.pdfpv-thread__editor {
+  margin: 4px 4px 0;
+}
 .pdfpv-thread__resolve {
   width: 30px;
   height: 30px;
@@ -1921,7 +1962,7 @@
   cursor: default;
 }
 
-/* The number of replies on the Reply button of the selection menu */
+/* The number of answers on the Reply button of the selection menu */
 .pdfpv-selmenu__count {
   min-width: 16px;
   padding: 0 5px;
@@ -1931,7 +1972,7 @@
   text-align: center;
 }
 
-/* The number of replies of an annotation, at the top-right corner of its box (comment-badges) */
+/* The number of comments of an annotation, at the top-right corner of its box (comment-badges) */
 .pdfpv-comment-badge {
   position: absolute;
   z-index: 2;

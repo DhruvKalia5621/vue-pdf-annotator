@@ -983,7 +983,12 @@ export interface AnnotationItemSlotProps {
   icon: string
   /** The text, or the highlighted words in quotes; '' otherwise. */
   snippet: string
-  /** How many replies its conversation has. */
+  /**
+   * Its opening comment: the first reply, typed with Comment in its menu. null when it
+   * has none, and on a comment pin, whose note (in `annotation.content.text`) is its own.
+   */
+  comment: Readonly<Reply> | null
+  /** How many answers its conversation has: the replies after the opening comment (on a pin: all). */
   replyCount: number
   /** Select it and go to its page. */
   select: () => void
@@ -1136,7 +1141,7 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   showSelectionMenu?: boolean
   /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
   commentAfterDraw?: boolean
-  /** A badge with the number of replies on annotations that have some. Default true. */
+  /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
@@ -1204,7 +1209,7 @@ export interface PdfPagesProps extends BlockProps {
   colors?: string[]
   /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
   commentAfterDraw?: boolean
-  /** A badge with the number of replies on annotations that have some. Default true. */
+  /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
 }
 
@@ -1280,7 +1285,7 @@ export interface MountPagesLook {
   selectionMenu?: boolean
   /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
   commentAfterDraw?: boolean
-  /** A badge with the number of replies on annotations that have some. Default true. */
+  /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
   parts?: MountPagesParts
 }

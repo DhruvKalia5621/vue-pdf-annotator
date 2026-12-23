@@ -136,7 +136,8 @@ const badged = computed(() =>
   context?.commentBadges?.value === false ? EMPTY : renderedAnnotations.value.filter((a) => a.type !== 'comment' && a.replies?.length),
 )
 const badgeStyle = ({ geometry }) => ({ left: `${(geometry.x + geometry.width) * 100}%`, top: `${geometry.y * 100}%` })
-const repliesLabel = (count) => (count === 1 ? '1 reply' : `${count} replies`)
+// The number is everything said: the opening comment and the answers after it.
+const commentsLabel = (count) => (count === 1 ? '1 comment' : `${count} comments`)
 
 /** Select text tool: the boxes of THIS page waiting for Highlight / Underline / Strikeout (not saved). */
 const pendingText = computed(() => context?.textSelection?.value?.pages.filter((part) => part.pageNumber === props.pageNumber) ?? EMPTY)
@@ -652,7 +653,7 @@ onBeforeUnmount(cancelInteraction)
     />
     <PdfCommentPin v-if="noteDraft?.type === 'comment'" :annotation="noteDraft" draft />
 
-    <!-- Annotations with a conversation: the number of replies; a click shows them -->
+    <!-- Annotations with a conversation: how many comments it has; a click shows them -->
     <button
       v-for="annotation in badged"
       :key="`badge-${annotation.id}`"
@@ -660,8 +661,8 @@ onBeforeUnmount(cancelInteraction)
       class="pdfpv-comment-badge"
       :class="{ 'is-resolved': Boolean(annotation.resolved), 'is-selected': context?.selectedId.value === annotation.id }"
       :style="badgeStyle(annotation)"
-      :title="repliesLabel(annotation.replies.length) + (annotation.resolved ? ' · resolved' : '')"
-      :aria-label="`${repliesLabel(annotation.replies.length)}: show the comments`"
+      :title="commentsLabel(annotation.replies.length) + (annotation.resolved ? ' · resolved' : '')"
+      :aria-label="`${commentsLabel(annotation.replies.length)}: show them`"
       :data-comment-badge="annotation.id"
       @pointerdown.stop
       @click.stop="context?.openComments(annotation.id)"

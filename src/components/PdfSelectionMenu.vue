@@ -7,7 +7,8 @@
     main view:   [● Color] [🗑 Delete]        (or "🔒 Locked")
                  a comment shows its note above (a replacement / insertion its words):
                  [✎ Edit] [● Color] [🗑 Delete]
-                 and [💬 Comment] (no replies yet: a box on the page) or [↩ Reply 2]
+                 and [💬 Comment] (no conversation yet: a box on the page) or [↩ Reply 2]
+                 (the number: the answers, not the opening comment)
     Color  ->    panel:  ‹ Color
                          swatches + custom color
                          the few most-used controls for this type
@@ -21,7 +22,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
-import { ANNOTATION_LABELS, NOTE_TYPES } from '../annotations/annotationModel.js'
+import { ANNOTATION_LABELS, NOTE_TYPES, answerCount } from '../annotations/annotationModel.js'
 import {
   QUICK_CONTROLS,
   MAIN_COLOR_KEY,
@@ -207,7 +208,7 @@ watch(
       <button v-else-if="canReply" type="button" class="pdfpv-selmenu__btn" data-menu-action="reply" @click="reply()">
         <PdfIcon name="reply" :size="15" />
         <span>Reply</span>
-        <span v-if="annotation.replies?.length" class="pdfpv-selmenu__count">{{ annotation.replies.length }}</span>
+        <span v-if="answerCount(annotation)" class="pdfpv-selmenu__count">{{ answerCount(annotation) }}</span>
       </button>
       <button type="button" class="pdfpv-selmenu__btn" data-menu-action="delete" @click="remove()">
         <PdfIcon name="trash" :size="16" />

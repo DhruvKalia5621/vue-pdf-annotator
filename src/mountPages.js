@@ -55,7 +55,7 @@ const mounted = new WeakMap()
  * @param {string[]} [options.colors] - the colors of the selection menu
  * @param {boolean} [options.selectionMenu] - false: no menu next to the selected annotation
  * @param {boolean} [options.commentAfterDraw] - true: ask for a comment right after a shape is drawn
- * @param {boolean} [options.commentBadges] - false: no reply badges on the annotations
+ * @param {boolean} [options.commentBadges] - false: no comment badges on the annotations
  * @param {object} [options.parts] - your own texts, menus and messages (see above)
  * @returns {{ update(options: object): void, unmount(): void }}
  */

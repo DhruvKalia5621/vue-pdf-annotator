@@ -14,7 +14,9 @@
   Event:   select(annotation), after it was selected
 
   Slots (all optional):
-    #item="{ annotation, selected, locked, label, icon, snippet, replyCount, select, remove }"
+    #item="{ annotation, selected, locked, label, icon, snippet, comment, replyCount, select, remove }"
+        comment: its opening comment (the first reply; null on a pin, whose note
+        is its own), replyCount: the answers after it.
         The content of ONE row (the <li> around it, with its "selected" style,
         stays ours). `annotation` is read-only; call select() / remove() to act.
     #empty="{ readOnly }"
@@ -25,7 +27,7 @@ import { computed, readonly } from 'vue'
 import PdfIcon from './PdfIcon.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
-import { ANNOTATION_LABELS, ANNOTATION_ICONS } from '../annotations/annotationModel.js'
+import { ANNOTATION_LABELS, ANNOTATION_ICONS, answerCount, openingComment } from '../annotations/annotationModel.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { annotationSnippet } from '../utils/snippet.js'
 
@@ -62,6 +64,14 @@ function select(annotation) {
 
 const remove = (id) => internal.userDelete(id)
 
+const repliesLabel = (count) => (count === 1 ? '1 reply' : `${count} replies`)
+/** "1 comment", "1 comment · 2 replies" (a shape commented on), or "2 replies" (a pin: its note is shown above). */
+function conversationLabel(annotation) {
+  const answers = answerCount(annotation)
+  if (!openingComment(annotation)) return repliesLabel(answers)
+  return answers ? `1 comment · ${repliesLabel(answers)}` : '1 comment'
+}
+
 /** What the #item slot receives for one annotation. */
 function itemProps(annotation) {
   return {
@@ -71,7 +81,8 @@ function itemProps(annotation) {
     label: ANNOTATION_LABELS[annotation.type],
     icon: ANNOTATION_ICONS[annotation.type],
     snippet: snippet(annotation),
-    replyCount: annotation.replies.length,
+    comment: openingComment(annotation) && readonly(openingComment(annotation)),
+    replyCount: answerCount(annotation),
     select: () => select(annotation),
     remove: () => remove(annotation.id),
   }
@@ -122,7 +133,7 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
                 <span v-if="snippet(annotation)" class="pdfpv-annot-item__snippet" :title="snippet(annotation)">{{ snippet(annotation) }}</span>
                 <span v-if="annotation.replies.length" class="pdfpv-annot-item__replies" data-reply-count>
                   <PdfIcon name="message" :size="12" />
-                  {{ annotation.replies.length === 1 ? '1 reply' : `${annotation.replies.length} replies` }}<template v-if="annotation.resolved"> · resolved</template>
+                  {{ conversationLabel(annotation) }}<template v-if="annotation.resolved"> · resolved</template>
                 </span>
               </span>
             </button>

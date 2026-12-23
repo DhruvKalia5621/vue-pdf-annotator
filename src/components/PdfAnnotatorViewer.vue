@@ -126,7 +126,7 @@ const props = defineProps({
   colors: { type: Array, default: null },
   // Right after the user draws a shape or marks words, ask for a comment on it.
   commentAfterDraw: { type: Boolean, default: false },
-  // A small badge with the number of replies on every annotation that has some.
+  // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
   // Replace its buttons with #selection-menu, or all of it with #selection-popover.

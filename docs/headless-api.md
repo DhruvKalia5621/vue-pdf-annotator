@@ -798,7 +798,7 @@ await annotator.reopen(id) // resolved: null
 - A reply is `{ id, author, text, createdAt, updatedAt }`; `resolved` is `{ by, at }` or `null`.
 - They work like `updateAnnotation()`: `before-update` hooks run (with `context.reply`), each is **one undo step**, and `annotation-updated` fires before the reply event.
 - In the interface (the comments panel, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
-- **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply**, which opens the comments panel (or, without one, the same box). Annotations with replies show a badge with their number (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark.
+- **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply** (with the number of answers after that first comment), which opens the comments panel (or, without one, the same box). In the panel that first reply is shown as the opening comment, named after its author. Annotations with replies show a badge with the number of comments (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark.
 - Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
 ```js
@@ -1001,7 +1001,7 @@ pages.unmount()
 | `colors` | our palette | The colors in the selection menu |
 | `selectionMenu` | `true` | `false`: no menu next to the selected annotation |
 | `commentAfterDraw` | `false` | `true`: right after a shape is drawn (or words are marked), the box for a comment on it opens |
-| `commentBadges` | `true` | `false`: no badge with the number of replies on the annotations |
+| `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
 | `parts` | | Your own menus and messages, see below |
 
 | Handle | |
@@ -1077,7 +1077,7 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#style-bar` | the style bar (not shown while read-only) | `{ annotator, state }` |
 | `#sidebar` | the whole left panel (thumbnails / outline) | `{ annotator, state }` |
 | `#annotation-panel` | the whole right panel | `{ annotator, state }` |
-| `#annotation-item` | one row of the annotation list (our `<li>` and its selected style stay around it); needs `'annotations'` in `panel-tabs` | `{ annotation, selected, locked, label, icon, snippet, select(), remove() }` |
+| `#annotation-item` | one row of the annotation list (our `<li>` and its selected style stay around it); needs `'annotations'` in `panel-tabs` | `{ annotation, selected, locked, label, icon, snippet, comment, replyCount, select(), remove() }` (`comment`: its opening comment, the first reply, or `null` on a pin; `replyCount`: the answers after it) |
 | `#empty-annotations` | the list's "No annotations yet"; needs `'annotations'` in `panel-tabs` | `{ readOnly }` |
 | `#loading` | the "Loading PDF…" message | |
 | `#password-prompt` | the box asking for a [protected PDF's password](#password-protected-pdfs) | `{ incorrect, submit(password), cancel() }` |

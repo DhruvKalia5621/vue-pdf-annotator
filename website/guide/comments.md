@@ -29,9 +29,16 @@ The right panel shows only the comments. Add the list of all annotations as a se
 
 ## A comment on a shape
 
-Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. A small box opens next to it. What you type becomes the first reply of its conversation, so it also shows in the comments panel.
+Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. A small box opens next to it. What you type starts its conversation in the comments panel.
 
-Shapes with replies get a small badge with their number. A click on it shows the conversation.
+| Where | Shows |
+| --- | --- |
+| Its card | The name of who commented (not who drew it), then the comment, then the answers |
+| Its menu | **Reply**, with the number of answers once there are some: "Reply 2" |
+| Its badge on the page | How many comments it has: the first one and the answers. A click shows them. |
+| The annotation list | "1 comment", or "1 comment · 2 replies" |
+
+In the saved data, the comment is the annotation's **first reply** (`replies[0]`); the answers follow it. Its author can change or delete it like any reply; when it is deleted, the next reply starts the conversation.
 
 Ask for a comment right after each drawing:
 
@@ -42,7 +49,7 @@ Ask for a comment right after each drawing:
 | Prop | Default | What it does |
 | --- | --- | --- |
 | `comment-after-draw` | `false` | After a rectangle, ellipse, arrow, freehand line or text mark is made, the comment box opens. Esc or a click elsewhere skips it. |
-| `comment-badges` | `true` | The badge with the number of replies on each annotation that has some |
+| `comment-badges` | `true` | The badge with the number of comments on each annotation that has some |
 
 ## What people can do
 
@@ -50,12 +57,12 @@ Ask for a comment right after each drawing:
 | --- | --- |
 | The comments panel | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. |
 | A card | A click selects the annotation and scrolls the pages to it |
-| The page | Select an annotation, then press **Comment** (no replies yet: a box next to it) or **Reply** (the comments panel) |
+| The page | Select an annotation, then press **Comment** (nobody commented yet: a box next to it) or **Reply** (the comments panel) |
 | A badge | A click shows the conversation |
-| Their own reply | Change it or delete it (the pencil and the bin next to it) |
+| Their own reply or comment | Change it or delete it (the pencil and the bin next to it) |
 | Ctrl + Z | Undo a reply, a change or a resolve, like any other change |
 
-A conversation starts with a comment pin and its note, or with the first reply to any other annotation.
+A conversation starts with a comment pin and its note, or with the first comment on any other annotation.
 
 | | Answer | Change or delete a reply | Resolve or reopen |
 | --- | --- | --- | --- |

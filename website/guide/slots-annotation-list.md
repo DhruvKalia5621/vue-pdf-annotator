@@ -31,7 +31,8 @@ The list is not shown by default: the right panel has only the comments. Add its
 | `label` | Its name: "Rectangle", "Comment" |
 | `icon` | The name of our icon for it |
 | `snippet` | The words in it: the note, the marked words or the correction. `''` for shapes |
-| `replyCount` | How many replies it has |
+| `comment` | Its opening comment (the first reply, typed with **Comment**), or `null`. A comment pin's note is `annotation.content.text` |
+| `replyCount` | How many answers it has: the replies after its opening comment (on a pin, all of them) |
 | `selected` | It is the selected one |
 | `locked` | The user may not change it |
 | `select()` | Selects it and shows it on the page |

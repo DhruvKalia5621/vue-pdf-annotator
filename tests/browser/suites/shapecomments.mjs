@@ -63,7 +63,7 @@ await wait(300)
 check('Enter saves it as the first reply, by the user', JSON.stringify(await replies('box')) === JSON.stringify([{ text: 'Make this box smaller', who: 'Ana' }]), await replies('box'))
 s = await dom()
 check('the shape gets a badge with 1', s.badges.length === 1 && s.badges[0].id === 'box' && s.badges[0].text === '1', s.badges)
-check('the box is closed; the menu now says Reply 1', !s.box && s.menu.includes('Reply 1'), s)
+check('the box is closed; the menu now says Reply, without a number (nobody has answered)', !s.box && s.menu.includes('Reply'), s)
 const badge = await page.$eval('[data-comment-badge="box"]', (e) => e.getBoundingClientRect().toJSON())
 check('the badge is at the top-right corner of the shape', Math.abs(badge.x + badge.width / 2 - shapeRect.right) < 4 && Math.abs(badge.y + badge.height / 2 - shapeRect.top) < 4, { badge, shapeRect })
 

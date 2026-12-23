@@ -5,8 +5,9 @@
 
     <PdfComments :annotator="annotator" style="height: 600px" />
 
-  Each card shows the first note, then the replies (name, time), and, on the
-  selected card, a field to answer. Resolve marks it done; the filter shows
+  Each card starts with its opening comment: a pin's note, or on any other
+  annotation the first reply (what was typed with Comment in its menu). The
+  answers follow (name, time), and, on the selected card, a field to answer. Resolve marks it done; the filter shows
   Open, Resolved or All. Clicking a card selects the annotation and scrolls
   the pages to it; selecting an annotation on a page brings its card into view.
   The Reply button of the selection menu (on the pages) opens a card here.
@@ -24,7 +25,7 @@ import PdfIcon from './PdfIcon.vue'
 import PdfReplyBox from './PdfReplyBox.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
-import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation } from '../annotations/annotationModel.js'
+import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation, openingComment } from '../annotations/annotationModel.js'
 import { annotationSnippet } from '../utils/snippet.js'
 import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
 
@@ -95,6 +96,9 @@ const fullDate = (iso) => new Date(iso).toLocaleString()
 const edited = (reply) => Date.parse(reply.updatedAt) - Date.parse(reply.createdAt) > 1000
 
 const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
+
+/** The answers under the opening comment (a pin's note is not a reply, so: all of its replies). */
+const answersOf = (annotation) => (openingComment(annotation) ? annotation.replies.slice(1) : annotation.replies)
 
 // ---------------------------------------------------------------------------
 // Acting
@@ -198,7 +202,7 @@ onBeforeUnmount(forget)
             {{ filter === 'resolved' ? 'No resolved comments' : filter === 'open' && counts.all ? 'All comments are resolved' : 'No comments yet' }}
           </p>
           <p v-if="filter !== 'resolved'" class="pdfpv-empty__hint">
-            {{ readOnly ? 'This document is read-only.' : 'Place a comment pin, or select an annotation and press Reply.' }}
+            {{ readOnly ? 'This document is read-only.' : 'Place a comment pin, or select an annotation and press Comment.' }}
           </p>
         </slot>
       </div>
@@ -223,15 +227,61 @@ onBeforeUnmount(forget)
                 <span class="pdfpv-thread__icon" :style="{ color: annotation.appearance[MAIN_COLOR_KEY[annotation.type]] }">
                   <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="14" />
                 </span>
-                <strong>{{ nameOf(annotation.author) }}</strong>
-                <span class="pdfpv-thread__meta" :title="fullDate(annotation.createdAt)">{{ timeAgo(annotation.createdAt) }}</span>
+                <!-- Named after who started the conversation: on a shape, who commented, not who drew it -->
+                <template v-if="openingComment(annotation)">
+                  <strong>{{ nameOf(openingComment(annotation).author) }}</strong>
+                  <span class="pdfpv-thread__meta" :title="fullDate(openingComment(annotation).createdAt)">
+                    {{ timeAgo(openingComment(annotation).createdAt) }}<template v-if="edited(openingComment(annotation))"> · edited</template>
+                  </span>
+                </template>
+                <template v-else>
+                  <strong>{{ nameOf(annotation.author) }}</strong>
+                  <span class="pdfpv-thread__meta" :title="fullDate(annotation.createdAt)">{{ timeAgo(annotation.createdAt) }}</span>
+                </template>
               </span>
               <span class="pdfpv-thread__where">
                 {{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}
               </span>
-              <span v-if="annotationSnippet(annotation)" class="pdfpv-thread__text">{{ annotationSnippet(annotation) }}</span>
+              <template v-if="openingComment(annotation)">
+                <!-- The marked words or the correction it is about, then the comment itself -->
+                <span v-if="annotationSnippet(annotation)" class="pdfpv-thread__quote">{{ annotationSnippet(annotation) }}</span>
+                <span
+                  v-if="!isEditing(annotation, openingComment(annotation))"
+                  class="pdfpv-thread__text"
+                  :data-reply-id="openingComment(annotation).id"
+                  data-opening-comment
+                >{{ openingComment(annotation).text }}</span>
+              </template>
+              <span v-else-if="annotationSnippet(annotation)" class="pdfpv-thread__text">{{ annotationSnippet(annotation) }}</span>
               <span v-else-if="annotation.type === 'comment'" class="pdfpv-thread__text is-empty">No note</span>
             </button>
+
+            <!-- The opening comment is a reply: its author may change or delete it (then the next reply starts the conversation) -->
+            <span
+              v-if="openingComment(annotation) && canEdit(annotation, openingComment(annotation)) && !isEditing(annotation, openingComment(annotation))"
+              class="pdfpv-thread__actions"
+            >
+              <button
+                type="button"
+                class="pdfpv-iconbtn"
+                title="Edit comment"
+                aria-label="Edit comment"
+                data-reply-action="edit"
+                @click="editing = { annotationId: annotation.id, replyId: openingComment(annotation).id }"
+              >
+                <PdfIcon name="pen" :size="13" />
+              </button>
+              <button
+                type="button"
+                class="pdfpv-iconbtn"
+                title="Delete comment"
+                aria-label="Delete comment"
+                data-reply-action="delete"
+                @click="removeReply(annotation, openingComment(annotation))"
+              >
+                <PdfIcon name="trash" :size="13" />
+              </button>
+            </span>
 
             <button
               v-if="canReply(annotation)"
@@ -248,13 +298,25 @@ onBeforeUnmount(forget)
             </button>
           </div>
 
+          <PdfReplyBox
+            v-if="openingComment(annotation) && isEditing(annotation, openingComment(annotation))"
+            class="pdfpv-thread__editor"
+            :text="openingComment(annotation).text"
+            label="Edit comment"
+            action="Save"
+            cancellable
+            autofocus
+            @save="saveEdit(annotation, openingComment(annotation), $event)"
+            @cancel="editing = null"
+          />
+
           <p v-if="annotation.resolved" class="pdfpv-thread__resolved" :title="fullDate(annotation.resolved.at)">
             <PdfIcon name="check" :size="12" />
             Resolved<template v-if="annotation.resolved.by"> by {{ nameOf(annotation.resolved.by) }}</template>
           </p>
 
-          <ul v-if="annotation.replies.length" class="pdfpv-replies">
-            <li v-for="reply in annotation.replies" :key="reply.id" class="pdfpv-reply" :data-reply-id="reply.id">
+          <ul v-if="answersOf(annotation).length" class="pdfpv-replies">
+            <li v-for="reply in answersOf(annotation)" :key="reply.id" class="pdfpv-reply" :data-reply-id="reply.id">
               <div class="pdfpv-reply__line">
                 <strong>{{ nameOf(reply.author) }}</strong>
                 <span class="pdfpv-thread__meta" :title="fullDate(reply.createdAt)">
@@ -300,7 +362,7 @@ onBeforeUnmount(forget)
           <PdfReplyBox
             v-if="canReply(annotation) && (annotation.id === selectedId || annotation.id === draftFor)"
             :ref="(box) => setReplyBox(annotation.id, box)"
-            :placeholder="annotation.replies.length || annotation.type === 'comment' ? 'Reply…' : 'Start a conversation…'"
+            :placeholder="annotation.replies.length || annotation.type === 'comment' ? 'Reply…' : 'Add a comment…'"
             @save="send(annotation, $event)"
           />
         </li>
