@@ -25,6 +25,8 @@
   --pdfpv-accent-contrast: #ffffff;
   --pdfpv-accent-soft: #e6ecff;
   --pdfpv-error: #b91c1c;
+  --pdfpv-success: #15803d; /* resolved comments */
+  --pdfpv-success-soft: #dcfce7;
   --pdfpv-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
 }
 .pdfpv[data-theme='dark'],
@@ -39,6 +41,8 @@
   --pdfpv-accent-contrast: #0e1322;
   --pdfpv-accent-soft: #29345c;
   --pdfpv-error: #f87171;
+  --pdfpv-success: #4ade80; /* resolved comments */
+  --pdfpv-success-soft: #173a26;
   --pdfpv-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 .pdfpv[data-theme='amber'],
@@ -53,6 +57,8 @@
   --pdfpv-accent-contrast: #ffffff;
   --pdfpv-accent-soft: #fdecc8;
   --pdfpv-error: #b91c1c;
+  --pdfpv-success: #15803d; /* resolved comments */
+  --pdfpv-success-soft: #e3f1d4;
   --pdfpv-shadow: 0 2px 10px rgba(80, 55, 10, 0.2);
 }
 
@@ -1712,91 +1718,130 @@
 
 /* =========================================================================
    COMMENTS PANEL (<PdfComments>): conversations and replies
+   Avatars with initials, a segmented filter, and fields that grow as you type.
    ========================================================================= */
+/* Open / Resolved / All: one segmented switch */
 .pdfpv-comments__filters {
   display: flex;
-  gap: 4px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--pdfpv-border);
+  gap: 2px;
+  margin: 10px 12px 2px;
+  padding: 3px;
+  background: var(--pdfpv-surface-2);
+  border-radius: 10px;
 }
 .pdfpv-comments__filter {
   display: inline-flex;
+  flex: 1;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
   color: var(--pdfpv-muted);
   background: none;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  border: 0;
+  border-radius: 7px;
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 .pdfpv-comments__filter:hover {
   color: var(--pdfpv-text);
-  background: var(--pdfpv-surface-2);
 }
 .pdfpv-comments__filter[aria-pressed='true'] {
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+.pdfpv-comments__filter span {
+  min-width: 18px;
+  padding: 0 5px;
+  color: var(--pdfpv-muted);
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.pdfpv-comments__filter[aria-pressed='true'] span {
   color: var(--pdfpv-accent);
   background: var(--pdfpv-accent-soft);
 }
-.pdfpv-comments__filter span {
-  font-weight: 500;
-  opacity: 0.8;
+
+/* An avatar: initials in a circle, one colour per person (see PdfAvatar.vue) */
+.pdfpv-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--pdfpv-muted);
+  background: var(--pdfpv-surface-2);
+  border-radius: 50%;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  user-select: none;
 }
 
 .pdfpv-threads {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
-  padding: 10px;
+  padding: 10px 12px 14px;
   list-style: none;
 }
 .pdfpv-thread {
   display: grid;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 12px;
   background: var(--pdfpv-surface);
   border: 1px solid var(--pdfpv-border);
-  border-radius: 10px;
+  border-radius: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pdfpv-thread:hover {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
 }
 .pdfpv-thread.is-selected {
   border-color: var(--pdfpv-accent);
-  box-shadow: 0 0 0 1px var(--pdfpv-accent);
+  box-shadow: 0 0 0 3px var(--pdfpv-accent-soft);
 }
 .pdfpv-thread.is-resolved:not(.is-selected) {
-  opacity: 0.75;
+  opacity: 0.72;
 }
 .pdfpv-thread__top {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 2px;
+  gap: 4px;
 }
+/* The opening comment: the avatar on the left, the rest beside it */
 .pdfpv-thread__main {
+  position: relative;
   display: grid;
   flex: 1;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
-  padding: 2px 4px;
+  min-height: 30px;
+  padding: 0 0 0 40px;
   color: var(--pdfpv-text);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.pdfpv-thread__main:hover {
-  background: var(--pdfpv-surface-2);
+.pdfpv-thread__avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 .pdfpv-thread__line,
 .pdfpv-reply__line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .pdfpv-thread__line strong,
 .pdfpv-reply__line strong {
@@ -1805,28 +1850,38 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pdfpv-thread__icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  background: var(--pdfpv-accent-soft);
-  border-radius: 6px;
-}
-.pdfpv-thread__meta,
-.pdfpv-thread__where {
+.pdfpv-thread__meta {
   flex: none;
   color: var(--pdfpv-muted);
   font-size: 12px;
 }
+/* "Rectangle · Page 1", with the type's icon in its colour */
+.pdfpv-thread__where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+}
+.pdfpv-thread__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  background: var(--pdfpv-surface-2);
+  border-radius: 5px;
+}
 .pdfpv-thread__text,
 .pdfpv-reply__text {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.pdfpv-thread__text {
+  margin-top: 3px;
 }
 .pdfpv-thread__text.is-empty {
   color: var(--pdfpv-muted);
@@ -1835,28 +1890,30 @@
 /* The marked words (or the correction) a comment on a text mark is about */
 .pdfpv-thread__quote {
   overflow: hidden;
-  padding-left: 8px;
+  margin-top: 3px;
+  padding: 3px 8px;
   color: var(--pdfpv-muted);
-  border-left: 2px solid var(--pdfpv-border);
+  background: var(--pdfpv-surface-2);
+  border-left: 3px solid var(--pdfpv-border);
+  border-radius: 0 6px 6px 0;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* Edit / Delete of the opening comment: on the name line, shown on hover like those
    of a reply. Placed over the line, so they do not make the comment narrower. */
-.pdfpv-thread__top {
-  position: relative;
-}
 .pdfpv-thread__actions {
   position: absolute;
-  top: 0;
+  top: -2px;
   right: 32px;
   display: flex;
   background: var(--pdfpv-surface);
-  border-radius: 6px;
+  border-radius: 8px;
   opacity: 0;
+  transition: opacity 0.15s;
 }
-.pdfpv-thread__actions .pdfpv-iconbtn {
+.pdfpv-thread__actions .pdfpv-iconbtn,
+.pdfpv-reply__actions .pdfpv-iconbtn {
   width: 26px;
   height: 26px;
   color: var(--pdfpv-muted);
@@ -1865,96 +1922,165 @@
 .pdfpv-thread__actions:focus-within {
   opacity: 1;
 }
+/* Resolve: a round tick, shown on hover and on the selected card; green once resolved */
+.pdfpv-thread__resolve {
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  color: var(--pdfpv-muted);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+.pdfpv-thread:hover .pdfpv-thread__resolve,
+.pdfpv-thread.is-selected .pdfpv-thread__resolve,
+.pdfpv-thread__resolve:focus-visible,
+.pdfpv-thread__resolve.is-on {
+  opacity: 1;
+}
+.pdfpv .pdfpv-thread__resolve:hover:not(:disabled),
+.pdfpv-root .pdfpv-thread__resolve:hover:not(:disabled) {
+  color: var(--pdfpv-success);
+  background: var(--pdfpv-success-soft);
+}
+.pdfpv-thread__resolve.is-on {
+  color: var(--pdfpv-success);
+  background: var(--pdfpv-success-soft);
+}
 @media (hover: none) {
-  .pdfpv-thread__actions {
+  .pdfpv-thread__actions,
+  .pdfpv-reply__actions,
+  .pdfpv-thread__resolve {
     opacity: 1;
   }
 }
-.pdfpv-thread__editor {
-  margin: 4px 4px 0;
-}
-/* The box for a comment on the page being read, at the bottom of the comments panel */
-.pdfpv-comments__new {
-  flex: none;
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--pdfpv-border);
-}
-.pdfpv-thread__resolve {
-  width: 30px;
-  height: 30px;
-  color: var(--pdfpv-muted);
-}
-.pdfpv-thread__resolve.is-on {
-  color: #16a34a;
-  background: rgba(22, 163, 74, 0.12);
-}
 .pdfpv-thread__resolved {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 4px;
-  margin: 0 4px;
-  color: #16a34a;
-  font-size: 12px;
+  margin: 0 0 0 40px;
+  padding: 2px 9px 2px 7px;
+  color: var(--pdfpv-success);
+  background: var(--pdfpv-success-soft);
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
+/* The answers: a small avatar each, under the opening comment */
 .pdfpv-replies {
   display: grid;
-  gap: 8px;
-  margin: 2px 0 0 4px;
-  padding: 0 0 0 10px;
-  border-left: 2px solid var(--pdfpv-border);
+  gap: 10px;
+  margin: 2px 0 0 40px;
+  padding: 0;
   list-style: none;
 }
 .pdfpv-reply {
+  position: relative;
   display: grid;
   gap: 2px;
+  min-height: 22px;
+  padding-left: 30px;
+}
+.pdfpv-reply__avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.pdfpv-reply__line {
+  font-size: 13px;
 }
 .pdfpv-reply__actions {
   display: flex;
+  align-self: center;
   margin-left: auto;
   opacity: 0;
+  transition: opacity 0.15s;
 }
 .pdfpv-reply:hover .pdfpv-reply__actions,
 .pdfpv-reply__actions:focus-within {
   opacity: 1;
 }
-@media (hover: none) {
-  .pdfpv-reply__actions {
-    opacity: 1;
-  }
-}
-.pdfpv-reply__actions .pdfpv-iconbtn {
-  width: 24px;
-  height: 24px;
-  color: var(--pdfpv-muted);
+/* Fields inside a card line up with the text, not the avatar */
+.pdfpv-thread > .pdfpv-replybox,
+.pdfpv-thread__editor {
+  margin-left: 40px;
 }
 
+/* The box for a comment on the page being read, at the bottom of the comments panel */
+.pdfpv-comments__new {
+  flex: none;
+  padding: 10px 12px 12px;
+  background: var(--pdfpv-surface);
+  border-top: 1px solid var(--pdfpv-border);
+}
+
+/* A field for a reply: one rounded line that grows, with the send button in it */
 .pdfpv-replybox {
+  position: relative;
   display: grid;
   gap: 6px;
 }
 .pdfpv-replybox__field {
   box-sizing: border-box;
+  display: block;
   width: 100%;
-  min-height: 52px;
-  max-height: 180px;
-  padding: 7px 8px;
+  min-height: 38px;
+  max-height: 160px;
+  padding: 8px 44px 8px 14px;
+  overflow-y: auto;
   color: var(--pdfpv-text);
   background: var(--pdfpv-surface-2);
-  border: 1px solid var(--pdfpv-border);
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: 19px;
   font: inherit;
-  font-size: 13px;
-  resize: vertical;
+  font-size: 13.5px;
+  line-height: 1.45;
+  resize: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
-.pdfpv-replybox__field:focus {
-  outline: 2px solid var(--pdfpv-accent);
-  outline-offset: -1px;
-  border-color: transparent;
+.pdfpv-replybox__field:hover {
+  border-color: var(--pdfpv-border);
+}
+.pdfpv .pdfpv-replybox__field:focus,
+.pdfpv-root .pdfpv-replybox__field:focus {
+  background: var(--pdfpv-surface);
+  border-color: var(--pdfpv-accent);
+  box-shadow: 0 0 0 3px var(--pdfpv-accent-soft);
+  outline: none;
 }
 .pdfpv-replybox__field::placeholder {
   color: var(--pdfpv-muted);
+}
+.pdfpv-replybox__send {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--pdfpv-accent-contrast);
+  background: var(--pdfpv-accent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s;
+}
+.pdfpv-replybox__send:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+.pdfpv-replybox__send:disabled {
+  color: var(--pdfpv-muted);
+  background: var(--pdfpv-border);
+  cursor: default;
+}
+/* Changing a comment or a reply: a plain box, then Cancel and Save */
+.pdfpv-replybox.is-editing .pdfpv-replybox__field {
+  padding: 8px 10px;
+  border-radius: 10px;
 }
 .pdfpv-replybox__actions {
   display: flex;
@@ -1966,7 +2092,7 @@
   color: var(--pdfpv-text);
   background: var(--pdfpv-surface-2);
   border: 1px solid var(--pdfpv-border);
-  border-radius: 7px;
+  border-radius: 8px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -1980,6 +2106,17 @@
 .pdfpv-replybox__btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* The empty state of the panel: the icon in a soft circle */
+.pdfpv-empty__badge {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--pdfpv-accent);
+  background: var(--pdfpv-accent-soft);
+  border-radius: 50%;
 }
 
 /* The number of answers on the Reply button of the selection menu */

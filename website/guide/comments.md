@@ -33,7 +33,7 @@ Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. 
 
 | Where | Shows |
 | --- | --- |
-| Its card | The name of who commented (not who drew it), then the comment, then the answers |
+| Its card | The avatar and name of who commented (not who drew it), then the comment, then the answers |
 | Its menu | **Reply**, with the number of answers once there are some: "Reply 2" |
 | Its badge on the page | How many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
 | The annotation list | "1 comment", or "1 comment · 2 replies" |
@@ -179,5 +179,6 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - Replies are stored in the annotation. The library sends nothing anywhere: saving them, and showing other people's new replies, is up to your app.
 - Two people answering at the same time on two computers is not handled for you. Load the newest list from your server, for example with `setAnnotations()`.
 - There are no @mentions, emails or reactions.
+- Avatars show a person's initials, in a colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).

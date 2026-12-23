@@ -315,6 +315,44 @@ s = await page.evaluate(() => {
 check('narrow: the right panel floats, the block inside it does not', s.panel === 'absolute' && s.inner === 'static', s)
 await page.setViewport({ width: 1500, height: 1000 })
 
+// ----- The look: avatars, the send button, a field that grows -----
+await run(async (p) => {
+  p.setReadOnly(false)
+  await p.clearAnnotations()
+  await p.addAnnotation({ id: 'look', type: 'rectangle', pageNumber: 1, geometry: { x: 0.2, y: 0.2, width: 0.2, height: 0.1 },
+    replies: [{ text: 'First', author: { id: '8', name: 'Ben Carter' } }, { text: 'Second', author: { id: '7', name: 'Ana' } }, { text: 'Third', author: { id: '8', name: 'Ben Carter' } }, { text: 'Who?', author: null }] })
+  p.selectAnnotation('look')
+})
+await wait(400)
+let look = await page.evaluate(() => {
+  const card = document.querySelector('[data-conversation-id="look"]')
+  const avatar = (el) => ({ text: el.textContent.trim(), bg: getComputedStyle(el).backgroundColor, hidden: el.getAttribute('aria-hidden') })
+  return {
+    starter: avatar(card.querySelector('.pdfpv-thread__avatar')),
+    replies: [...card.querySelectorAll('.pdfpv-reply__avatar')].map(avatar),
+    nobodyHasIcon: Boolean(card.querySelectorAll('.pdfpv-reply__avatar')[2]?.querySelector('svg')),
+  }
+})
+check('avatars: initials of who wrote it ("BC", "A"), hidden from screen readers', look.starter.text === 'BC' && look.replies[0].text === 'A' && look.starter.hidden === 'true', look)
+check('the same person keeps the same colour; another person gets another', look.starter.bg === look.replies[1].bg && look.starter.bg !== look.replies[0].bg, look)
+check('a reply without an author: a person icon, no letters', look.nobodyHasIcon && look.replies[2].text === '', look)
+const sendOff = () => page.$eval('[data-conversation-id="look"] > .pdfpv-replybox [data-reply-action="save"]', (b) => b.disabled)
+check('the send button is off while the field is empty', await sendOff())
+const field = '[data-conversation-id="look"] > .pdfpv-replybox [data-reply-field]'
+const oneLine = await page.$eval(field, (e) => e.getBoundingClientRect().height)
+await page.click(field)
+await page.keyboard.type('One')
+for (let i = 0; i < 3; i++) { await page.keyboard.down('Shift'); await page.keyboard.press('Enter'); await page.keyboard.up('Shift'); await page.keyboard.type('more') }
+await wait()
+const fourLines = await page.$eval(field, (e) => e.getBoundingClientRect().height)
+check('it starts as one line and grows as you type', oneLine < 44 && fourLines > oneLine + 40, { oneLine, fourLines })
+check('the send button is on with text', !(await sendOff()))
+await page.click('[data-conversation-id="look"] > .pdfpv-replybox [data-reply-action="save"]'); await wait(300)
+check('a click on it sends; the field is one line again', (await run((p) => p.getAnnotation('look').replies.length)) === 5 && (await page.$eval(field, (e) => e.getBoundingClientRect().height)) === oneLine)
+await run((p) => p.resolve('look')); await wait(300)
+look = await page.evaluate(() => document.querySelector('[data-conversation-id="look"] .pdfpv-thread__resolved')?.textContent.trim())
+check('resolved: a green "Resolved by …" label', look?.startsWith('Resolved by'), look)
+
 check('no errors or warnings in the console', problems.length === 0, problems)
 await browser.close()
 process.exit(failures ? 1 : 0)

@@ -75,6 +75,7 @@ Use `[data-theme='dark']` or `[data-theme='amber']` to change another theme.
 | `--pdfpv-accent-contrast` | Text and icons on the main colour |
 | `--pdfpv-accent-soft` | A light version of the main colour |
 | `--pdfpv-error` | Error messages |
+| `--pdfpv-success`, `--pdfpv-success-soft` | Resolved comments: the text and its light background |
 
 ### With building blocks
 

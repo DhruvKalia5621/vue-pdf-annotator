@@ -28,6 +28,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
 import PdfReplyBox from './PdfReplyBox.vue'
+import PdfAvatar from './PdfAvatar.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation, openingComment } from '../annotations/annotationModel.js'
@@ -108,6 +109,9 @@ const fullDate = (iso) => new Date(iso).toLocaleString()
 const edited = (reply) => Date.parse(reply.updatedAt) - Date.parse(reply.createdAt) > 1000
 
 const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
+
+/** Who started the conversation: on a shape, who commented (not who drew it); on a pin or page comment, its author. */
+const starterOf = (annotation) => (openingComment(annotation) ?? annotation).author
 
 /** The answers under the opening comment (a pin's note is not a reply, so: all of its replies). */
 const answersOf = (annotation) => (openingComment(annotation) ? annotation.replies.slice(1) : annotation.replies)
@@ -230,7 +234,7 @@ onBeforeUnmount(forget)
     <div class="pdfpv-annotations__body">
       <div v-if="!cards.length" class="pdfpv-empty">
         <slot name="empty" :filter="filter" :read-only="readOnly">
-          <PdfIcon name="message" :size="28" />
+          <span class="pdfpv-empty__badge"><PdfIcon name="message" :size="22" /></span>
           <p class="pdfpv-empty__title">
             {{ filter === 'resolved' ? 'No resolved comments' : filter === 'open' && counts.all ? 'All comments are resolved' : 'No comments yet' }}
           </p>
@@ -256,10 +260,8 @@ onBeforeUnmount(forget)
               data-thread-action="select"
               @click="select(annotation)"
             >
+              <PdfAvatar class="pdfpv-thread__avatar" :author="starterOf(annotation)" :size="30" />
               <span class="pdfpv-thread__line">
-                <span class="pdfpv-thread__icon" :style="{ color: annotation.appearance[MAIN_COLOR_KEY[annotation.type]] }">
-                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="14" />
-                </span>
                 <!-- Named after who started the conversation: on a shape, who commented, not who drew it -->
                 <template v-if="openingComment(annotation)">
                   <strong>{{ nameOf(openingComment(annotation).author) }}</strong>
@@ -273,6 +275,9 @@ onBeforeUnmount(forget)
                 </template>
               </span>
               <span class="pdfpv-thread__where">
+                <span class="pdfpv-thread__icon" :style="{ color: annotation.appearance[MAIN_COLOR_KEY[annotation.type]] }">
+                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="12" />
+                </span>
                 <template v-if="isPageComment(annotation)">Page {{ annotation.pageNumber }}</template>
                 <template v-else>{{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}</template>
               </span>
@@ -355,7 +360,7 @@ onBeforeUnmount(forget)
               data-thread-action="resolve"
               @click="toggleResolved(annotation)"
             >
-              <PdfIcon name="check" :size="16" />
+              <PdfIcon name="check-circle" :size="18" />
             </button>
           </div>
 
@@ -390,6 +395,7 @@ onBeforeUnmount(forget)
 
           <ul v-if="answersOf(annotation).length" class="pdfpv-replies">
             <li v-for="reply in answersOf(annotation)" :key="reply.id" class="pdfpv-reply" :data-reply-id="reply.id">
+              <PdfAvatar class="pdfpv-reply__avatar" :author="reply.author" :size="22" />
               <div class="pdfpv-reply__line">
                 <strong>{{ nameOf(reply.author) }}</strong>
                 <span class="pdfpv-thread__meta" :title="fullDate(reply.createdAt)">
