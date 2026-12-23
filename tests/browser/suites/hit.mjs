@@ -3,6 +3,11 @@ import { BASE, launchBrowser } from '../support/setup.mjs'
 const browser = await launchBrowser({ width: 1400, height: 1100 })
 const page = await browser.newPage()
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+// This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
+await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
+await new Promise((r) => setTimeout(r, 300))
+await page.click('[data-panel-tab="annotations"]')
+await new Promise((r) => setTimeout(r, 200))
 await new Promise((r) => setTimeout(r, 700))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const b = await page.$eval('.pdfpv-page[data-page-number="1"]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })

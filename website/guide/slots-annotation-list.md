@@ -1,17 +1,19 @@
 # Annotation list
 
-The right panel lists all annotations. Change one row, the empty message, or the whole panel.
+The list of all annotations can be a tab of the right panel. Change one row, the empty message, or the whole panel.
 
 | Slot | What it replaces | What you get |
 | --- | --- | --- |
 | `#annotation-item` | The content of one row | See below |
 | `#empty-annotations` | The message of an empty list | `readOnly` |
-| `#annotation-panel` | The whole panel, with both tabs (Annotations and Comments) | `annotator`, `state` |
+| `#annotation-panel` | The whole panel, with all its tabs | `annotator`, `state` |
+
+The list is not shown by default: the right panel has only the comments. Add its tab with `panel-tabs`, as in the examples below.
 
 ## Change one row
 
 ```vue
-<PdfAnnotatorViewer src="/my-file.pdf">
+<PdfAnnotatorViewer src="/my-file.pdf" :panel-tabs="['annotations', 'comments']">
   <template #annotation-item="{ annotation, label, snippet, locked, select, remove }">
     <div style="padding: 8px" @click="select()">
       <strong>{{ label }}</strong>, page {{ annotation.pageNumber }}
@@ -38,6 +40,8 @@ The right panel lists all annotations. Change one row, the empty message, or the
 `.stop` in `@click.stop` is needed, because otherwise the click on Delete would also select the row.
 
 ## The empty message
+
+Inside the same `<PdfAnnotatorViewer :panel-tabs="['annotations', 'comments']">`:
 
 ```vue
 <template #empty-annotations="{ readOnly }">
@@ -115,7 +119,7 @@ When you use `<PdfAnnotationList>` yourself, its slots have shorter names: `#ite
 
 ## Good to know
 
-- `#annotation-item` and `#empty-annotations` belong to **our** panel. With `#annotation-panel` they are not used.
+- `#annotation-item` and `#empty-annotations` belong to **our** list. Without the Annotations tab, or with `#annotation-panel`, they are not used. In the first case the console says so.
 - **`remove()` acts like the user:** it respects locks, and events say `source: 'user'`. `annotator.deleteAnnotation()` acts like your code: a lock does not stop it, so check `isAnnotationLocked()`.
 - Our list is sorted by page. `state.annotations` is in the order of drawing.
 - Give your own panel a width.

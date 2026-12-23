@@ -4,7 +4,7 @@ Any annotation can have a conversation: people answer, change their own replies,
 
 ## A small example
 
-The full viewer has it already, in the **Comments** tab on the right:
+The full viewer has it already, in its right panel:
 
 ```vue
 <PdfAnnotatorViewer src="/my-file.pdf" :user="{ id: '7', name: 'Ana' }" v-model:annotations="annotations" />
@@ -12,22 +12,24 @@ The full viewer has it already, in the **Comments** tab on the right:
 
 Give a `user`: it is saved as the author of every reply. The replies are part of the annotations, so `v-model:annotations` saves them too.
 
-## Only comments, no annotation list
+## The list of all annotations too
+
+The right panel shows only the comments. Add the list of all annotations as a second tab:
 
 ```vue
-<PdfAnnotatorViewer src="/my-file.pdf" :panel-tabs="['comments']" />
+<PdfAnnotatorViewer src="/my-file.pdf" :panel-tabs="['annotations', 'comments']" />
 ```
 
 | `panel-tabs` | The right panel shows |
 | --- | --- |
-| `['annotations', 'comments']` | Both, as two tabs (the default) |
+| `['comments']` | Only the comments and their replies (the default) |
+| `['annotations', 'comments']` | Both, as two tabs; the Annotations tab opens first |
 | `['comments', 'annotations']` | Both, and the Comments tab opens first |
-| `['comments']` | Only the comments and their replies |
 | `['annotations']` | Only the list of annotations |
 
 ## A comment on a shape
 
-Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. A small box opens next to it. What you type becomes the first reply of its conversation, so it also shows in the Comments tab.
+Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. A small box opens next to it. What you type becomes the first reply of its conversation, so it also shows in the comments panel.
 
 Shapes with replies get a small badge with their number. A click on it shows the conversation.
 
@@ -46,9 +48,9 @@ Ask for a comment right after each drawing:
 
 | Where | What |
 | --- | --- |
-| The Comments tab | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. |
+| The comments panel | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. |
 | A card | A click selects the annotation and scrolls the pages to it |
-| The page | Select an annotation, then press **Comment** (no replies yet: a box next to it) or **Reply** (the Comments tab) |
+| The page | Select an annotation, then press **Comment** (no replies yet: a box next to it) or **Reply** (the comments panel) |
 | A badge | A click shows the conversation |
 | Their own reply | Change it or delete it (the pencil and the bin next to it) |
 | Ctrl + Z | Undo a reply, a change or a resolve, like any other change |
@@ -125,7 +127,7 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 
 ## In your own layout
 
-`<PdfComments>` is the Comments tab as a [building block](/guide/building-blocks):
+`<PdfComments>` is the comments panel as a [building block](/guide/building-blocks):
 
 ```vue
 <PdfPages style="height: 600px" />

@@ -22,6 +22,11 @@ const state = () => page.evaluate(() => ({
 }))
 
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+// This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
+await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
+await new Promise((r) => setTimeout(r, 300))
+await page.click('[data-panel-tab="annotations"]')
+await new Promise((r) => setTimeout(r, 200))
 await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-annot-layer')
 await wait(700)
 const box = await page.$eval('.pdfpv-page[data-page-number="1"]', (e) => e.getBoundingClientRect().toJSON())

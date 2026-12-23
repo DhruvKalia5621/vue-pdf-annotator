@@ -44,11 +44,12 @@ const user = { id: '7', name: 'Ana' }
 // true = nobody can draw or delete in the interface.
 const readOnly = ref(false)
 
-// The tabs of the right panel: both, or only the comments (the panel-tabs prop).
-const panelTabs = ref(['annotations', 'comments'])
-const commentsOnly = () => panelTabs.value.length === 1
-function togglePanelTabs() {
-	panelTabs.value = commentsOnly() ? ['annotations', 'comments'] : ['comments']
+// The tabs of the right panel (the panel-tabs prop): only the comments, as by
+// default, or the list of annotations too.
+const panelTabs = ref(['comments'])
+const withList = () => panelTabs.value.includes('annotations')
+function toggleList() {
+	panelTabs.value = withList() ? ['comments'] : ['annotations', 'comments']
 }
 
 // Ask for a comment right after a shape is drawn; reply badges on the shapes.
@@ -141,10 +142,10 @@ onMounted(() => {
 
 // The on/off switches on the left. on() reads the value, flip() changes it.
 const toggles = [
-	{ label: 'Custom slots', hint: 'Our own list rows and messages (scoped slots)', on: () => customSlots.value, flip: () => (customSlots.value = !customSlots.value) },
+	{ label: 'Custom slots', hint: 'Our own list rows and messages (scoped slots); the rows need the Annotations tab', on: () => customSlots.value, flip: () => (customSlots.value = !customSlots.value) },
 	{ label: 'Comment after drawing', hint: 'The comment-after-draw prop', on: () => commentAfterDraw.value, flip: () => (commentAfterDraw.value = !commentAfterDraw.value) },
 	{ label: 'Reply badges', hint: 'The comment-badges prop', on: () => commentBadges.value, flip: () => (commentBadges.value = !commentBadges.value) },
-	{ label: 'Only the Comments tab', hint: "panel-tabs: ['comments']", on: commentsOnly, flip: togglePanelTabs },
+	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
 const hookToggles = [

@@ -14,9 +14,9 @@
           +-- PdfToolbar          page, zoom, layout, tools       (building block)
           +-- PdfSidebar          tabs: PdfThumbnails, PdfOutline (building blocks)
           +-- PdfPages            the pages, drawing, keys        (building block)
-          +-- right panel         tabs (see `panelTabs`):
-                PdfAnnotationList   annotation list                 (building block)
+          +-- right panel         see `panelTabs`; by default only the comments:
                 PdfComments         conversations and replies       (building block)
+                PdfAnnotationList   annotation list, when asked for (building block)
 
   The building blocks are exported too: developers can place them in their
   own layout around their own createPdfAnnotator() instance.
@@ -25,10 +25,11 @@
     #header-actions                       extra buttons in the header
     #toolbar="{ annotator, state }"        the whole toolbar
     #sidebar="{ annotator, state }"        the whole left panel
-    #annotation-panel="{ annotator, state }"  the whole right panel (both tabs)
+    #annotation-panel="{ annotator, state }"  the whole right panel (all its tabs)
     #annotation-item="{ annotation, selected, locked, label, icon, snippet, select, remove }"
-                                          one row of the annotation list
-    #empty-annotations="{ readOnly }"     the list's "no annotations" message
+                                          one row of the annotation list (needs the
+                                          'annotations' tab in panelTabs)
+    #empty-annotations="{ readOnly }"     the list's "no annotations" message (the same)
     #loading                              while the PDF opens
     #password-prompt="{ incorrect, submit, cancel }"  your own box for a protected PDF's password
     #error="{ message, passwordCancelled, retryPassword }"  when it failed
@@ -40,7 +41,7 @@
     <PdfAnnotatorViewer ref="viewer" />   ->   viewer.value.instance.on('annotation-created', ...)
 -->
 <script setup>
-import { computed, provide, ref, toRaw, watch } from 'vue'
+import { computed, provide, ref, toRaw, useSlots, watch, watchEffect } from 'vue'
 import PdfHeader from './PdfHeader.vue'
 import PdfToolbar from './PdfToolbar.vue'
 import PdfStyleBar from './PdfStyleBar.vue'
@@ -135,12 +136,12 @@ const props = defineProps({
   // Whether the right panel (annotations / comments) starts open.
   defaultShowAnnotationsSidebar: { type: Boolean, default: true },
   // The tabs of the right panel, in this order; the first one is open at the start.
-  //   ['annotations', 'comments']   both (the default)
-  //   ['comments']                  only the comments and their replies
+  //   ['comments']                  only the comments and their replies (the default)
+  //   ['annotations', 'comments']   the list of annotations too, in a tab of its own
   //   ['annotations']               only the list of annotations
   panelTabs: {
     type: Array,
-    default: () => ['annotations', 'comments'],
+    default: () => ['comments'],
     validator: (value) => value.length > 0 && value.every((tab) => ['annotations', 'comments'].includes(tab)),
   },
   // Extra inline styles for the outer box, e.g. { height: '600px' }.
@@ -241,10 +242,24 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
 const showSidebar = ref(props.defaultShowSidebar)
 const showAnnotations = ref(props.defaultShowAnnotationsSidebar)
 
-// The right panel's tabs: known names only, each once (a wrong value falls back to both).
+// The right panel's tabs: known names only, each once (a wrong value falls back to the comments).
 const panelTabs = computed(() => {
   const tabs = [...new Set((props.panelTabs ?? []).filter((tab) => PANEL_TABS.includes(tab)))]
-  return tabs.length ? tabs : PANEL_TABS
+  return tabs.length ? tabs : ['comments']
+})
+
+// The list's slots do nothing without the list: say so once, instead of failing silently.
+const slots = useSlots()
+let toldAboutListSlots = false
+watchEffect(() => {
+  if (toldAboutListSlots || panelTabs.value.includes('annotations') || slots['annotation-panel']) return
+  const given = ['annotation-item', 'empty-annotations'].filter((name) => slots[name])
+  if (!given.length) return
+  toldAboutListSlots = true
+  console.warn(
+    `[vue-pdf-annotator] <PdfAnnotatorViewer>: the ${given.map((name) => `#${name}`).join(' and ')} slot is not shown, ` +
+      `because the right panel has no Annotations tab. Add it: :panel-tabs="['annotations', 'comments']".`,
+  )
 })
 const activeTab = ref(panelTabs.value[0])
 watch(panelTabs, (tabs) => {

@@ -5,7 +5,7 @@ aside: false
 
 # Full viewer
 
-One component gives you everything: header, toolbar, style bar, page thumbnails, outline, pages, the annotation list and the comments.
+One component gives you everything: header, toolbar, style bar, page thumbnails, outline, pages and the comments. The list of all annotations can be added as a second tab.
 
 [Open full screen in a new tab](/demo/full-viewer){.full-screen target="_blank"}
 
@@ -75,7 +75,7 @@ import 'vue-pdf-annotator/style.css'
 | `v-model:layout-mode` | `'continuous'` | `'single'`, `'continuous'`, `'facing'` or `'continuous-facing'` |
 | `default-show-sidebar` | `true` | The left panel starts open |
 | `default-show-annotations-sidebar` | `true` | The right panel starts open |
-| `panel-tabs` | `['annotations', 'comments']` | The tabs of the right panel. `['comments']` shows only the comments. See [Comments and replies](/guide/comments). |
+| `panel-tabs` | `['comments']` | The tabs of the right panel. `['annotations', 'comments']` adds the list of all annotations. See [Comments and replies](/guide/comments). |
 | `layout-style` | `{}` | Extra styles for the outer box, such as `{ height: '600px' }` |
 
 `hooks`, `tool-styles`, `load-on-demand`, `initial-page` and `initial-zoom` are read once, when the viewer is created.

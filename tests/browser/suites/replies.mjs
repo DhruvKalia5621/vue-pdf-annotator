@@ -58,9 +58,21 @@ await run(async (p) => {
 })
 await wait(300)
 
-// ----- The two tabs -----
+// ----- By default: only the comments -----
 let s = await panel()
-check('two tabs, Annotations open first, with counts', JSON.stringify(s.tabs) === JSON.stringify(['annotations* 3', 'comments 2']), s.tabs)
+check('by default: no tabs, no annotation list, the comments with their header', s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
+check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel' && s.badge === '2', [s.toggle, s.badge])
+
+// ----- The two tabs (panel-tabs: ['annotations', 'comments']) -----
+// Added while the viewer is open: the Comments tab stays open, as it is still there.
+await clickButton('Annotations tab')
+await wait(400)
+s = await panel()
+check('adding the Annotations tab keeps the open Comments tab open', JSON.stringify(s.tabs) === JSON.stringify(['annotations 3', 'comments* 2']), s.tabs)
+await page.click('[data-panel-tab="annotations"]')
+await wait()
+s = await panel()
+check('two tabs with counts; the Annotations tab opens', JSON.stringify(s.tabs) === JSON.stringify(['annotations* 3', 'comments 2']), s.tabs)
 check('the list shows; the comments are mounted but hidden', s.listShown && !s.commentsShown, s)
 check('header button names the panel and counts annotations', s.toggle === 'Toggle annotations panel' && s.badge === '3', [s.toggle, s.badge])
 s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
@@ -201,17 +213,17 @@ s = await panel()
 check('read-only viewer: replies still show; no box, no Resolve, no edit buttons', s.cards.length === 3 && s.cards.every((c) => !c.box && c.resolve === null && c.replies.every((r) => !r.edit)) && !s.menu.includes('reply'), s)
 await run((p) => p.setReadOnly(false))
 
-// ----- panel-tabs: only the comments -----
-await clickButton('Only the Comments tab')
+// ----- panel-tabs: back to only the comments -----
+await clickButton('Annotations tab')
 await wait(400)
 s = await panel()
 check("panel-tabs ['comments']: no tabs, no annotation list, the comments with their header", s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
-check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel' && s.badge === '3', [s.toggle, s.badge])
+check('the header button counts the open conversations', s.toggle === 'Toggle comments panel' && s.badge === '3', [s.toggle, s.badge])
 await run((p) => p.selectAnnotation('box'))
 await wait(300)
 s = await panel()
 check('the Reply button still works with comments only', s.menu.includes('reply'), s.menu)
-await clickButton('Only the Comments tab')
+await clickButton('Annotations tab')
 await wait(400)
 s = await panel()
 check('back to both tabs', s.tabs.length === 2 && s.listMounted, s.tabs)

@@ -6,6 +6,11 @@ const problems = []
 page.on('console', (m) => { if (['error', 'warn'].includes(m.type()) && !m.text().includes('404')) problems.push(`[${m.type()}] ${m.text()}`) })
 page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`))
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+// This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
+await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
+await new Promise((r) => setTimeout(r, 300))
+await page.click('[data-panel-tab="annotations"]')
+await new Promise((r) => setTimeout(r, 200))
 let failures = 0
 const check = (label, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : '  -> ' + JSON.stringify(extra)}`) }
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms))

@@ -15,6 +15,11 @@ const at = (b, fx, fy) => ({ x: b.x + b.w * fx, y: b.y + b.h * fy })
 // ===================== FULL VIEWER (rebuilt from blocks) =====================
 console.log('--- full viewer ---')
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' }); await wait(800)
+// This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
+await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
+await new Promise((r) => setTimeout(r, 300))
+await page.click('[data-panel-tab="annotations"]')
+await new Promise((r) => setTimeout(r, 200))
 const P = 'document.querySelector("#app").__vue_app__._instance.refs.viewer.instance'
 const thumbs = await page.$$eval('.pdfpv-sidebar .pdfpv-thumb img', (imgs) => imgs.map((i) => ({ src: i.src, ok: i.complete && i.naturalWidth > 0 })))
 check('sidebar thumbnails are <img> from blob URLs', thumbs.length >= 3 && thumbs.every((t) => t.src.startsWith('blob:') && t.ok), JSON.stringify(thumbs.slice(0, 2)))

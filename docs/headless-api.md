@@ -797,7 +797,7 @@ await annotator.reopen(id) // resolved: null
 
 - A reply is `{ id, author, text, createdAt, updatedAt }`; `resolved` is `{ by, at }` or `null`.
 - They work like `updateAnnotation()`: `before-update` hooks run (with `context.reply`), each is **one undo step**, and `annotation-updated` fires before the reply event.
-- In the interface (the Comments tab, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
+- In the interface (the comments panel, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
 - **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply**, which opens the comments panel (or, without one, the same box). Annotations with replies show a badge with their number (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark.
 - Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
@@ -1047,7 +1047,7 @@ When the data changes, the function runs again with a new, empty box (`cleanup()
 Keep the full viewer and replace **one part** of it. Leave a slot out and the built-in part stays.
 
 ```vue
-<PdfAnnotatorViewer src="/file.pdf" v-model:annotations="annotations">
+<PdfAnnotatorViewer src="/file.pdf" v-model:annotations="annotations" :panel-tabs="['annotations', 'comments']">
   <!-- your own toolbar -->
   <template #toolbar="{ annotator, state }">
     <button @click="annotator.setTool('arrow')">Arrow</button>
@@ -1077,8 +1077,8 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#style-bar` | the style bar (not shown while read-only) | `{ annotator, state }` |
 | `#sidebar` | the whole left panel (thumbnails / outline) | `{ annotator, state }` |
 | `#annotation-panel` | the whole right panel | `{ annotator, state }` |
-| `#annotation-item` | one row of the annotation list (our `<li>` and its selected style stay around it) | `{ annotation, selected, locked, label, icon, snippet, select(), remove() }` |
-| `#empty-annotations` | the list's "No annotations yet" | `{ readOnly }` |
+| `#annotation-item` | one row of the annotation list (our `<li>` and its selected style stay around it); needs `'annotations'` in `panel-tabs` | `{ annotation, selected, locked, label, icon, snippet, select(), remove() }` |
+| `#empty-annotations` | the list's "No annotations yet"; needs `'annotations'` in `panel-tabs` | `{ readOnly }` |
 | `#loading` | the "Loading PDF…" message | |
 | `#password-prompt` | the box asking for a [protected PDF's password](#password-protected-pdfs) | `{ incorrect, submit(password), cancel() }` |
 | `#error` | the error message (and the "Enter password" button after a cancelled password) | `{ message, passwordCancelled, retryPassword() }` |
@@ -1126,7 +1126,7 @@ viewer.value?.instance.goToPage(2)
 </script>
 
 <template>
-  <PdfAnnotatorViewer ref="viewer" src="/file.pdf" @page-change="(page) => page + 1">
+  <PdfAnnotatorViewer ref="viewer" src="/file.pdf" :panel-tabs="['annotations', 'comments']" @page-change="(page) => page + 1">
     <template #annotation-item="{ annotation, label, select }">...</template>
   </PdfAnnotatorViewer>
 </template>

@@ -1120,7 +1120,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   defaultShowAnnotationsSidebar?: boolean
   /**
    * The tabs of the right panel, in this order; the first is open at the start.
-   * Default ['annotations', 'comments']. ['comments'] shows only the comments and their replies.
+   * Default ['comments']: only the comments and their replies. ['annotations', 'comments']
+   * adds the list of annotations (needed for the #annotation-item and #empty-annotations slots).
    */
   panelTabs?: PanelTab[]
   /** Extra inline styles for the outer box, e.g. { height: '600px' }. */
@@ -1152,9 +1153,9 @@ export interface PdfAnnotatorViewerSlots {
   sidebar?: SlotFn<PanelSlotProps>
   /** Replaces the whole right panel (its header included). */
   'annotation-panel'?: SlotFn<PanelSlotProps>
-  /** Replaces one row of the annotation list. */
+  /** Replaces one row of the annotation list. Needs 'annotations' in panelTabs. */
   'annotation-item'?: SlotFn<AnnotationItemSlotProps>
-  /** Replaces the list's "No annotations yet". */
+  /** Replaces the list's "No annotations yet". Needs 'annotations' in panelTabs. */
   'empty-annotations'?: SlotFn<{ readOnly: boolean }>
   /** While the PDF opens. */
   loading?: SlotFn

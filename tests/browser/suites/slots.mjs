@@ -44,9 +44,20 @@ check('#toolbar replaces the built-in toolbar', (await page.$$('.pdfpv-toolbar')
 check('#toolbar gets live state', (await page.$eval('.my-page', (e) => e.textContent)) === 'p1/5', await page.$eval('.my-page', (e) => e.textContent))
 await page.click('.my-arrow'); await wait(100)
 check('#toolbar gets the instance (setTool works)', (await page.evaluate(`${P}.state.activeTool`)) === 'arrow')
-check('other parts kept (sidebar, pages, list, comments)', (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-pages')).length === 1 && (await page.$$('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')).length === 1 && (await page.$$('.pdfpv-rightpanel > .pdfpv-comments')).length === 1)
+check('other parts kept (sidebar, pages, comments)', (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-pages')).length === 1 && (await page.$$('.pdfpv-rightpanel > .pdfpv-comments')).length === 1)
 
 // ---- 2. annotation-item + empty-annotations ----
+// Without the Annotations tab (the default) these slots cannot show: one warning says so.
+await page.evaluate(() => {
+  const { h } = window.__h
+  window.__mount({ 'annotation-item': () => h('div', { class: 'my-item' }, 'x'), 'empty-annotations': () => h('p', { class: 'my-empty' }, 'none') })
+}); await wait(800)
+const told = problems.filter((t) => t.includes('#annotation-item and #empty-annotations slot is not shown'))
+check('list slots without the Annotations tab: not shown, one warning that says how to add it', told.length === 1 && told[0].includes(":panel-tabs=\"['annotations', 'comments']\"") && (await page.$$('.my-empty')).length === 0, told.join('\n'))
+const others = problems.filter((t) => !told.includes(t))
+problems.length = 0
+problems.push(...others)
+
 await page.evaluate(() => {
   const { h } = window.__h
   window.__mount({
@@ -57,7 +68,7 @@ await page.evaluate(() => {
         h('button', { class: 'my-remove', onClick: remove }, 'x'),
         h('button', { class: 'my-mutate', onClick: () => { annotation.pageNumber = 99 } }, 'm'),
       ]),
-  })
+  }, { panelTabs: ['annotations', 'comments'] })
 }); await wait(1200)
 check('#empty-annotations replaces the empty message', (await page.$eval('.my-empty', (e) => e.textContent)) === 'Nothing yet (ro=false)')
 await page.evaluate(`${P}.addAnnotation({ type: 'text', pageNumber: 2, geometry: { x: 0.1, y: 0.1, width: 0.2, height: 0.05 }, content: { text: 'Fix typo' }, author: { id: '1', name: 'Ana' } })`)
@@ -118,7 +129,7 @@ check('header toggles hide the slotted panels', hidden.every((d) => d === 'none'
 
 // ---- 5. no slots: all defaults ----
 await page.evaluate(() => window.__mount({})); await wait(1200)
-check('without slots: built-in toolbar, sidebar, list, comments', (await page.$$('.pdfpv-toolbar')).length === 1 && (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-annotations:not(.pdfpv-comments) .pdfpv-empty__title')).length === 1 && (await page.$$('.pdfpv-comments')).length === 1)
+check('without slots: built-in toolbar, sidebar and comments; no annotation list by default', (await page.$$('.pdfpv-toolbar')).length === 1 && (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-annotations:not(.pdfpv-comments)')).length === 0 && (await page.$$('.pdfpv-comments')).length === 1 && (await page.$$('[data-panel-tab]')).length === 0)
 check('without slots: no slot wrappers', (await page.$$('.pdfpv-slot-panel')).length === 0)
 
 check('no console errors / warnings', problems.length === 0, problems.join('\n'))

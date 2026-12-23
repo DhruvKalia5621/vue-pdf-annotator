@@ -18,6 +18,11 @@ async function drag(from, to, steps = 8) { await page.mouse.move(from.x, from.y)
 const clearAll = async () => { await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Clear all').click()); await wait(100) }
 
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+// This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
+await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
+await new Promise((r) => setTimeout(r, 300))
+await page.click('[data-panel-tab="annotations"]')
+await new Promise((r) => setTimeout(r, 200))
 await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-annot-layer')
 await wait(700)
 let b = await box()

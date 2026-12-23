@@ -55,9 +55,11 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 | `#toolbar` | The toolbar | `annotator`, `state` |
 | `#style-bar` | The style bar | `annotator`, `state` |
 | `#sidebar` | The left panel | `annotator`, `state` |
-| `#annotation-panel` | The whole right panel (both tabs) | `annotator`, `state` |
-| `#annotation-item` | One row of the annotation list | `annotation`, `label`, `icon`, `snippet`, `replyCount`, `selected`, `locked`, `select()`, `remove()` |
-| `#empty-annotations` | The message of an empty list | `readOnly` |
+| `#annotation-panel` | The whole right panel | `annotator`, `state` |
+| `#annotation-item` | One row of the annotation list (needs its tab, see below) | `annotation`, `label`, `icon`, `snippet`, `replyCount`, `selected`, `locked`, `select()`, `remove()` |
+| `#empty-annotations` | The message of an empty list (the same) | `readOnly` |
+
+The annotation list is not in the right panel by default. `#annotation-item` and `#empty-annotations` need it: add `:panel-tabs="['annotations', 'comments']"`.
 
 ## Slots on the pages
 

@@ -37,6 +37,7 @@ function openFile(event) {
       v-model:annotations="annotations"
       src="/quick-tour.pdf"
       title="Viewer with slots"
+      :panel-tabs="['annotations', 'comments']"
       :user="{ id: '7', name: 'Ana' }"
     >
       <!-- Adds a button to the header -->

@@ -89,7 +89,8 @@ const hiddenNote = computed(() =>
     </aside>
 
     <div class="slots__viewer">
-      <PdfAnnotatorViewer v-model:annotations="annotations" :src="src" :user="user" title="Slots demo">
+      <!-- Both tabs: #annotation-item and #empty-annotations are slots of the Annotations tab -->
+      <PdfAnnotatorViewer v-model:annotations="annotations" :src="src" :user="user" :panel-tabs="['annotations', 'comments']" title="Slots demo">
         <!-- #header-actions: extra buttons in the header -->
         <template v-if="on.headerActions" #header-actions>
           <button class="my-btn" @click="shared = 'Link copied!'">🔗 Share</button>

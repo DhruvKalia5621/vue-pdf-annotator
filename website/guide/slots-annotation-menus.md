@@ -35,7 +35,7 @@ Both get the same things.
 | `editNote()` | Opens our box to change the words of a comment, replacement or insertion |
 | `canReply` | The user may comment or answer (not read-only, not locked) |
 | `comment()` | Opens our box next to it. What is typed becomes a reply |
-| `reply()` | Opens its conversation in the Comments tab, with the cursor in the reply field. Without a Comments tab, the same as `comment()` |
+| `reply()` | Opens its conversation in the comments panel, with the cursor in the reply field. Without a comments panel, the same as `comment()` |
 
 ## Other buttons for each type
 
