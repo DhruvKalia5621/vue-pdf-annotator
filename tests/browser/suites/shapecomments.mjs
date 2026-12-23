@@ -64,8 +64,8 @@ check('Enter saves it as the first reply, by the user', JSON.stringify(await rep
 s = await dom()
 check('the shape gets a badge with 1', s.badges.length === 1 && s.badges[0].id === 'box' && s.badges[0].text === '1', s.badges)
 check('the box is closed; the menu now says Reply, without a number (nobody has answered)', !s.box && s.menu.includes('Reply'), s)
-const badge = await page.$eval('[data-comment-badge="box"]', (e) => e.getBoundingClientRect().toJSON())
-check('the badge is at the top-right corner of the shape', Math.abs(badge.x + badge.width / 2 - shapeRect.right) < 4 && Math.abs(badge.y + badge.height / 2 - shapeRect.top) < 4, { badge, shapeRect })
+const badge = await page.$eval('[data-comment-badge="box"]', (e) => ({ ...e.getBoundingClientRect().toJSON(), pageRight: e.closest('.pdfpv-page').getBoundingClientRect().right }))
+check('the badge is in the page\'s right margin, level with the top of the shape', Math.abs(badge.right - (badge.pageRight - 8)) < 2 && Math.abs(badge.y + badge.height / 2 - shapeRect.top) < 4 && badge.x > shapeRect.right, { badge, shapeRect })
 
 // ----- Undo -----
 await page.focus('.pdfpv-pages')

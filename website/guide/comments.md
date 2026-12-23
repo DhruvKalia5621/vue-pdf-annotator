@@ -35,7 +35,7 @@ Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. 
 | --- | --- |
 | In the panel | The avatar and name of who commented (not who drew it), then the comment, then the answers. A bar on the left in the shape's colour shows which mark it belongs to. |
 | Its menu | **Reply**, with the number of answers once there are some: "Reply 2" |
-| Its badge on the page | In the shape's colour: how many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
+| Its badge on the page | In the page's right margin, level with the shape, so it covers no words. In the shape's colour: how many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
 | The annotation list | "1 comment", or "1 comment, 2 replies" |
 
 In the saved data, the comment is the annotation's **first reply** (`replies[0]`); the answers follow it. Its author can change or delete it like any reply; when it is deleted, the next reply starts the conversation.
@@ -181,4 +181,5 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - There are no @mentions, emails or reactions.
 - Avatars show a person's initials, in a quiet colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
+- Badges sit in the page's right margin. Two marks at the same height get their badges side by side. A PDF with text right up to the edge of the page can still have words under a badge.
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).

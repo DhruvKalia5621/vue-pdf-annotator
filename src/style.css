@@ -2357,7 +2357,7 @@
   font-weight: 500;
 }
 
-/* The number of comments of an annotation, at the top-right corner of its box (comment-badges) */
+/* The number of comments of an annotation, in the page's right margin level with it (comment-badges) */
 .pdfpv-comment-badge {
   position: absolute;
   z-index: 2;
@@ -2373,7 +2373,7 @@
   box-shadow: 0 1px 2px rgba(20, 22, 24, 0.2);
   font: 600 11px/1 var(--pdfpv-font);
   font-variant-numeric: tabular-nums;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
   cursor: pointer;
   pointer-events: auto;
 }

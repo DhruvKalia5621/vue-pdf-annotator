@@ -66,6 +66,30 @@ check('a page comment (no mark): a plain grey bar', s.Page?.mark === null && s.P
 s = await page.evaluate(() => { const b = document.querySelector('[data-comment-badge="red"]'); return b && { border: getComputedStyle(b).borderTopColor, text: b.textContent.trim() } })
 check('the badge on the shape: in the shape\'s colour', s?.border === 'rgb(217, 45, 32)' && s.text === '1', s)
 
+// ----- Badges sit in the margin: never on the words, side by side at the same height -----
+// (The words' boxes exist only while a text tool is on.)
+await run((p) => p.setTool('text-select'))
+await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span', { timeout: 5000 })
+await run(async (p) => {
+  const words = [...document.querySelectorAll('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span')].filter((s) => s.textContent.trim().length > 10)
+  const page = document.querySelector('.pdfpv-page[data-page-number="1"]').getBoundingClientRect()
+  const rectOf = (span) => { const r = span.getBoundingClientRect(); return { x: (r.left - page.left) / page.width, y: (r.top - page.top) / page.height, width: r.width / 2 / page.width, height: r.height / page.height } }
+  const line = rectOf(words[3])
+  await p.addAnnotation({ id: 'hl1', type: 'highlight', pageNumber: 1, geometry: { rects: [line] }, content: { quote: 'a' }, replies: [{ text: 'One' }] })
+  await p.addAnnotation({ id: 'hl2', type: 'highlight', pageNumber: 1, geometry: { rects: [{ ...line, x: line.x + line.width }] }, content: { quote: 'b' }, replies: [{ text: 'Two' }] })
+})
+await wait(300)
+s = await page.evaluate(() => {
+  const box = (el) => el.getBoundingClientRect()
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  const badges = ['hl1', 'hl2'].map((id) => box(document.querySelector(`[data-comment-badge="${id}"]`)))
+  const words = [...document.querySelectorAll('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span')].filter((w) => w.textContent.trim()).map(box)
+  return { onWords: badges.filter((b) => words.some((w) => hit(b, w))).length, overlap: hit(badges[0], badges[1]), sameHeight: Math.abs(badges[0].top - badges[1].top) < 1 }
+})
+check('badges of text marks cover no words', s.onWords === 0, s)
+check('two marks on one line: their badges side by side, not on top of each other', s.sameHeight && !s.overlap, s)
+await run((p) => p.setTool('select'))
+
 // ----- Resolve is a worded button -----
 await run((p) => p.selectAnnotation('red')); await wait()
 s = await page.evaluate(() => { const b = document.querySelector('[data-conversation-id="red"] [data-thread-action="resolve"]'); return { text: b.textContent.trim(), shown: getComputedStyle(b).opacity } })

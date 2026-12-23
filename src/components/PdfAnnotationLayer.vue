@@ -53,7 +53,7 @@ import {
   sameGeometry,
   simplifyPoints,
 } from '../annotations/geometry.js'
-import { defaultAppearance, isMovable, resizeMode, NOTE_TYPES, TEXT_EDIT_TYPES, TEXT_TOOL_TYPES } from '../annotations/annotationModel.js'
+import { defaultAppearance, isMovable, resizeMode, NOTE_TYPES, TEXT_EDIT_TYPES, TEXT_MARK_TYPES, TEXT_TOOL_TYPES } from '../annotations/annotationModel.js'
 
 const props = defineProps({
   // Which page this layer belongs to (1-based).
@@ -132,16 +132,49 @@ const texts = computed(() => renderedAnnotations.value.filter((a) => a.type === 
 const textEdits = computed(() => renderedAnnotations.value.filter((a) => TEXT_EDIT_TYPES.includes(a.type)))
 const comments = computed(() => renderedAnnotations.value.filter((a) => a.type === 'comment'))
 
-/** Annotations with replies get a small badge at the top-right corner of their box (a pin is a comment already). */
+/**
+ * Annotations with replies get a small badge with their number (a pin is a comment already).
+ * The badges sit in the page's right margin, like notes beside a proof, so they never
+ * cover the words: level with the first line of a text mark, or the top edge of a shape.
+ * Badges at the same height sit side by side.
+ */
 const badged = computed(() =>
   context?.commentBadges?.value === false ? EMPTY : renderedAnnotations.value.filter((a) => a.type !== 'comment' && a.replies?.length),
 )
-// The badge wears its mark's colour (its border and icon), so it is clear which mark it counts.
-const badgeStyle = ({ type, geometry, appearance }) => ({
-  left: `${(geometry.x + geometry.width) * 100}%`,
-  top: `${geometry.y * 100}%`,
-  '--pdfpv-mark': appearance[MAIN_COLOR_KEY[type]] || undefined,
+const TEXT_LINE_TYPES = [...TEXT_MARK_TYPES, ...TEXT_EDIT_TYPES]
+const BADGE_SLOT_PX = 34 // the room one badge takes in the margin, its gap included
+const BADGE_ROOM_PX = 22 // its height and a little gap: badges nearer than this would touch, so they go side by side
+const BADGE_EDGE_PX = 8 // from the page's right edge
+/** The height (a share of the page) a badge is centred on. */
+function badgeLevel({ type, geometry }) {
+  const line = TEXT_LINE_TYPES.includes(type) ? geometry.rects?.[0] : null
+  return line ? line.y + line.height / 2 : geometry.y
+}
+/** Each badge's place: its height, and its slot in the margin (0 = by the edge, 1 = left of it, …). */
+const badgePlaces = computed(() => {
+  const placed = []
+  const places = new Map()
+  // In pixels, so it holds at every zoom: a share of the page that is BADGE_ROOM_PX tall now.
+  const sameLevel = props.height ? BADGE_ROOM_PX / props.height : 0.02
+  const byLevel = badged.value.map((annotation) => ({ id: annotation.id, level: badgeLevel(annotation) })).sort((a, b) => a.level - b.level)
+  for (const { id, level } of byLevel) {
+    const taken = new Set(placed.filter((other) => Math.abs(other.level - level) < sameLevel).map((other) => other.slot))
+    let slot = 0
+    while (taken.has(slot)) slot++
+    placed.push({ level, slot })
+    places.set(id, { level, slot })
+  }
+  return places
 })
+// The badge wears its mark's colour (its border and icon), so it is clear which mark it counts.
+function badgeStyle(annotation) {
+  const { level, slot } = badgePlaces.value.get(annotation.id) ?? { level: badgeLevel(annotation), slot: 0 }
+  return {
+    top: `${level * 100}%`,
+    right: `${BADGE_EDGE_PX + slot * BADGE_SLOT_PX}px`,
+    '--pdfpv-mark': annotation.appearance[MAIN_COLOR_KEY[annotation.type]] || undefined,
+  }
+}
 // The number is everything said: the opening comment and the answers after it.
 const commentsLabel = (count) => (count === 1 ? '1 comment' : `${count} comments`)
 // At most "99+" on the badge, so it stays small; the title says the real number.
