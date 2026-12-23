@@ -40,8 +40,10 @@ Try it in the [live demo](/guide/headless).
 | Name | What it does | You get |
 | --- | --- | --- |
 | `setTool('arrow')` | Makes a tool active | `true`, or `false` when it is refused |
+| `setTool('arrow', { keep: true })` | The same, and marks the tool as kept: the pages don't go back to Select after a drawing | `true` or `false` |
 | `setTools(['select', 'arrow'])` | Chooses the tools you offer. `null` is all | The list |
 | `state.activeTool` | The active tool | |
+| `state.toolKept` | `true` while the tool is kept. Choosing another tool ends it | |
 | `state.tools` | The tools you offer, for your buttons | |
 
 `setTool()` is refused when the name is wrong, when you don't offer the tool, or when the instance is read-only and the tool draws.
@@ -58,7 +60,7 @@ The author is the `user` you gave to `createPdfAnnotator()`.
 
 ## Back to "select" after drawing
 
-A tool stays active, so the user can draw several in a row. To go back after each one:
+A tool stays active, so the user can draw several in a row. With our pages, `keepTool: false` [goes back after each one](/guide/headless-show-pages#options). With your own pages:
 
 ```js
 annotator.on('annotation-created', (annotation, { source }) => {
@@ -73,5 +75,5 @@ The menu next to a selected annotation is ours, until you [give your own](/guide
 ## Good to know
 
 - How new drawings look is in [Appearance](/guide/headless-appearance#change-the-next-ones).
-- Delete, Escape, Ctrl+Z and Ctrl+Y work after a click on the pages.
+- Delete, Escape, Ctrl+Z and Ctrl+Y work after a click on the pages. Escape with nothing selected goes back to Select.
 - Read-only mode stops the drawing: `annotator.setReadOnly(true)`.

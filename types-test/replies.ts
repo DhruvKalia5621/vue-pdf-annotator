@@ -78,3 +78,16 @@ function row({ comment, replyCount }: AnnotationItemSlotProps) {
   return `${text} (${replyCount})`
 }
 console.log(row)
+
+// After a drawing: 'required' comments, keep-tool, and keeping a tool from code.
+import type { CommentAfterDraw } from 'vue-pdf-annotator'
+const required: CommentAfterDraw = 'required'
+const strict: PdfAnnotatorViewerProps = { commentAfterDraw: required, keepTool: false }
+const blocksKeep: PdfPagesProps = { annotator, commentAfterDraw: 'required', keepTool: true }
+mountPages(annotator, { container: document.body, commentAfterDraw: 'required', keepTool: false })
+// @ts-expect-error only true, false or 'required'
+const always: PdfAnnotatorViewerProps = { commentAfterDraw: 'always' }
+const kept: boolean = annotator.setTool('ellipse', { keep: true }) && annotator.state.toolKept && annotator.getState().toolKept
+// @ts-expect-error keep is a boolean
+annotator.setTool('ellipse', { keep: 'yes' })
+console.log(strict, blocksKeep, always, kept)

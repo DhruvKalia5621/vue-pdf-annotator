@@ -3,7 +3,7 @@
 // Keyboard shortcuts, shared by every block that can have focus (pages,
 // annotation list, the full viewer):
 //   Delete / Backspace              delete the selected annotation (unless locked)
-//   Escape                          deselect it
+//   Escape                          deselect it; with nothing selected, back to the Select tool
 //   Ctrl+Z  (Cmd+Z on Mac)          undo
 //   Ctrl+Y, Ctrl+Shift+Z            redo
 // (While typing in a field, the field keeps its own undo.)
@@ -35,7 +35,10 @@ export function handleAnnotationKey(event, internal) {
     return
   }
   const id = internal.selectedId.value
-  if (!id) return
+  if (!id) {
+    if (event.key === 'Escape' && internal.userDropTool()) event.preventDefault()
+    return
+  }
   if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault() // Backspace must not also navigate "back" in old browsers
     internal.userDelete(id)

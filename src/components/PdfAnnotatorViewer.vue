@@ -125,7 +125,13 @@ const props = defineProps({
   // The colors the style bar and the selection menu offer (any CSS colors). Empty = the default palette.
   colors: { type: Array, default: null },
   // Right after the user draws a shape or marks words, ask for a comment on it.
-  commentAfterDraw: { type: Boolean, default: false },
+  //   true (the default)  Esc or a click elsewhere skips it
+  //   'required'          Esc or a click elsewhere takes the drawing back
+  //   false               do not ask (the menu's Comment button still does)
+  commentAfterDraw: { type: [Boolean, String], default: true, validator: (value) => typeof value === 'boolean' || value === 'required' },
+  // false (the default): one drawing, then back to the Select tool with the new annotation
+  // selected (not for the freehand pen, or a tool kept with a double-click). true: tools stay.
+  keepTool: { type: Boolean, default: false },
   // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
@@ -343,6 +349,7 @@ defineExpose({
         class="pdfpv__stage"
         :selection-menu="showSelectionMenu"
         :comment-after-draw="commentAfterDraw"
+        :keep-tool="keepTool"
         :comment-badges="commentBadges"
         v-bind="colors?.length ? { colors } : {}"
       >

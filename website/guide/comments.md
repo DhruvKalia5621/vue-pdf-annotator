@@ -40,16 +40,19 @@ Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. 
 
 In the saved data, the comment is the annotation's **first reply** (`replies[0]`); the answers follow it. Its author can change or delete it like any reply; when it is deleted, the next reply starts the conversation.
 
-Ask for a comment right after each drawing:
+The full viewer asks for a comment right after each drawing. Make the comment required, or turn the question off:
 
 ```vue
-<PdfAnnotatorViewer src="/my-file.pdf" comment-after-draw />
+<PdfAnnotatorViewer src="/my-file.pdf" comment-after-draw="required" />
+<PdfAnnotatorViewer src="/my-file.pdf" :comment-after-draw="false" />
 ```
 
 | Prop | Default | What it does |
 | --- | --- | --- |
-| `comment-after-draw` | `false` | After a rectangle, ellipse, arrow, freehand line or text mark is made, the comment box opens. Esc or a click elsewhere skips it. |
+| `comment-after-draw` | `true` in the full viewer, `false` in `<PdfPages>` and `mountPages()` | After a rectangle, ellipse, arrow or text mark is made, the comment box opens. Esc or a click elsewhere skips it. `'required'`: skipping it takes the drawing back. `false`: no box. |
 | `comment-badges` | `true` | The badge with the number of comments on each annotation that has some |
+
+The freehand pen doesn't ask, because one drawing is often several strokes. A text box and a comment pin don't ask either: they already hold words.
 
 ## What people can do
 
@@ -147,7 +150,7 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | `@select` | A card was clicked |
 | `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
 
-Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead. `<PdfPages>` also takes `comment-after-draw` and `comment-badges`.
+Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
 
 ## Good to know
 

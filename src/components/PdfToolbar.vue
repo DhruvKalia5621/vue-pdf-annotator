@@ -88,8 +88,12 @@ function isToolDisabled(tool) {
 function toolTitle(tool) {
   if (!tool.available) return `${tool.label} (coming soon)`
   if (readOnly.value && tool.annotationType) return `${tool.label} (viewer is read-only)`
-  return tool.label
+  if (tool.id === activeTool.value && state.toolKept) return `${tool.label} (kept: Esc to stop)`
+  return tool.id === 'select' ? tool.label : `${tool.label} (double-click to keep it)`
 }
+
+/** A double-click keeps a tool for several drawings, until Esc or another tool. */
+const keepTool = (tool) => tool.id !== 'select' && actions.setTool(tool.id, { keep: true })
 </script>
 
 <template>
@@ -227,12 +231,14 @@ function toolTitle(tool) {
         :key="tool.id"
         type="button"
         class="pdfpv-iconbtn pdfpv-tool"
-        :class="{ 'is-active': tool.id === activeTool }"
+        :class="{ 'is-active': tool.id === activeTool, 'is-kept': tool.id === activeTool && state.toolKept }"
         :title="toolTitle(tool)"
         :aria-label="tool.label"
         :aria-pressed="tool.id === activeTool"
         :disabled="isToolDisabled(tool)"
+        :data-tool="tool.id"
         @click="actions.setTool(tool.id)"
+        @dblclick="keepTool(tool)"
       >
         <PdfIcon :name="tool.icon" />
       </button>

@@ -52,8 +52,10 @@ function toggleList() {
 	panelTabs.value = withList() ? ['comments'] : ['annotations', 'comments']
 }
 
-// Ask for a comment right after a shape is drawn; reply badges on the shapes.
-const commentAfterDraw = ref(false)
+// Ask for a comment right after a shape is drawn (true, false or 'required'); reply badges on the shapes.
+const commentAfterDraw = ref(true) // the viewer's default
+// false = after one drawing the tool goes back to Select (the viewer's default).
+const keepTool = ref(false)
 const commentBadges = ref(true)
 
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
@@ -143,7 +145,9 @@ onMounted(() => {
 // The on/off switches on the left. on() reads the value, flip() changes it.
 const toggles = [
 	{ label: 'Custom slots', hint: 'Our own list rows and messages (scoped slots); the rows need the Annotations tab', on: () => customSlots.value, flip: () => (customSlots.value = !customSlots.value) },
-	{ label: 'Comment after drawing', hint: 'The comment-after-draw prop', on: () => commentAfterDraw.value, flip: () => (commentAfterDraw.value = !commentAfterDraw.value) },
+	{ label: 'Comment after drawing', hint: 'The comment-after-draw prop', on: () => commentAfterDraw.value !== false, flip: () => (commentAfterDraw.value = commentAfterDraw.value === false) },
+	{ label: 'Comment required', hint: 'comment-after-draw="required": cancelling the comment takes the drawing back', on: () => commentAfterDraw.value === 'required', flip: () => (commentAfterDraw.value = commentAfterDraw.value === 'required' ? true : 'required') },
+	{ label: 'Keep tools', hint: 'The keep-tool prop: a tool stays on after drawing', on: () => keepTool.value, flip: () => (keepTool.value = !keepTool.value) },
 	{ label: 'Reply badges', hint: 'The comment-badges prop', on: () => commentBadges.value, flip: () => (commentBadges.value = !commentBadges.value) },
 	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
@@ -242,7 +246,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<div class="demo__viewer">
 				<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
 					:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
-					:comment-after-draw="commentAfterDraw" :comment-badges="commentBadges" title="Sample Proof">
+					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" title="Sample Proof">
 					<!-- The developer's own buttons in the header -->
 					<template #header-actions>
 						<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>

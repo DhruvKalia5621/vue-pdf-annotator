@@ -188,6 +188,12 @@ export function createPdfAnnotator(options = {}) {
 
     const store = useAnnotationStore(annotations)
 
+    // A tool chosen with setTool(id, { keep: true }) (the toolbar: a double-click) stays
+    // after each drawing, also where the pages go back to Select (keep-tool off).
+    // Any other change of tool ends it.
+    const toolKept = shallowRef(false)
+    watch(store.activeTool, () => (toolKept.value = false), { flush: 'sync' })
+
     // Tool styles: the look of the NEXT annotation drawn with each tool,
     // per annotation type. Not part of the undo history (a preference, not data).
     const toolStyles = shallowRef(
@@ -467,13 +473,19 @@ export function createPdfAnnotator(options = {}) {
     /**
      * Activate a tool. Unknown or not-yet-available tools are refused, and so
      * are drawing tools while the instance is read-only.
+     * `{ keep: true }`: keep it after each drawing, until another tool or Esc
+     * (only matters where the pages go back to Select after a drawing).
+     * @param {string} toolId
+     * @param {{ keep?: boolean }} [options]
      * @returns {boolean} true if the tool is now active.
      */
-    function setTool(toolId) {
+    function setTool(toolId, options = {}) {
       const tool = TOOLS.find((item) => item.id === toolId)
       if (isReadOnly.value && tool?.annotationType) return false
       if (!offeredTools.value.includes(toolId)) return false // left out with `tools`
-      return store.setTool(toolId)
+      if (!store.setTool(toolId)) return false
+      toolKept.value = options?.keep === true && toolId !== 'select'
+      return true
     }
 
     /**
@@ -1162,6 +1174,7 @@ export function createPdfAnnotator(options = {}) {
         columns: layout.columns,
         isPaged: layout.isPaged,
         activeTool: store.activeTool,
+        toolKept,
         tools: toolbarTools,
         readOnly: isReadOnly,
         user: currentUser,
@@ -1195,6 +1208,7 @@ export function createPdfAnnotator(options = {}) {
         columns: layout.columns.value,
         isPaged: layout.isPaged.value,
         activeTool: store.activeTool.value,
+        toolKept: toolKept.value,
         tools: [...toolbarTools.value],
         readOnly: isReadOnly.value,
         user: currentUser.value ? { ...currentUser.value } : null,
@@ -1367,6 +1381,27 @@ export function createPdfAnnotator(options = {}) {
       },
       userSelect(id) {
         act('user', () => store.selectAnnotation(id))
+      },
+      /** Esc with nothing selected: put the tool away (back to Select). @returns {boolean} true if it did. */
+      userDropTool() {
+        if (destroyed || store.activeTool.value === 'select') return false
+        return act('user', () => setTool('select'))
+      },
+      /**
+       * comment-after-draw "required" and no comment was given: take the new drawing
+       * back as if it was never made (its undo step is applied and then forgotten, so
+       * Redo cannot bring it back). When something else changed since, delete it.
+       */
+      withdrawDrawing(id) {
+        if (destroyed || !findAnnotation(id)) return
+        const top = history.peek('undo')
+        const isItsStep = top?.changes.length === 1 && top.changes[0].before === null && top.changes[0].after?.id === id
+        if (isItsStep && internal.userUndo()) {
+          history.discard('redo')
+          announceHistory()
+          return
+        }
+        internal.userDelete(id)
       },
       /** Ctrl+Z / the toolbar. Refused in a read-only instance and for locked annotations. */
       userUndo() {

@@ -422,6 +422,20 @@
 .pdfpv-tool.is-active:hover:not(:disabled) {
   background: var(--pdfpv-accent);
 }
+/* A kept tool (double-click): a small dot in the corner, as on a pinned button */
+.pdfpv-tool {
+  position: relative;
+}
+.pdfpv-tool.is-kept::after {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
 
 /* ----- Style bar (PdfStyleBar.vue): the look of the selected annotation / next drawing ----- */
 .pdfpv-stylebar {

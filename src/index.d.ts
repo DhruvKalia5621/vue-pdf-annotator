@@ -716,6 +716,8 @@ export interface PdfAnnotatorState {
   /** true = one row at a time (single / facing). */
   readonly isPaged: boolean
   readonly activeTool: ToolId
+  /** The active tool was chosen with setTool(id, { keep: true }) (the toolbar: a double-click): it stays after each drawing. */
+  readonly toolKept: boolean
   /** The tools offered, in toolbar order (the `tools` option / setTools()). */
   readonly tools: readonly ToolId[]
   readonly readOnly: boolean
@@ -824,8 +826,12 @@ export interface PdfAnnotator {
   setLayoutMode(mode: LayoutMode): boolean
 
   // ----- Tools, user, read-only -----
-  /** @returns false if unknown, not available yet, or a drawing tool while read-only. */
-  setTool(toolId: ToolId): boolean
+  /**
+   * `{ keep: true }`: keep it after each drawing, until another tool or Esc. (Only matters
+   * where the pages go back to Select after a drawing: the full viewer, or keep-tool off.)
+   * @returns false if unknown, not available yet, or a drawing tool while read-only.
+   */
+  setTool(toolId: ToolId, options?: { keep?: boolean }): boolean
   /**
    * Choose the tools offered: toolbar buttons in this order, and what setTool() accepts.
    * 'select' is always included; null = all. If the active tool is left out, Select becomes active.
@@ -1139,8 +1145,16 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   showStyleBar?: boolean
   /** Show the floating menu next to the selected annotation. Default true. */
   showSelectionMenu?: boolean
-  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
-  commentAfterDraw?: boolean
+  /**
+   * Ask for a comment right after a shape is drawn or words are marked. Default true:
+   * Esc or a click elsewhere skips it. 'required': then the drawing is taken back.
+   */
+  commentAfterDraw?: CommentAfterDraw
+  /**
+   * Default false: after each drawing the tool goes back to Select and the new annotation
+   * is selected (not the freehand pen, or a tool kept with a double-click). true: tools stay.
+   */
+  keepTool?: boolean
   /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
   /** The colors the style bar offers (any CSS colors). */
@@ -1207,10 +1221,12 @@ export interface PdfPagesProps extends BlockProps {
   selectionMenu?: boolean
   /** The colors its Color button offers (any CSS colors). */
   colors?: string[]
-  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
-  commentAfterDraw?: boolean
+  /** Ask for a comment right after a shape is drawn or words are marked. Default false. 'required': without one, the drawing is taken back. */
+  commentAfterDraw?: CommentAfterDraw
   /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
+  /** Default true: tools stay. false: after each drawing, back to Select with the new annotation selected. */
+  keepTool?: boolean
 }
 
 export interface PdfPagesSlots {
@@ -1283,10 +1299,12 @@ export interface MountPagesLook {
   colors?: string[]
   /** Show the menu next to the selected annotation. Default true. */
   selectionMenu?: boolean
-  /** Ask for a comment right after a shape is drawn or words are marked. Default false. */
-  commentAfterDraw?: boolean
+  /** Ask for a comment right after a shape is drawn or words are marked. Default false. 'required': without one, the drawing is taken back. */
+  commentAfterDraw?: CommentAfterDraw
   /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
+  /** Default true: tools stay. false: after each drawing, back to Select with the new annotation selected. */
+  keepTool?: boolean
   parts?: MountPagesParts
 }
 
@@ -1356,6 +1374,9 @@ export declare const PdfAnnotationList: ComponentType<PdfAnnotationListProps, Pd
 
 /** A tab of the full viewer's right panel. */
 export type PanelTab = 'annotations' | 'comments'
+
+/** comment-after-draw: ask for a comment after each drawing (true), require one ('required'), or not (false). */
+export type CommentAfterDraw = boolean | 'required'
 
 /** Which conversations <PdfComments> shows. */
 export type CommentFilter = 'open' | 'resolved' | 'all'

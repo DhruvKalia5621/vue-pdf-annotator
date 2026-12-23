@@ -55,6 +55,7 @@ annotator.setTools(null) // all tools again
 ```js
 annotator.setTool('arrow') // true if the tool is now active
 annotator.state.activeTool // 'arrow'
+annotator.setTool('arrow', { keep: true }) // stays on after each drawing, until Esc or another tool
 ```
 
 In the full viewer, `annotator` is the viewer's `instance`. See [Control it from your code](/guide/full-viewer#control-it-from-your-code).

@@ -37,7 +37,7 @@ export const PART_SLOTS = {
   textInsertMenu: 'text-insert-menu',
 }
 /** The options update() can change. */
-const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'parts']
+const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'parts']
 
 const PREFIX = '[vue-pdf-annotator] mountPages()'
 const PROBE_HEIGHT = 10000 // px: higher than any screen
@@ -54,8 +54,10 @@ const mounted = new WeakMap()
  * @param {string} [options.theme] - 'light' | 'dark' | 'amber'
  * @param {string[]} [options.colors] - the colors of the selection menu
  * @param {boolean} [options.selectionMenu] - false: no menu next to the selected annotation
- * @param {boolean} [options.commentAfterDraw] - true: ask for a comment right after a shape is drawn
+ * @param {boolean | 'required'} [options.commentAfterDraw] - true: ask for a comment right after a shape is drawn;
+ *   'required': without one, the drawing is taken back
  * @param {boolean} [options.commentBadges] - false: no comment badges on the annotations
+ * @param {boolean} [options.keepTool] - false: after each drawing, back to Select with it selected (default true: tools stay)
  * @param {object} [options.parts] - your own texts, menus and messages (see above)
  * @returns {{ update(options: object): void, unmount(): void }}
  */
@@ -179,12 +181,12 @@ function mergeLook(before, { parts, ...look }) {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, parts }) {
+function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, parts }) {
   const slots = {}
   for (const [name, part] of Object.entries(parts)) slots[PART_SLOTS[name]] = (data) => renderPart(name, part, data)
   // <PdfPages> looks once at WHICH slots it has, so another set of parts needs a new one (the annotator keeps page and zoom).
   const key = Object.keys(parts).sort().join()
-  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges }
+  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool }
   for (const name of Object.keys(props)) if (props[name] == null) props[name] = undefined // left out: the block's default
   return h(PdfPages, props, slots)
 }

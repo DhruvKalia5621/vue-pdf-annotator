@@ -47,6 +47,13 @@
   comment-after-draw, a new shape at once) opens the same box next to it; what
   is typed becomes the first reply of its conversation. A shape with replies
   shows a small badge with their number (comment-badges).
+  comment-after-draw="required": closing that box without a comment takes the
+  new drawing back.
+
+  After a drawing: with keep-tool (the default) the tool stays. Without it, the
+  tool goes back to Select and the new annotation is selected, except for the
+  freehand pen, Select text, and a tool kept with setTool(id, { keep: true })
+  (the toolbar: a double-click). Esc with nothing selected also goes back to Select.
 
   Several <PdfPages> may show the same instance; goToPage() scrolls the one
   created last.
@@ -76,16 +83,25 @@ const props = defineProps({
   selectionMenu: { type: Boolean, default: true },
   // The colors its Color button offers (any CSS colors).
   colors: { type: Array, default: () => DEFAULT_COLORS },
-  // Right after the user draws a shape or marks words, open the box for a comment on it
-  // (Esc or a click elsewhere skips it).
-  commentAfterDraw: { type: Boolean, default: false },
+  // Right after the user draws a shape or marks words, open the box for a comment on it.
+  //   true        Esc or a click elsewhere skips it
+  //   'required'  Esc or a click elsewhere takes the drawing back
+  commentAfterDraw: { type: [Boolean, String], default: false, validator: (value) => typeof value === 'boolean' || value === 'required' },
+  // Keep the tool after each drawing (true), or go back to Select and select the new
+  // annotation (false). The freehand pen and a kept tool always stay.
+  keepTool: { type: Boolean, default: true },
   // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
 })
 
 // What comment-after-draw asks about: drawn shapes and marked words (a text box is typed
-// already; pins and text edits have their own note).
-const COMMENT_AFTER_DRAW_TYPES = ['rectangle', 'ellipse', 'arrow', 'freehand', 'highlight', 'underline', 'strikeout']
+// already; pins and text edits have their own note). Not the freehand pen: a word or a
+// sketch takes several strokes, and a box after each one would be in the way. A stroke
+// still gets one with its menu's Comment button.
+const COMMENT_AFTER_DRAW_TYPES = ['rectangle', 'ellipse', 'arrow', 'highlight', 'underline', 'strikeout']
+// Tools that stay after a drawing even without keep-tool: Select text is a way of
+// working, not one drawing; and a word or a sketch takes several pen strokes.
+const STAYING_TOOLS = ['select', 'text-select', 'freehand']
 
 const slots = useSlots()
 const annotator = useAnnotator(props.annotator, '<PdfPages>')
@@ -205,6 +221,7 @@ watch(
   note,
   (_, previous) => {
     if (previous && !previous.saved) previous.done?.([])
+    if (previous?.required && !previous.saved) internal.withdrawDrawing(previous.id) // comment-after-draw="required"
   },
   { flush: 'sync' },
 )
@@ -219,12 +236,16 @@ function editNote(id) {
   return true
 }
 
-/** Open the box for a comment on an annotation (a reply of its conversation). @returns {boolean} false when not allowed. */
-function commentOn(id) {
+/**
+ * Open the box for a comment on an annotation (a reply of its conversation).
+ * `required`: closing it without a comment takes the (just drawn) annotation back.
+ * @returns {boolean} false when not allowed.
+ */
+function commentOn(id, { required = false } = {}) {
   const annotation = annotator.getAnnotation(id)
   if (!annotation || !internal.canReply(annotation)) return false
   internal.userSelect(id)
-  note.value = { mode: 'reply', id }
+  note.value = { mode: 'reply', id, required }
   return true
 }
 
@@ -235,12 +256,25 @@ function replyTo(id) {
   return internal.hasConversationPanel.value ? internal.openConversation(id) : commentOn(id)
 }
 
-/** A shape was drawn (or words marked): with comment-after-draw, ask for a comment on it. */
+/**
+ * Something was made with a tool. Without keep-tool, put the tool away (back to
+ * Select), unless it stays (see STAYING_TOOLS) or was kept.
+ * @returns {boolean} true when the tool went back to Select.
+ */
+function putToolAway() {
+  if (props.keepTool || state.toolKept || STAYING_TOOLS.includes(state.activeTool)) return false
+  return internal.act('user', () => annotator.setTool('select'))
+}
+
+/** A shape was drawn (or words marked): put the tool away, and ask for a comment on it (comment-after-draw). */
 function afterDraw(result) {
-  if (!props.commentAfterDraw) return result
   Promise.resolve(result)
     .then((created) => {
-      if (created && COMMENT_AFTER_DRAW_TYPES.includes(created.type) && !note.value) commentOn(created.id)
+      if (!created) return
+      if (putToolAway()) internal.userSelect(created.id) // its menu is ready: Color, Comment, Delete
+      if (props.commentAfterDraw && COMMENT_AFTER_DRAW_TYPES.includes(created.type) && !note.value) {
+        commentOn(created.id, { required: props.commentAfterDraw === 'required' })
+      }
     })
     .catch(() => {})
   return result
@@ -265,6 +299,7 @@ function saveNote(text) {
   if (!current || !clean) return
   if (current.mode === 'new') {
     createParts(current.parts, clean).then((made) => {
+      if (made[0]) putToolAway() // a pin placed with the Comment tool, or a correction with Replace / Insert
       // Select a comment, so its note shows in the menu. (The new words of a text edit show on the page.)
       if (current.type === 'comment' && made[0]) internal.userSelect(made[0].id)
       current.done?.(made)

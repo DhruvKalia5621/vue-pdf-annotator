@@ -27,7 +27,8 @@ They are the same pages as in our full viewer: sharp at every zoom, with scrolli
 | `theme` | `'light'` | Or `'dark'` or `'amber'` |
 | `colors` | our colours | The colours in the menu of a selected annotation |
 | `selectionMenu` | `true` | `false`: no menu next to a selected annotation |
-| `commentAfterDraw` | `false` | `true`: ask for a comment right after each shape. See [Comments and replies](/guide/comments#a-comment-on-a-shape) |
+| `commentAfterDraw` | `false` | `true`: ask for a comment right after each shape. `'required'`: skipping the comment takes the shape back. See [Comments and replies](/guide/comments#a-comment-on-a-shape) |
+| `keepTool` | `true` | `false`: after each drawing, back to Select with the drawing selected, as in the full viewer |
 | `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
 | `parts` | ours | [Your own menus and messages](/guide/headless-parts) |
 

@@ -61,7 +61,8 @@ import 'vue-pdf-annotator/style.css'
 | `colors` | built-in palette | The colours the user can choose from |
 | `show-style-bar` | `true` | The bar with colours, widths and fonts |
 | `show-selection-menu` | `true` | The small menu next to a selected annotation |
-| `comment-after-draw` | `false` | Ask for a comment right after each shape. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
+| `comment-after-draw` | `true` | Ask for a comment right after each shape. `'required'`: no shape without a comment. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
+| `keep-tool` | `false` | `true`: a tool stays on after drawing, so the user can draw several in a row. See [One drawing at a time](#one-drawing-at-a-time). |
 | `comment-badges` | `true` | A badge with the number of comments on annotations that have some |
 
 **The look**
@@ -110,12 +111,25 @@ All methods are in the [API](/api#methods).
 
 Choose a theme, or set your own colours with CSS. See [Themes and page layouts](/guide/themes-and-layouts).
 
+## One drawing at a time
+
+After one drawing, the viewer goes back to Select, with the new annotation selected and the comment box open.
+
+| What the user does | What happens |
+| --- | --- |
+| Click a tool, draw | One annotation, then back to Select |
+| Double-click a tool | The tool stays on (a dot on its button) until Esc or another tool |
+| Draw with the pen | The pen stays on for several strokes |
+| Add a text box or a comment pin | Back to Select, without the comment box |
+
+`keep-tool` brings back the old way: every tool stays on.
+
 ## Keyboard
 
 | Key | What it does |
 | --- | --- |
 | Delete or Backspace | Deletes the selected annotation |
-| Esc | Cancels a drag, or deselects |
+| Esc | Cancels a drag, or deselects. With nothing selected: back to Select |
 | Ctrl + Z (Cmd + Z on a Mac) | Undo |
 | Ctrl + Y or Ctrl + Shift + Z | Redo |
 

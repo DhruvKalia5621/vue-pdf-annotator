@@ -318,7 +318,7 @@ annotator.on('error', async ({ code }) => {
 | `totalPages`, `currentPage`, `canGoPrev`, `canGoNext` | Navigation |
 | `zoomMode`, `scale`, `canZoomIn`, `canZoomOut` | Zoom |
 | `layoutMode`, `columns`, `isPaged` | Layout |
-| `activeTool`, `readOnly`, `user` | Interaction |
+| `activeTool`, `toolKept`, `readOnly`, `user` | Interaction. `toolKept`: the tool was chosen with `setTool(id, { keep: true })` (or a double-click on its button) and stays on after each drawing |
 | `tools` | The tools offered, in toolbar order (see [Choosing the tools](#choosing-the-tools)) |
 | `annotations`, `selectedId`, `selectedAnnotation` | Annotations (live objects in `state`: read, never modify) |
 | `canUndo`, `canRedo` | Undo / redo would change something |
@@ -338,7 +338,7 @@ annotator.on('error', async ({ code }) => {
 | `goToPage(n)` · `nextPage()` · `prevPage()` | The page now current. Out-of-range values are corrected. In facing layouts next/prev move a whole row. |
 | `setZoom(value)` · `zoomIn()` · `zoomOut()` · `getZoom()` | `{ mode, scale }` |
 | `setLayoutMode(id)` | `false` for an unknown id |
-| `setTool(id)` | `false` if unknown, not available yet, or a drawing tool while read-only. Ids: `select`, `rectangle`, `ellipse`, `arrow`, `freehand`, `text-select`, `highlight` / `underline` / `strikeout` (code only: mark the words at once), `replace` / `insert` (code only: [correct the text](#correcting-text-replace-and-insert)), `text`, `comment`. Also `false` for a tool left out with [`tools`](#choosing-the-tools). |
+| `setTool(id, { keep })` | `keep: true` marks the tool as kept (`state.toolKept`) until another tool is chosen; never for `select`. `false` if unknown, not available yet, or a drawing tool while read-only. Ids: `select`, `rectangle`, `ellipse`, `arrow`, `freehand`, `text-select`, `highlight` / `underline` / `strikeout` (code only: mark the words at once), `replace` / `insert` (code only: [correct the text](#correcting-text-replace-and-insert)), `text`, `comment`. Also `false` for a tool left out with [`tools`](#choosing-the-tools). |
 | `setTools(ids)` | Choose the tools offered (toolbar buttons in this order, and what `setTool()` accepts). `null` = all. Returns the list now offered. See [Choosing the tools](#choosing-the-tools). |
 | `setReadOnly(bool)` | Becoming read-only switches back to the Select tool |
 | `setUser({ id, name } \| null)` | |
@@ -798,7 +798,8 @@ await annotator.reopen(id) // resolved: null
 - A reply is `{ id, author, text, createdAt, updatedAt }`; `resolved` is `{ by, at }` or `null`.
 - They work like `updateAnnotation()`: `before-update` hooks run (with `context.reply`), each is **one undo step**, and `annotation-updated` fires before the reply event.
 - In the interface (the comments panel, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
-- **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply** (with the number of answers after that first comment), which opens the comments panel (or, without one, the same box). In the panel that first reply is shown as the opening comment, named after its author. Annotations with replies show a badge with the number of comments (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark.
+- **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply** (with the number of answers after that first comment), which opens the comments panel (or, without one, the same box). In the panel that first reply is shown as the opening comment, named after its author. Annotations with replies show a badge with the number of comments (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark (on by default in the full viewer; not for the freehand pen, text boxes or pins). `comment-after-draw="required"`: Esc or a click elsewhere takes the new annotation back (no Redo step is left).
+- **One drawing at a time (full viewer):** after a drawing the tool goes back to Select with the new annotation selected. A double-click on a toolbar tool keeps it (a dot on the button) until Esc or another tool; the freehand pen always stays on. Esc with nothing selected goes back to Select. `keep-tool` (default `false` in the full viewer, `true` in `<PdfPages>` and `mountPages()`) keeps every tool on.
 - Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
 ```js
@@ -957,7 +958,7 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 
 | Component | What it is |
 | --- | --- |
-| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (default `false`) and `comment-badges` (default `true`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
+| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (`true`, `false` or `'required'`; default `false`), `comment-badges` (default `true`) and `keep-tool` (default `true`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
 | `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
@@ -1000,13 +1001,14 @@ pages.unmount()
 | `theme` | `'light'` | `'light'`, `'dark'`, `'amber'` |
 | `colors` | our palette | The colors in the selection menu |
 | `selectionMenu` | `true` | `false`: no menu next to the selected annotation |
-| `commentAfterDraw` | `false` | `true`: right after a shape is drawn (or words are marked), the box for a comment on it opens |
+| `commentAfterDraw` | `false` | `true`: right after a shape is drawn (or words are marked), the box for a comment on it opens. `'required'`: Esc or a click elsewhere takes the shape back |
+| `keepTool` | `true` | `false`: after each drawing, back to Select with the drawing selected |
 | `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
 | `parts` | | Your own menus and messages, see below |
 
 | Handle | |
 | --- | --- |
-| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges` or `parts`. What you leave out stays; parts are changed one by one |
+| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool` or `parts`. What you leave out stays; parts are changed one by one |
 | `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
 
 - **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.

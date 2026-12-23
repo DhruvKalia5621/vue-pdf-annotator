@@ -22,6 +22,10 @@ const state = () => page.evaluate(() => ({
 }))
 
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' })
+// This suite tests the tools themselves: keep each tool on after drawing and ask for no comment
+// (the viewer's defaults do both the other way; the drawflow suite tests them).
+await page.evaluate(() => { for (const t of ['Keep tools', 'Comment after drawing']) [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith(t)).click() })
+await new Promise((r) => setTimeout(r, 200))
 // This suite checks the annotation list too: switch on its tab (not shown by default), and open it.
 await page.evaluate(() => [...document.querySelectorAll('.demo__action')].find((b) => b.textContent.startsWith('Annotations tab')).click())
 await new Promise((r) => setTimeout(r, 300))
