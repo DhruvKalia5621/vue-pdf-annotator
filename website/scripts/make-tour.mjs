@@ -16,10 +16,17 @@ const path = (relative) => fileURLToPath(new URL(relative, import.meta.url))
 const font = readFileSync(path('../../node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2')).toString('base64')
 const logo = readFileSync(path('../public/logo.svg'), 'utf8')
 
-const BLUE = '#2f5bea'
+// The viewer's colours: an ink teal for what comes from the library, graphite text, grey lines.
+// The marks in the cover picture keep their own strong colours.
+const TEAL = '#12695f'
+const TEAL_SOFT = '#e3f0ee'
+const INK = '#1e1f22'
+const TEXT = '#2e3035'
+const MUTED = '#5f656e'
+const LINE = '#dcdde0'
 const RED = '#e11d48'
+const BLUE = '#2563eb' // the arrow in the cover picture
 const YELLOW = '#ffd43b'
-const LINE = '#d9dfeb'
 
 const PAGES = 6
 const sheet = (n, body) => `<section><div class="in">${body}</div><footer><span>vue-pdf-annotator</span><span>Quick tour</span><span>${n} of ${PAGES}</span></footer></section>`
@@ -27,10 +34,10 @@ const tryIt = (text) => `<p class="try"><b>Try it</b> ${text}</p>`
 const code = (text) => `<pre>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`
 
 // ----- Pictures -----
-const lines = (x, y, widths, color = '#c9d1e0') => widths.map((w, i) => `<rect x="${x}" y="${y + i * 18}" width="${w}" height="7" rx="3.5" fill="${color}"/>`).join('')
+const lines = (x, y, widths, color = '#d3d5d9') => widths.map((w, i) => `<rect x="${x}" y="${y + i * 18}" width="${w}" height="7" rx="3.5" fill="${color}"/>`).join('')
 const cover = `<svg viewBox="0 0 270 300" width="270" height="300">
   <rect x="22" y="10" width="216" height="280" rx="10" fill="#fff" stroke="${LINE}" stroke-width="2"/>
-  <rect x="44" y="34" width="110" height="13" rx="6" fill="#1d2433"/>
+  <rect x="44" y="34" width="110" height="13" rx="6" fill="${INK}"/>
   <rect x="40" y="78" width="150" height="15" rx="3" fill="${YELLOW}" opacity=".65"/>
   ${lines(44, 64, [172, 142, 164, 120])}
   <path d="M44 121.5h60" stroke="${RED}" stroke-width="2.5"/>
@@ -41,9 +48,9 @@ const cover = `<svg viewBox="0 0 270 300" width="270" height="300">
   <path d="M210 116h16M210 123h11" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
 </svg>`
 
-/** A small drawing of each way: blue = from the library, white = made by the developer. */
+/** A small drawing of each way: teal = from the library, white = made by the developer. */
 const way = (ours) => {
-  const box = (name, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${ours.includes(name) ? BLUE : '#fff'}" stroke="${ours.includes(name) ? BLUE : '#8a94a6'}" stroke-width="1.5" ${ours.includes(name) ? '' : 'stroke-dasharray="4 3"'}/>`
+  const box = (name, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${ours.includes(name) ? TEAL : '#fff'}" stroke="${ours.includes(name) ? TEAL : '#8b9097'}" stroke-width="1.5" ${ours.includes(name) ? '' : 'stroke-dasharray="4 3"'}/>`
   return `<svg viewBox="0 0 132 92" width="132" height="92">${box('bar', 2, 2, 128, 16)}${box('left', 2, 23, 26, 67)}${box('pages', 33, 23, 64, 67)}${box('list', 102, 23, 28, 67)}</svg>`
 }
 
@@ -52,30 +59,30 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>vue-pd
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,${font});font-weight:100 900}
 @page{size:794px 1123px;margin:0}
 *{box-sizing:border-box;margin:0}
-body{font:17px/1.6 Inter;color:#2b3445;-webkit-print-color-adjust:exact}
-section{position:relative;width:794px;height:1123px;overflow:hidden;break-after:page;background:#fff;border-top:10px solid ${BLUE}}
+body{font:17px/1.6 Inter;color:${TEXT};-webkit-print-color-adjust:exact}
+section{position:relative;width:794px;height:1123px;overflow:hidden;break-after:page;background:#fff;border-top:10px solid ${TEAL}}
 section:last-of-type{break-after:auto}
 .in{padding:56px 64px 0}
-h1{margin-bottom:14px;font-size:44px;line-height:1.1;font-weight:750;letter-spacing:-.025em;color:#1d2433}
-h2{margin:34px 0 8px;font-size:23px;line-height:1.25;font-weight:700;color:#1d2433}
+h1{margin-bottom:14px;font-size:44px;line-height:1.1;font-weight:750;letter-spacing:-.025em;color:${INK}}
+h2{margin:34px 0 8px;font-size:23px;line-height:1.25;font-weight:700;color:${INK}}
 .lead{max-width:610px;font-size:19px}
-b{color:#1d2433}
-.brand{display:flex;gap:12px;align-items:center;margin-bottom:34px;font-size:20px;font-weight:700;color:#1d2433}
+b{color:${INK}}
+.brand{display:flex;gap:12px;align-items:center;margin-bottom:34px;font-size:20px;font-weight:700;color:${INK}}
 .brand svg{width:38px;height:38px}
 .hero{display:grid;grid-template-columns:1fr 270px;gap:30px;align-items:center}
-.try{margin-top:14px;padding:11px 16px;border-left:4px solid ${BLUE};background:#eef2ff;border-radius:0 8px 8px 0;font-size:16px}
-.try b{margin-right:8px;color:${BLUE}}
+.try{margin-top:14px;padding:11px 16px;border-left:4px solid ${TEAL};background:${TEAL_SOFT};border-radius:0 6px 6px 0;font-size:16px}
+.try b{margin-right:8px;color:${TEAL}}
 .practice{margin-top:10px;font-size:20px;line-height:1.6}
-.space{display:flex;align-items:flex-end;margin-top:16px;padding:10px 14px;border:2px dashed #b4bfd4;border-radius:12px;font-size:14px;color:#5d6880}
+.space{display:flex;align-items:flex-end;margin-top:16px;padding:10px 14px;border:2px dashed #b9bcc2;border-radius:6px;font-size:14px;color:${MUTED}}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px 28px}
 .way{display:grid;grid-template-columns:132px 1fr;gap:26px;align-items:center;margin-top:24px;padding-bottom:24px;border-bottom:1px solid ${LINE}}
 .way h2{margin:0 0 3px}
 .way p{font-size:16px}
 table{width:100%;margin-top:12px;border-collapse:collapse;font-size:16px}
-th,td{padding:9px 14px 9px 0;text-align:left;vertical-align:top;border-bottom:1px solid ${LINE}}th{color:#1d2433}
-pre{margin-top:10px;padding:16px 18px;background:#f3f5fa;border-radius:10px;font:14.5px/1.55 Consolas,'Courier New',monospace;color:#1d2433;white-space:pre-wrap}
+th,td{padding:9px 14px 9px 0;text-align:left;vertical-align:top;border-bottom:1px solid ${LINE}}th{color:${INK}}
+pre{margin-top:10px;padding:16px 18px;background:#f3f3f2;border-radius:6px;font:14.5px/1.55 Consolas,'Courier New',monospace;color:${INK};white-space:pre-wrap}
 ul{margin-top:8px;padding-left:20px}li{margin-bottom:7px}
-footer{position:absolute;left:64px;right:64px;bottom:34px;display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid ${LINE};font-size:13px;color:#5d6880}
+footer{position:absolute;left:64px;right:64px;bottom:34px;display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid ${LINE};font-size:13px;color:${MUTED}}
 </style>
 ${sheet(1, `<div class="brand">${logo}<span>vue-pdf-annotator</span></div>
 <div class="hero"><div><h1>Write on a PDF</h1>
@@ -112,7 +119,7 @@ ${sheet(3, `<h1>Draw and comment</h1>
 <tr><td>Escape</td><td>Deselects it</td></tr>
 <tr><td>Ctrl + Z, Ctrl + Y</td><td>Undo and redo</td></tr></table>`)}
 ${sheet(4, `<h1>Four ways to use it</h1>
-<p class="lead">Start with a ready-made viewer, or build your own design. <span style="color:${BLUE};font-weight:650">Blue</span> comes from the library. The dashed parts are yours.</p>
+<p class="lead">Start with a ready-made viewer, or build your own design. <span style="color:${TEAL};font-weight:650">Teal</span> comes from the library. The dashed parts are yours.</p>
 <div class="way">${way(['bar', 'left', 'pages', 'list'])}<div><h2>Full viewer</h2><p>One component with everything: toolbar, page previews, pages and the list of annotations.</p></div></div>
 <div class="way">${way(['left', 'pages', 'list'])}<div><h2>Viewer + slots</h2><p>The same viewer, but you replace single parts. Here the toolbar is yours.</p></div></div>
 <div class="way">${way(['pages', 'list'])}<div><h2>Building blocks</h2><p>Take the parts you want and put them in your own layout.</p></div></div>
