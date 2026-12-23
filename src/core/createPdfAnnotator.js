@@ -31,7 +31,7 @@ import { useLayoutMode } from '../composables/useLayoutMode.js'
 import { usePagination } from '../composables/usePagination.js'
 import { useZoom } from '../composables/useZoom.js'
 import { useAnnotationStore } from '../annotations/annotationStore.js'
-import { ANNOTATION_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
+import { ANNOTATION_TYPES, PLACELESS_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
 import { TOOLS } from '../tools.js'
 import { DEFAULT_LAYOUT } from '../layouts.js'
 import { PIN_SIZE, ZOOM_DEFAULT } from '../constants.js'
@@ -196,8 +196,10 @@ export function createPdfAnnotator(options = {}) {
 
     // Tool styles: the look of the NEXT annotation drawn with each tool,
     // per annotation type. Not part of the undo history (a preference, not data).
+    // A page comment has no look (nothing is drawn), so no tool style.
+    const STYLED_TYPES = ANNOTATION_TYPES.filter((type) => !PLACELESS_TYPES.includes(type))
     const toolStyles = shallowRef(
-      Object.fromEntries(ANNOTATION_TYPES.map((type) => [type, resolveAppearance(type, toolStylesOption?.[type])])),
+      Object.fromEntries(STYLED_TYPES.map((type) => [type, resolveAppearance(type, toolStylesOption?.[type])])),
     )
 
     // Undo / redo (see src/core/history.js). `history: false` turns it off.
@@ -842,7 +844,7 @@ export function createPdfAnnotator(options = {}) {
       return rectOf(findAnnotation(id))
     }
 
-    /** The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). */
+    /** The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). A page comment has none. */
     function rectOf(annotation) {
       if (!annotation?.geometry || !view?.getPageLayer) return null
       const layer = view.getPageLayer(annotation.pageNumber)
@@ -955,6 +957,8 @@ export function createPdfAnnotator(options = {}) {
       if (options?.select !== false) store.selectAnnotation(id)
       if (!view) return false
       goToPage(annotation.pageNumber)
+      // A page comment has no place on its page: the top of the page is where it is.
+      if (PLACELESS_TYPES.includes(annotation.type)) return true
       // Wait until the page is shown at its place (a paged layout renders the new row first).
       let rect = null
       for (let frame = 0; frame < 6 && !rect; frame++) {
@@ -1025,8 +1029,8 @@ export function createPdfAnnotator(options = {}) {
      * @returns {object|null} The full new style (a copy), or null for an unknown type.
      */
     function setToolStyle(type, style) {
-      if (!ANNOTATION_TYPES.includes(type)) {
-        console.warn(`[vue-pdf-annotator] setToolStyle(): unknown type "${type}". Known: ${ANNOTATION_TYPES.join(', ')}.`)
+      if (!STYLED_TYPES.includes(type)) {
+        console.warn(`[vue-pdf-annotator] setToolStyle(): unknown type "${type}". Known: ${STYLED_TYPES.join(', ')}.`)
         return null
       }
       const current = toolStyles.value[type]
@@ -1348,6 +1352,27 @@ export function createPdfAnnotator(options = {}) {
       userReopen(id) {
         if (!internal.canReply(findAnnotation(id))) return undefined
         return act('user', () => reopen(id))
+      },
+      // ----- Page comments (typed in the comments panel, about the page being read) -----
+      /** Post a page comment. @returns the addAnnotation Promise, or undefined when refused (no text, read-only). */
+      createPageComment(pageNumber, text) {
+        const words = typeof text === 'string' ? text.trim() : ''
+        if (destroyed || isReadOnly.value || !words) return undefined
+        return act('user', () => addAnnotation({ type: 'page-comment', pageNumber, content: { text: words }, author: currentUser.value }))
+      },
+      /** May the user change or delete this page comment's text? Like a reply: only its author (or anyone, without one). */
+      canEditPageComment(annotation) {
+        return annotation?.type === 'page-comment' && internal.canReply(annotation) && internal.canEditReply(annotation)
+      },
+      userUpdatePageComment(id, text) {
+        const words = typeof text === 'string' ? text.trim() : ''
+        if (!words || !internal.canEditPageComment(findAnnotation(id))) return undefined
+        return act('user', () => updateAnnotation(id, { content: { text: words } }))
+      },
+      /** Its text is the comment: deleting the text deletes the page comment (no empty card stays). */
+      userDeletePageComment(id) {
+        if (!internal.canEditPageComment(findAnnotation(id))) return undefined
+        return act('user', () => deleteAnnotation(id))
       },
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */

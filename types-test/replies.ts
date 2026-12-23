@@ -91,3 +91,23 @@ const kept: boolean = annotator.setTool('ellipse', { keep: true }) && annotator.
 // @ts-expect-error keep is a boolean
 annotator.setTool('ellipse', { keep: 'yes' })
 console.log(strict, blocksKeep, always, kept)
+
+// Page comments: about a page, with no place on it.
+import type { PageCommentAnnotation, Annotation } from 'vue-pdf-annotator'
+const onPage = annotator.addAnnotation({ type: 'page-comment', pageNumber: 3, content: { text: 'Dates are wrong here' } })
+// @ts-expect-error a page comment needs its text
+annotator.addAnnotation({ type: 'page-comment', pageNumber: 3 })
+function placeOf(a: Annotation) {
+  if (a.type === 'page-comment') {
+    const none: null = a.geometry
+    const text: string = a.content.text
+    return { none, text }
+  }
+  return a.geometry.x // every other type has a place
+}
+const pageViewer: PdfAnnotatorViewerProps = { pageComments: false }
+const pageBlock: PdfCommentsProps = { annotator, pageComments: true }
+// @ts-expect-error a page comment has no look, so no tool style
+annotator.setToolStyle('page-comment', {})
+declare const stored: PageCommentAnnotation
+console.log(onPage, placeOf, pageViewer, pageBlock, stored.pageNumber)

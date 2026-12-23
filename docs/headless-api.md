@@ -642,7 +642,7 @@ annotator.state.tools                          // ['select', 'highlight']
 ## Annotation types
 
 Every annotation is plain JSON: `{ schemaVersion, id, type, pageNumber, geometry, appearance, content?, author, createdAt, updatedAt, readOnly, custom, replies, resolved }`. `replies` is `[]` and `resolved` is `null` until someone answers or resolves (see [Comments](#comments)).
-All positions are **fractions of the page** (0 to 1), so they survive zoom, resize and layout changes. Every type has a bounding box `geometry: { x, y, width, height }`; some add more:
+All positions are **fractions of the page** (0 to 1), so they survive zoom, resize and layout changes. Every type but `page-comment` has a bounding box `geometry: { x, y, width, height }`; some add more:
 
 | `type` | Extra `geometry` | `content` | `appearance` (defaults) |
 | --- | --- | --- | --- |
@@ -656,6 +656,7 @@ All positions are **fractions of the page** (0 to 1), so they survive zoom, resi
 | `insert` | a **spot** on a line of text: give `{ x, y, height }` (`height` = the line's; optional); stored with `width: 0` | `{ text, before, after }` (the new words, and up to 3 words on each side) | `strokeColor '#2563eb'` (caret and tag), `opacity 1` |
 | `text` | – | `{ text, autoSize }` | `textColor '#000000'`, `fontSize 14` (PDF points), `fontFamily 'sans' \| 'serif' \| 'mono'`, `bold`, `italic`, `textAlign`, `fillColor null` (background), `strokeColor null` (border), `strokeWidth 1`, `opacity` |
 | `comment` | a **point**: give `{ x, y }` (the pin's tip); stored as `{ x, y, width: 0, height: 0 }` | `{ text }` (the note) | `fillColor '#f59e0b'` (the pin; never `null`), `opacity 1` |
+| `page-comment` | none: `geometry: null` (a given one is dropped). About its page, with no place on it; nothing is drawn | `{ text }` (the comment) | none: `{}` (no tool style either) |
 
 - For `arrow`, `freehand` and `highlight`, the box is **derived** from the points / rects. To move or scale one from code, patch the box and the points follow: `updateAnnotation(id, { geometry: { x: 0.4 } })`.
 - `text.autoSize: true` means the box grows with the text (made by a click); `false` means a fixed width where text wraps (made by dragging, or after resizing). The height always follows the text.
@@ -800,6 +801,7 @@ await annotator.reopen(id) // resolved: null
 - In the interface (the comments panel, `<PdfComments>`), only the author of a reply can change or delete it; anyone can answer and resolve. Nobody can in a read-only viewer or on a locked annotation. Your code is not stopped by these rules.
 - **On the pages:** the menu of an annotation without replies has **Comment**: a box opens next to it, and what is typed becomes its first reply. With replies it has **Reply** (with the number of answers after that first comment), which opens the comments panel (or, without one, the same box). In the panel that first reply is shown as the opening comment, named after its author. Annotations with replies show a badge with the number of comments (`comment-badges`); `comment-after-draw` opens the box right after each new shape or text mark (on by default in the full viewer; not for the freehand pen, text boxes or pins). `comment-after-draw="required"`: Esc or a click elsewhere takes the new annotation back (no Redo step is left).
 - **One drawing at a time (full viewer):** after a drawing the tool goes back to Select with the new annotation selected. A double-click on a toolbar tool keeps it (a dot on the button) until Esc or another tool; the freehand pen always stays on. Esc with nothing selected goes back to Select. `keep-tool` (default `false` in the full viewer, `true` in `<PdfPages>` and `mountPages()`) keeps every tool on.
+- **Page comments:** with `page-comments` (default `true` in the full viewer, `false` in `<PdfComments>`), a box at the bottom of the comments panel posts a comment about the page being read ("Comment on page 3…"): an annotation of type `page-comment` with `geometry: null`. Its card says "Page 3" and sorts before what is placed on that page; a click goes to the page (`scrollToAnnotation()` goes to the page's top, `getAnnotationRect()` is `null`). Its text is its opening comment: only its author changes or deletes it on the card, and deleting it removes the page comment. `before-create` hooks, undo, replies and resolving work as for any annotation. Code that reads `geometry` must skip this type.
 - Live updates between people, @mentions and notifications are not built in: load the newest list from your server with `setAnnotations()`.
 
 ```js

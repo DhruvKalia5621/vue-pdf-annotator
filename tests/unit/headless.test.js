@@ -107,3 +107,49 @@ test('taking a drawing back (required comment): gone, with nothing to redo', asy
   p.undo()
   assert.deepEqual(ids(p), [], 'the step before it is still there')
 })
+
+test('page comments: added from code, saved, with no place on screen', async (t) => {
+  const p = make(t, { user: { id: '7', name: 'Ana' } })
+  const made = await p.addAnnotation({ type: 'page-comment', pageNumber: 2, content: { text: 'Check the dates' } })
+  assert.deepEqual([made.type, made.pageNumber, made.geometry, made.content.text], ['page-comment', 2, null, 'Check the dates'])
+  assert.equal(p.exportAnnotations()[0].geometry, null)
+  assert.equal(p.getAnnotationRect(made.id), null, 'nothing renders it')
+  await p.addReply(made.id, 'Done')
+  await p.resolve(made.id)
+  assert.deepEqual([p.getAnnotation(made.id).replies.length, Boolean(p.getAnnotation(made.id).resolved)], [1, true])
+  p.undo()
+  p.undo()
+  p.undo()
+  assert.deepEqual(ids(p), [], 'every step can be undone')
+})
+
+test('page comments from the interface: the text is needed, read-only refuses, hooks apply', async (t) => {
+  const { INTERNAL } = await import('../../src/core/createPdfAnnotator.js')
+  const refused = []
+  const p = make(t, { user: { id: '7', name: 'Ana' }, hooks: { beforeCreate: (a) => (a.content?.text === 'no' ? false : undefined) } })
+  const internal = p[INTERNAL]
+  assert.equal(internal.createPageComment(1, '   '), undefined, 'empty text')
+  const made = await internal.createPageComment(1, '  Looks good  ')
+  assert.deepEqual([made.content.text, made.author.name], ['Looks good', 'Ana'])
+  assert.equal(await internal.createPageComment(1, 'no'), null, 'a hook refused it')
+  p.setReadOnly(true)
+  refused.push(internal.createPageComment(1, 'Later'))
+  assert.deepEqual(refused, [undefined])
+  p.setReadOnly(false)
+  // Its author changes or deletes its text on the card.
+  await internal.userUpdatePageComment(made.id, 'Looks great')
+  assert.equal(p.getAnnotation(made.id).content.text, 'Looks great')
+  await internal.userDeletePageComment(made.id)
+  assert.equal(p.getAnnotation(made.id), null)
+})
+
+test('page comments: only their author may change or delete them in the interface', async (t) => {
+  const { INTERNAL } = await import('../../src/core/createPdfAnnotator.js')
+  const p = make(t, { user: { id: '8', name: 'Ben' } })
+  await p.addAnnotation({ id: 'pc', type: 'page-comment', pageNumber: 1, content: { text: 'Mine' }, author: { id: '7', name: 'Ana' } })
+  const internal = p[INTERNAL]
+  assert.equal(internal.canEditPageComment(p.getAnnotation('pc')), false)
+  assert.equal(internal.userUpdatePageComment('pc', 'Yours'), undefined)
+  assert.equal(internal.userDeletePageComment('pc'), undefined)
+  assert.equal(p.getAnnotation('pc').content.text, 'Mine')
+})

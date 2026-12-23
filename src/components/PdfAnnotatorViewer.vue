@@ -134,6 +134,9 @@ const props = defineProps({
   keepTool: { type: Boolean, default: false },
   // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
+  // A box at the bottom of the Comments panel: "Comment on page 3…", a comment about the page
+  // being read, with no place on it (type 'page-comment').
+  pageComments: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
   // Replace its buttons with #selection-menu, or all of it with #selection-popover.
   showSelectionMenu: { type: Boolean, default: true },
@@ -396,7 +399,7 @@ defineExpose({
             <slot name="empty-annotations" :read-only="readOnly" />
           </template>
         </PdfAnnotationList>
-        <PdfComments v-if="panelTabs.includes('comments')" v-show="activeTab === 'comments'" />
+        <PdfComments v-if="panelTabs.includes('comments')" v-show="activeTab === 'comments'" :page-comments="pageComments" />
       </aside>
     </div>
   </div>

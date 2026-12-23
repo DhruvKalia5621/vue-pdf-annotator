@@ -56,6 +56,23 @@ annotator.on('document-loaded', showComments)
 | `createdAt`, `updatedAt` | When |
 | `custom` | Your own data |
 
+## A comment on a page
+
+A comment about a whole page has the type `page-comment`. It has no place on the page, so nothing is drawn:
+
+```js
+await annotator.addAnnotation({ type: 'page-comment', pageNumber: 3, content: { text: 'Check the dates on this page' } })
+```
+
+| Field | Meaning |
+| --- | --- |
+| `pageNumber` | The page it is about |
+| `content.text` | The comment |
+| `geometry` | Always `null` |
+| `appearance` | Always `{}` |
+
+`getAnnotationRect()` gives `null` for it, and `scrollToAnnotation()` goes to the top of its page. In your own list, show it without a place: "Page 3".
+
 ## Replies and resolving
 
 Every annotation can have a conversation. It is saved in the annotation, as `replies` and `resolved`:
@@ -93,3 +110,4 @@ More in [Comments and replies](/guide/comments): what is saved, who may do what,
 - Show the note as normal text, and never with `innerHTML` or `v-html`. Someone else may have written it.
 - Every change of a note, a reply or `resolved` is one undo step.
 - Your code may answer and resolve even when the annotation is locked. The interface may not.
+- Code that reads `geometry` must skip page comments: theirs is `null`.

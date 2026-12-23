@@ -30,8 +30,8 @@ Each annotation is plain JSON, so you can store it in any database:
 }
 ```
 
-- **`geometry`** is in fractions of the page: `x: 0.5` is the middle. It stays right at every zoom.
-- **`content`** holds the words of text boxes, comments and text marks. Shapes don't have it.
+- **`geometry`** is in fractions of the page: `x: 0.5` is the middle. It stays right at every zoom. A [page comment](/guide/comments#a-comment-on-a-page) has none: `geometry: null`.
+- **`content`** holds the words of text boxes, comments, page comments and text marks. Shapes don't have it.
 - **`custom`** is for your own data. The library saves it and never changes it.
 - **`replies`** and **`resolved`** are the conversation about it. See [Comments and replies](/guide/comments).
 

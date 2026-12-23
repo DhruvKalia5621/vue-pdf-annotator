@@ -10,7 +10,7 @@
 // cheaply, and it makes undo/redo simple (see src/core/history.js).
 // ---------------------------------------------------------------------------
 import { ref, shallowRef, computed } from 'vue'
-import { createAnnotation, sanitizeList, cloneAnnotation, patchAnnotation } from './annotationModel.js'
+import { createAnnotation, sanitizeList, cloneAnnotation, patchAnnotation, PLACELESS_TYPES } from './annotationModel.js'
 import { TOOLS, DEFAULT_TOOL } from '../tools.js'
 
 /** Key used to share the annotation state with the page layers (provide/inject). */
@@ -26,9 +26,11 @@ export function useAnnotationStore(initial = []) {
 
   // Annotations grouped by page: Map { pageNumber -> [annotation, ...] }.
   // Each page layer reads only its own entry instead of filtering the full list.
+  // Only what is drawn on the page: a page comment has no place on it.
   const annotationsByPage = computed(() => {
     const map = new Map()
     for (const annotation of annotations.value) {
+      if (PLACELESS_TYPES.includes(annotation.type)) continue
       const list = map.get(annotation.pageNumber)
       if (list) list.push(annotation)
       else map.set(annotation.pageNumber, [annotation])

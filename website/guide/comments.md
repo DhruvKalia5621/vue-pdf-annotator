@@ -54,6 +54,27 @@ The full viewer asks for a comment right after each drawing. Make the comment re
 
 The freehand pen doesn't ask, because one drawing is often several strokes. A text box and a comment pin don't ask either: they already hold words.
 
+## A comment on a page
+
+Some comments are about a whole page, not one spot on it. The box at the bottom of the Comments panel says "Comment on page 3…" and follows the page being read:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" />                         <!-- the box is there -->
+<PdfAnnotatorViewer src="/my-file.pdf" :page-comments="false" />  <!-- no box -->
+```
+
+| | A page comment |
+| --- | --- |
+| Its card | The name of who wrote it, "Page 3" and the comment. A click goes to that page. |
+| On the page | Nothing: no pin, no badge |
+| Replies | Answer, resolve and reopen it like any comment |
+| Its author | Can change it or delete it on its card. Deleting it removes the page comment. |
+| The annotation list | "Page comment" |
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `page-comments` | `true` in the full viewer, `false` in `<PdfComments>` | The box for a comment on the page being read |
+
 ## What people can do
 
 | Where | What |
@@ -147,6 +168,7 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | Prop or event | What it does |
 | --- | --- |
 | `default-filter` | `'open'` (default), `'resolved'` or `'all'` |
+| `page-comments` | `true`: the box for a [comment on the page](#a-comment-on-a-page) being read. Default `false` |
 | `@select` | A card was clicked |
 | `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
 
@@ -158,3 +180,4 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - Two people answering at the same time on two computers is not handled for you. Load the newest list from your server, for example with `setAnnotations()`.
 - There are no @mentions, emails or reactions.
 - The text is shown as plain text, never as HTML.
+- A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).

@@ -64,6 +64,7 @@ import 'vue-pdf-annotator/style.css'
 | `comment-after-draw` | `true` | Ask for a comment right after each shape. `'required'`: no shape without a comment. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
 | `keep-tool` | `false` | `true`: a tool stays on after drawing, so the user can draw several in a row. See [One drawing at a time](#one-drawing-at-a-time). |
 | `comment-badges` | `true` | A badge with the number of comments on annotations that have some |
+| `page-comments` | `true` | A box under the comments for a comment on the page being read. See [Comments and replies](/guide/comments#a-comment-on-a-page). |
 
 **The look**
 

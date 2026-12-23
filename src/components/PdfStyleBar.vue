@@ -25,7 +25,7 @@ import PdfIcon from './PdfIcon.vue'
 import PdfColorPicker from './PdfColorPicker.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
-import { ANNOTATION_LABELS } from '../annotations/annotationModel.js'
+import { ANNOTATION_LABELS, PLACELESS_TYPES } from '../annotations/annotationModel.js'
 import { TOOLS } from '../tools.js'
 import { DEFAULT_COLORS } from '../constants.js'
 import {
@@ -59,6 +59,7 @@ const themeAttrs = useBlockTheme(props)
 const target = computed(() => {
   if (state.readOnly) return null
   const selected = state.selectedAnnotation
+  if (selected && PLACELESS_TYPES.includes(selected.type)) return null // a page comment has no look
   if (selected) {
     return { mode: 'annotation', id: selected.id, type: selected.type, appearance: selected.appearance, locked: annotator.isAnnotationLocked(selected) }
   }

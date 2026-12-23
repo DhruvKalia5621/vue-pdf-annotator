@@ -12,10 +12,15 @@
   the pages to it; selecting an annotation on a page brings its card into view.
   The Reply button of the selection menu (on the pages) opens a card here.
 
+  With page-comments, a box at the bottom posts a comment about the page
+  being read ("Comment on page 3…"): an annotation of type 'page-comment',
+  with no place on the page. Its card says "Page 3"; its author changes or
+  deletes it there (deleting it removes the page comment).
+
   All changes go through the instance (source 'user'): read-only, locks and
   before-hooks apply. Only the author of a reply can change or delete it.
 
-  Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all')
+  Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all'), pageComments (default false)
   Event:   select(annotation), after it was selected
   Slots:   #empty="{ filter, readOnly }"   shown when no conversation matches
 -->
@@ -36,6 +41,9 @@ const props = defineProps({
   theme: { type: String, default: 'light' },
   // Which conversations show first: 'open' (not resolved), 'resolved' or 'all'.
   defaultFilter: { type: String, default: 'open', validator: (value) => ['open', 'resolved', 'all'].includes(value) },
+  // The box at the bottom for a comment on the page being read. Off here (the building block
+  // stays as it was); the full viewer turns it on.
+  pageComments: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['select'])
@@ -54,7 +62,11 @@ const filterLabels = { open: 'Open', resolved: 'Resolved', all: 'All' }
 /** The annotation the Reply button opened: shown even before it has a reply. */
 const draftFor = ref(null)
 
-const byPlace = (a, b) => a.pageNumber - b.pageNumber || a.geometry.y - b.geometry.y || a.geometry.x - b.geometry.x
+// By page, then from the top. A page comment (no place) comes first on its page, oldest first.
+const topOf = (a) => a.geometry?.y ?? -1
+const leftOf = (a) => a.geometry?.x ?? -1
+const byPlace = (a, b) =>
+  a.pageNumber - b.pageNumber || topOf(a) - topOf(b) || leftOf(a) - leftOf(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt)
 const conversations = computed(() => annotations.value.filter(isConversation))
 const counts = computed(() => {
   const resolved = conversations.value.filter((annotation) => annotation.resolved).length
@@ -126,6 +138,27 @@ function saveEdit(annotation, reply, text) {
   internal.userUpdateReply(annotation.id, reply.id, text)
 }
 const removeReply = (annotation, reply) => internal.userDeleteReply(annotation.id, reply.id)
+
+// ----- Page comments -----
+const isPageComment = (annotation) => annotation.type === 'page-comment'
+const canEditPage = (annotation) => internal.canEditPageComment(annotation)
+/** Its text is being changed (the editing marker uses replyId null). */
+const isEditingPage = (annotation) => editing.value?.annotationId === annotation.id && editing.value?.replyId === null
+const showPageBox = computed(() => props.pageComments && !readOnly.value && state.totalPages > 0)
+const pagePlaceholder = computed(() => `Comment on page ${state.currentPage}…`)
+
+/** Post a page comment about the page being read, then show its card. */
+async function postPageComment(text) {
+  const made = await internal.createPageComment(state.currentPage, text)
+  if (!made) return
+  internal.userSelect(made.id)
+  await nextTick()
+  reveal(made.id)
+}
+function savePageEdit(annotation, text) {
+  editing.value = null
+  internal.userUpdatePageComment(annotation.id, text)
+}
 const toggleResolved = (annotation) =>
   annotation.resolved ? internal.userReopen(annotation.id) : internal.userResolve(annotation.id)
 
@@ -202,7 +235,7 @@ onBeforeUnmount(forget)
             {{ filter === 'resolved' ? 'No resolved comments' : filter === 'open' && counts.all ? 'All comments are resolved' : 'No comments yet' }}
           </p>
           <p v-if="filter !== 'resolved'" class="pdfpv-empty__hint">
-            {{ readOnly ? 'This document is read-only.' : 'Place a comment pin, or select an annotation and press Comment.' }}
+            {{ readOnly ? 'This document is read-only.' : pageComments ? 'Write one below about this page, place a comment pin, or select an annotation and press Comment.' : 'Place a comment pin, or select an annotation and press Comment.' }}
           </p>
         </slot>
       </div>
@@ -240,7 +273,8 @@ onBeforeUnmount(forget)
                 </template>
               </span>
               <span class="pdfpv-thread__where">
-                {{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}
+                <template v-if="isPageComment(annotation)">Page {{ annotation.pageNumber }}</template>
+                <template v-else>{{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}</template>
               </span>
               <template v-if="openingComment(annotation)">
                 <!-- The marked words or the correction it is about, then the comment itself -->
@@ -251,6 +285,9 @@ onBeforeUnmount(forget)
                   :data-reply-id="openingComment(annotation).id"
                   data-opening-comment
                 >{{ openingComment(annotation).text }}</span>
+              </template>
+              <template v-else-if="isPageComment(annotation)">
+                <span v-if="!isEditingPage(annotation)" class="pdfpv-thread__text" data-opening-comment>{{ annotation.content.text }}</span>
               </template>
               <span v-else-if="annotationSnippet(annotation)" class="pdfpv-thread__text">{{ annotationSnippet(annotation) }}</span>
               <span v-else-if="annotation.type === 'comment'" class="pdfpv-thread__text is-empty">No note</span>
@@ -283,6 +320,30 @@ onBeforeUnmount(forget)
               </button>
             </span>
 
+            <!-- A page comment's text is the comment: its author changes it, or deletes it (and so the page comment) -->
+            <span v-if="canEditPage(annotation) && !isEditingPage(annotation)" class="pdfpv-thread__actions">
+              <button
+                type="button"
+                class="pdfpv-iconbtn"
+                title="Edit comment"
+                aria-label="Edit comment"
+                data-reply-action="edit"
+                @click="editing = { annotationId: annotation.id, replyId: null }"
+              >
+                <PdfIcon name="pen" :size="13" />
+              </button>
+              <button
+                type="button"
+                class="pdfpv-iconbtn"
+                title="Delete comment"
+                aria-label="Delete comment"
+                data-reply-action="delete"
+                @click="internal.userDeletePageComment(annotation.id)"
+              >
+                <PdfIcon name="trash" :size="13" />
+              </button>
+            </span>
+
             <button
               v-if="canReply(annotation)"
               type="button"
@@ -307,6 +368,18 @@ onBeforeUnmount(forget)
             cancellable
             autofocus
             @save="saveEdit(annotation, openingComment(annotation), $event)"
+            @cancel="editing = null"
+          />
+
+          <PdfReplyBox
+            v-if="isPageComment(annotation) && isEditingPage(annotation)"
+            class="pdfpv-thread__editor"
+            :text="annotation.content.text"
+            label="Edit comment"
+            action="Save"
+            cancellable
+            autofocus
+            @save="savePageEdit(annotation, $event)"
             @cancel="editing = null"
           />
 
@@ -362,11 +435,16 @@ onBeforeUnmount(forget)
           <PdfReplyBox
             v-if="canReply(annotation) && (annotation.id === selectedId || annotation.id === draftFor)"
             :ref="(box) => setReplyBox(annotation.id, box)"
-            :placeholder="annotation.replies.length || annotation.type === 'comment' ? 'Reply…' : 'Add a comment…'"
+            :placeholder="annotation.replies.length || annotation.type === 'comment' || isPageComment(annotation) ? 'Reply…' : 'Add a comment…'"
             @save="send(annotation, $event)"
           />
         </li>
       </ul>
+    </div>
+
+    <!-- A comment on the page being read -->
+    <div v-if="showPageBox" class="pdfpv-comments__new" data-page-comment-box>
+      <PdfReplyBox :placeholder="pagePlaceholder" :label="pagePlaceholder.slice(0, -1)" action="Post" @save="postPageComment" />
     </div>
   </aside>
 </template>

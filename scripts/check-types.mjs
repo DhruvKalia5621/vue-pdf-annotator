@@ -21,7 +21,7 @@ import { HOOKS, HOOK_OPTION_NAMES } from '../src/core/hooks.js'
 import { TOOLS } from '../src/tools.js'
 import { LAYOUTS } from '../src/layouts.js'
 import { THEMES } from '../src/constants.js'
-import { ANNOTATION_TYPES, FONT_FAMILIES, TEXT_ALIGNS, LINE_END_STYLES, defaultAppearance } from '../src/annotations/annotationModel.js'
+import { ANNOTATION_TYPES, PLACELESS_TYPES, FONT_FAMILIES, TEXT_ALIGNS, LINE_END_STYLES, defaultAppearance } from '../src/annotations/annotationModel.js'
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 const parse = (path, text = readFileSync(root(path), 'utf8'), kind = ts.ScriptKind.TS) =>
@@ -117,7 +117,7 @@ const appearanceType = {
   text: 'TextAppearance',
   comment: 'CommentAppearance',
 }
-for (const type of ANNOTATION_TYPES) {
+for (const type of ANNOTATION_TYPES.filter((t) => !PLACELESS_TYPES.includes(t))) { // a page comment has no look
   same(`${type} appearance vs ${appearanceType[type]}`, Object.keys(defaultAppearance(type)), membersOf(appearanceType[type]))
 }
 

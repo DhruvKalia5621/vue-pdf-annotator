@@ -7,8 +7,8 @@ import { sample, BOX } from './samples.js'
 const { createAnnotation, patchAnnotation, sanitizeList, upgradeAnnotation, ANNOTATION_TYPES } = model
 const appearanceOf = (type, appearance) => createAnnotation(sample(type, { appearance })).appearance
 
-describe('every type', () => {
-  for (const type of ANNOTATION_TYPES) {
+describe('every type with a place on the page', () => {
+  for (const type of ANNOTATION_TYPES.filter((t) => !model.PLACELESS_TYPES.includes(t))) {
     test(`${type}: complete, with its default look, and unchanged by save and load`, () => {
       const a = createAnnotation(sample(type))
       assert.equal(a.type, type)
@@ -229,6 +229,7 @@ test('what the user can do with each type', () => {
     strikeout: [false, 'none'],
     replace: [false, 'none'],
     insert: [false, 'none'],
+    'page-comment': [false, 'none'],
   })
 })
 
@@ -236,4 +237,37 @@ test('read-only: the annotation itself, or the whole viewer', () => {
   assert.equal(model.isAnnotationLocked({ readOnly: false }), false)
   assert.equal(model.isAnnotationLocked({ readOnly: true }), true)
   assert.equal(model.isAnnotationLocked({ readOnly: false }, true), true)
+})
+
+describe('page comments: on a page, without a place on it', () => {
+  const input = { type: 'page-comment', pageNumber: 3, content: { text: 'Dates are wrong here' }, author: { id: '7', name: 'Ana' } }
+
+  test('saved with its page and text, no geometry, no look', () => {
+    const a = createAnnotation(input)
+    assert.deepEqual([a.type, a.pageNumber, a.geometry, a.appearance, a.content], ['page-comment', 3, null, {}, { text: 'Dates are wrong here' }])
+    assert.deepEqual([a.replies, a.resolved, a.author], [[], null, { id: '7', name: 'Ana' }])
+    assert.deepEqual(createAnnotation(JSON.parse(JSON.stringify(a))), a, 'unchanged by save and load')
+    assert.deepEqual(model.ANNOTATION_LABELS['page-comment'], 'Page comment')
+    assert.ok(model.ANNOTATION_ICONS['page-comment'])
+  })
+
+  test('a geometry given is dropped; the page is still needed', () => {
+    assert.equal(createAnnotation({ ...input, geometry: BOX }).geometry, null)
+    assert.equal(createAnnotation({ ...input, pageNumber: 0 }), null)
+    assert.equal(createAnnotation({ ...input, pageNumber: undefined }), null)
+  })
+
+  test('changing its text, or its replies, keeps it a page comment', () => {
+    const a = createAnnotation(input)
+    const changed = patchAnnotation(a, { content: { text: 'Dates on page 3' }, geometry: { x: 0.5 } })
+    assert.deepEqual([changed.content.text, changed.geometry], ['Dates on page 3', null])
+    assert.equal(patchAnnotation(a, { replies: [{ text: 'Fixed' }] }).replies[0].text, 'Fixed')
+  })
+
+  test('a conversation whose text is its own opening comment (like a pin)', () => {
+    const a = createAnnotation({ ...input, replies: [{ text: 'Agreed' }] })
+    assert.equal(model.isConversation(createAnnotation(input)), true)
+    assert.equal(model.openingComment(a), null)
+    assert.equal(model.answerCount(a), 1)
+  })
 })

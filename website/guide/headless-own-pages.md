@@ -82,6 +82,8 @@ const boxes = computed(() =>
 )
 ```
 
+Drawing every type? Skip page comments (`type: 'page-comment'`): they belong to a page but have no place on it, so their `geometry` is `null`.
+
 ## Draw with the mouse
 
 `setTool()` only remembers the tool. You turn the movements of the mouse into an annotation:

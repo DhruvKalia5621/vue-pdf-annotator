@@ -1873,6 +1873,12 @@
 .pdfpv-thread__editor {
   margin: 4px 4px 0;
 }
+/* The box for a comment on the page being read, at the bottom of the comments panel */
+.pdfpv-comments__new {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--pdfpv-border);
+}
 .pdfpv-thread__resolve {
   width: 30px;
   height: 30px;

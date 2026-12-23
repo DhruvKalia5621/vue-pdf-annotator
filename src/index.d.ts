@@ -55,7 +55,10 @@ export interface PdfAnnotatorUser {
 // Annotations
 // ===========================================================================
 
-export type AnnotationType = 'rectangle' | 'ellipse' | 'arrow' | 'freehand' | 'highlight' | 'underline' | 'strikeout' | 'replace' | 'insert' | 'text' | 'comment'
+export type AnnotationType = 'rectangle' | 'ellipse' | 'arrow' | 'freehand' | 'highlight' | 'underline' | 'strikeout' | 'replace' | 'insert' | 'text' | 'comment' | 'page-comment'
+
+/** The types drawn on the page, which have a look (a page comment has neither). */
+export type StyledAnnotationType = Exclude<AnnotationType, 'page-comment'>
 
 /** A point, as fractions of the page (0 to 1). */
 export interface Point {
@@ -158,10 +161,10 @@ export interface AppearanceMap {
 }
 
 /** The look of NEW annotations, per type (see setToolStyle). */
-export type ToolStyles = { [T in AnnotationType]: AppearanceMap[T] }
+export type ToolStyles = { [T in StyledAnnotationType]: AppearanceMap[T] }
 
 /** Payload of `tool-style-change`. Check `type` to narrow `appearance`. */
-export type ToolStyleChange = { [T in AnnotationType]: { type: T; appearance: AppearanceMap[T] } }[AnnotationType]
+export type ToolStyleChange = { [T in StyledAnnotationType]: { type: T; appearance: AppearanceMap[T] } }[StyledAnnotationType]
 
 /** Fields every annotation has. */
 export interface AnnotationBase {
@@ -298,16 +301,27 @@ export interface TextAnnotation extends AnnotationBase {
   content: { text: string; autoSize: boolean }
 }
 
-/**
- * A comment: a pin with a short note. Replies and status are not part of the
- * library: keep your thread id in `custom` and your replies on your server.
- */
+/** A comment: a pin with a short note. Its note opens its conversation (`replies` are the answers). */
 export interface CommentAnnotation extends AnnotationBase {
   type: 'comment'
   /** x, y = the pin's tip. A point: width and height are always 0 (the pin has the same size at every zoom). */
   geometry: Box
   appearance: CommentAppearance
   /** The note. */
+  content: { text: string }
+}
+
+/**
+ * A comment about a whole page, posted in the comments panel ("Comment on page 3…").
+ * It belongs to its page but has no place on it: `geometry` is null and nothing is drawn.
+ * Its text opens its conversation; `replies` are the answers.
+ */
+export interface PageCommentAnnotation extends AnnotationBase {
+  type: 'page-comment'
+  geometry: null
+  /** Always empty: a page comment has no look. */
+  appearance: Record<string, never>
+  /** The comment. */
   content: { text: string }
 }
 
@@ -324,6 +338,7 @@ export type Annotation =
   | InsertAnnotation
   | TextAnnotation
   | CommentAnnotation
+  | PageCommentAnnotation
 
 /** Fields you may give for any type when creating an annotation (all optional). */
 interface AnnotationInputBase {
@@ -386,6 +401,12 @@ export type AnnotationInput =
       geometry: Point
       appearance?: Partial<CommentAppearance>
       content?: { text?: string }
+    })
+  | (AnnotationInputBase & {
+      type: 'page-comment'
+      /** Ignored: a page comment has no place on its page. */
+      geometry?: null
+      content: { text: string }
     })
 
 /**
@@ -679,7 +700,7 @@ export interface PdfAnnotatorOptions {
   /** Undo / redo: how many steps to keep (default 100), or false to turn it off. */
   history?: { limit?: number } | false
   /** The look of NEW annotations, per type. Missing values keep the defaults. */
-  toolStyles?: { [T in AnnotationType]?: Partial<AppearanceMap[T]> } | null
+  toolStyles?: { [T in StyledAnnotationType]?: Partial<AppearanceMap[T]> } | null
   /**
    * The tools offered, in toolbar order. Others are hidden and refused by setTool().
    * 'select' is always included. null (default) = all. Change later with setTools().
@@ -731,7 +752,7 @@ export interface PdfAnnotatorState {
   /** redo() would change something. */
   readonly canRedo: boolean
   /** The look of NEW annotations, per type. */
-  readonly toolStyles: Readonly<{ [T in AnnotationType]: Readonly<AppearanceMap[T]> }>
+  readonly toolStyles: Readonly<{ [T in StyledAnnotationType]: Readonly<AppearanceMap[T]> }>
 }
 
 /**
@@ -917,9 +938,9 @@ export interface PdfAnnotator {
    * Merge `style` into the style of a type; `null` goes back to the defaults.
    * Bad values fall back to the defaults. @returns The full new style, or null for an unknown type.
    */
-  setToolStyle<T extends AnnotationType>(type: T, style: Partial<AppearanceMap[T]> | null): AppearanceMap[T] | null
+  setToolStyle<T extends StyledAnnotationType>(type: T, style: Partial<AppearanceMap[T]> | null): AppearanceMap[T] | null
   /** A copy of the style of a type, or null for an unknown type. */
-  getToolStyle<T extends AnnotationType>(type: T): AppearanceMap[T] | null
+  getToolStyle<T extends StyledAnnotationType>(type: T): AppearanceMap[T] | null
 
   // ----- Thumbnails (PDF only, no annotations) -----
   renderThumbnail(options: ThumbnailOptions): Promise<Thumbnail>
@@ -1019,7 +1040,7 @@ export interface SelectionMenuSlotProps {
    * while a slider is dragged; then save it once with update(), which ends it. null stops it.
    * It also stops when the selection changes. Ignored while locked.
    */
-  preview: (appearance: Partial<AppearanceMap[AnnotationType]> | null) => void
+  preview: (appearance: Partial<AppearanceMap[StyledAnnotationType]> | null) => void
   /** Delete it like the user would. */
   remove: () => void
   /** Deselect it (closes the menu). */
@@ -1155,6 +1176,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
    * is selected (not the freehand pen, or a tool kept with a double-click). true: tools stay.
    */
   keepTool?: boolean
+  /** A box at the bottom of the Comments panel for a comment on the page being read (type 'page-comment'). Default true. */
+  pageComments?: boolean
   /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
   /** The colors the style bar offers (any CSS colors). */
@@ -1384,6 +1407,8 @@ export type CommentFilter = 'open' | 'resolved' | 'all'
 export interface PdfCommentsProps extends BlockProps {
   /** Which conversations show first. Default 'open'. */
   defaultFilter?: CommentFilter
+  /** A box at the bottom for a comment on the page being read (type 'page-comment'). Default false. */
+  pageComments?: boolean
   /** After a card was clicked and its annotation selected. */
   onSelect?: (annotation: Annotation | null) => void
 }

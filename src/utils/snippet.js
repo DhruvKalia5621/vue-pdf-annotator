@@ -10,7 +10,7 @@ export function annotationSnippet(annotation) {
     if (before) return `“${text}” after “${before}”`
     return after ? `“${text}” before “${after}”` : `“${text}”`
   }
-  if (annotation.type === 'text' || annotation.type === 'comment') return content?.text ?? ''
+  if (['text', 'comment', 'page-comment'].includes(annotation.type)) return content?.text ?? ''
   if (['highlight', 'underline', 'strikeout'].includes(annotation.type) && content?.quote) return `“${content.quote}”`
   return ''
 }

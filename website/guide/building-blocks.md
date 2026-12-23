@@ -49,7 +49,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
 | `<PdfOutline>` | The table of contents of the PDF | `@select` |
 | `<PdfAnnotationList>` | All annotations, page by page | `@select` |
-| `<PdfComments>` | The conversations: replies, resolve, a filter. See [Comments and replies](/guide/comments). | `default-filter`, `@select` |
+| `<PdfComments>` | The conversations: replies, resolve, a filter. See [Comments and replies](/guide/comments). | `default-filter`, `page-comments`, `@select` |
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 

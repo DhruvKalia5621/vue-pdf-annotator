@@ -86,7 +86,16 @@ import { normalizeRotation } from './textDirection.js'
 import { normalizeBounds, normalizePoints, boundsOfPoints, unionBounds, fitGeometryToBounds } from './geometry.js'
 
 /** Annotation types that exist today. */
-export const ANNOTATION_TYPES = ['rectangle', 'ellipse', 'arrow', 'freehand', 'highlight', 'underline', 'strikeout', 'replace', 'insert', 'text', 'comment']
+export const ANNOTATION_TYPES = ['rectangle', 'ellipse', 'arrow', 'freehand', 'highlight', 'underline', 'strikeout', 'replace', 'insert', 'text', 'comment', 'page-comment']
+
+/**
+ * Types that belong to a page but have no place on it: `geometry` is null, nothing is drawn.
+ * A page comment is typed in the comments panel ("Comment on page 3").
+ */
+export const PLACELESS_TYPES = ['page-comment']
+
+/** Types whose own text (content.text) opens their conversation: the pin's note, the page comment. */
+const SELF_COMMENT_TYPES = ['comment', 'page-comment']
 
 /** Marks made on selected text: one rect per line + the quoted words. */
 export const TEXT_MARK_TYPES = ['highlight', 'underline', 'strikeout']
@@ -113,6 +122,7 @@ export const ANNOTATION_LABELS = {
   insert: 'Insertion',
   text: 'Text',
   comment: 'Comment',
+  'page-comment': 'Page comment',
 }
 
 /** Icon (see PdfIcon.vue) used for each type in the annotations panel. */
@@ -128,6 +138,7 @@ export const ANNOTATION_ICONS = {
   insert: 'text-insert',
   text: 'text',
   comment: 'message',
+  'page-comment': 'file-text',
 }
 
 /** Allowed values of the "choice" appearance keys. */
@@ -171,6 +182,7 @@ const APPEARANCE_DEFAULTS = {
     opacity: 1,
   },
   comment: { fillColor: '#f59e0b', opacity: 1 }, // the pin color (never none: it would be invisible)
+  'page-comment': {}, // not drawn: no look
 }
 Object.values(APPEARANCE_DEFAULTS).forEach(Object.freeze)
 
@@ -330,7 +342,7 @@ function buildContent(type, input) {
   const string = (key) => (typeof given[key] === 'string' ? given[key] : '')
   if (type === 'replace') return { quote: string('quote'), text: string('text') }
   if (type === 'insert') return { text: string('text'), before: string('before'), after: string('after') }
-  if (type === 'comment') return { text: string('text') }
+  if (SELF_COMMENT_TYPES.includes(type)) return { text: string('text') }
   return undefined
 }
 
@@ -517,9 +529,12 @@ export function createAnnotation(input) {
   const pageNumber = Number(data.pageNumber)
   if (!Number.isInteger(pageNumber) || pageNumber < 1) return null
 
-  if (!isPlainObject(data.geometry)) return null
-  const geometry = buildGeometry(data.type, data.geometry)
-  if (!geometry) return null
+  let geometry = null // a page comment: whatever was given, it has no place
+  if (!PLACELESS_TYPES.includes(data.type)) {
+    if (!isPlainObject(data.geometry)) return null
+    geometry = buildGeometry(data.type, data.geometry)
+    if (!geometry) return null
+  }
 
   const createdAt = isoDate(data.createdAt)
   const content = buildContent(data.type, data.content)
@@ -590,7 +605,7 @@ export function patchAnnotation(existing, patch) {
 
   const geometryPatch = isPlainObject(patch.geometry) ? patch.geometry : {}
   let geometry = { ...existing.geometry, ...geometryPatch }
-  const hasShapes = Array.isArray(existing.geometry.points) || Array.isArray(existing.geometry.rects)
+  const hasShapes = Array.isArray(existing.geometry?.points) || Array.isArray(existing.geometry?.rects)
   const changesShapes = 'points' in geometryPatch || 'rects' in geometryPatch
   const changesBox = ['x', 'y', 'width', 'height'].some((key) => key in geometryPatch)
   if (hasShapes && changesBox && !changesShapes) {
@@ -625,7 +640,7 @@ export function patchAnnotation(existing, patch) {
  * underline, strikeout) and text edits (replace, insert) belong to the text
  * under them: selected and deleted, never moved.
  */
-export const isMovable = ({ type }) => !TEXT_MARK_TYPES.includes(type) && !TEXT_EDIT_TYPES.includes(type)
+export const isMovable = ({ type }) => !TEXT_MARK_TYPES.includes(type) && !TEXT_EDIT_TYPES.includes(type) && !PLACELESS_TYPES.includes(type)
 
 /**
  * Which resize handles an annotation offers:
@@ -646,6 +661,7 @@ export function resizeMode(annotation) {
     case 'replace':
     case 'insert':
     case 'comment':
+    case 'page-comment':
       return 'none'
     default:
       return 'box'
@@ -668,18 +684,18 @@ export function resizeMode(annotation) {
  * @param {boolean} [viewerReadOnly] - The viewer's `readOnly` prop.
  */
 /**
- * Is it shown in the Comments panel? Comment pins always are (their note
- * starts a conversation); any other annotation once it has a reply.
+ * Is it shown in the Comments panel? Comment pins and page comments always are
+ * (their text starts a conversation); any other annotation once it has a reply.
  */
-export const isConversation = (annotation) => annotation?.type === 'comment' || annotation?.replies?.length > 0
+export const isConversation = (annotation) => SELF_COMMENT_TYPES.includes(annotation?.type) || annotation?.replies?.length > 0
 
 /**
- * The comment that starts its conversation, or null. A comment pin's note is its
- * own opening comment (so null here); on any other annotation it is the first
- * reply: what was typed with Comment in its menu.
+ * The comment that starts its conversation, or null. A comment pin's note and a
+ * page comment's text are their own opening comment (so null here); on any other
+ * annotation it is the first reply: what was typed with Comment in its menu.
  */
 export const openingComment = (annotation) =>
-  annotation?.type !== 'comment' && annotation?.replies?.length ? annotation.replies[0] : null
+  annotation && !SELF_COMMENT_TYPES.includes(annotation.type) && annotation.replies?.length ? annotation.replies[0] : null
 
 /** The answers in its conversation: the replies after the opening comment (on a pin: all of them). */
 export const answerCount = (annotation) => (annotation?.replies?.length ?? 0) - (openingComment(annotation) ? 1 : 0)
