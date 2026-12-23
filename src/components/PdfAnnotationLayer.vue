@@ -138,6 +138,9 @@ const badged = computed(() =>
 const badgeStyle = ({ geometry }) => ({ left: `${(geometry.x + geometry.width) * 100}%`, top: `${geometry.y * 100}%` })
 // The number is everything said: the opening comment and the answers after it.
 const commentsLabel = (count) => (count === 1 ? '1 comment' : `${count} comments`)
+// At most "99+" on the badge, so it stays small; the title says the real number.
+const BADGE_MAX = 99
+const badgeCount = (count) => (count > BADGE_MAX ? `${BADGE_MAX}+` : String(count))
 
 /** Select text tool: the boxes of THIS page waiting for Highlight / Underline / Strikeout (not saved). */
 const pendingText = computed(() => context?.textSelection?.value?.pages.filter((part) => part.pageNumber === props.pageNumber) ?? EMPTY)
@@ -668,7 +671,7 @@ onBeforeUnmount(cancelInteraction)
       @click.stop="context?.openComments(annotation.id)"
     >
       <PdfIcon :name="annotation.resolved ? 'check' : 'message'" :size="11" />
-      <span>{{ annotation.replies.length }}</span>
+      <span>{{ badgeCount(annotation.replies.length) }}</span>
     </button>
 
     <!-- Selection: an outline with handles, or (arrow) a handle on each end -->

@@ -35,7 +35,7 @@ Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. 
 | --- | --- |
 | Its card | The name of who commented (not who drew it), then the comment, then the answers |
 | Its menu | **Reply**, with the number of answers once there are some: "Reply 2" |
-| Its badge on the page | How many comments it has: the first one and the answers. A click shows them. |
+| Its badge on the page | How many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
 | The annotation list | "1 comment", or "1 comment · 2 replies" |
 
 In the saved data, the comment is the annotation's **first reply** (`replies[0]`); the answers follow it. Its author can change or delete it like any reply; when it is deleted, the next reply starts the conversation.

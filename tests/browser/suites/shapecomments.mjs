@@ -114,6 +114,18 @@ s = await dom()
 check('a resolved conversation: a green badge with a tick', s.badges[0]?.resolved, s.badges)
 await run((p) => p.reopen('box'))
 
+// ----- Many comments: the badge stops at 99+ -----
+await run(async (p) => {
+  const many = (n, id) => Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, author: { id: '8', name: 'Ben' }, text: `Comment ${i}`, createdAt: '2026-01-06T10:00:00.000Z' }))
+  await p.addAnnotation({ id: 'c99', type: 'rectangle', pageNumber: 1, geometry: { x: 0.6, y: 0.1, width: 0.1, height: 0.05 }, replies: many(99, 'a') })
+  await p.addAnnotation({ id: 'c150', type: 'rectangle', pageNumber: 1, geometry: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, replies: many(150, 'b') })
+})
+await wait(300)
+s = await page.evaluate(() => ['c99', 'c150'].map((id) => { const b = document.querySelector(`[data-comment-badge="${id}"]`); return [b?.textContent.trim(), b?.title] }))
+check('99 comments: the badge says 99; 150: it says 99+, its title the real number', JSON.stringify(s) === JSON.stringify([['99', '99 comments'], ['99+', '150 comments']]), s)
+await run((p) => { p.deleteAnnotation('c99'); p.deleteAnnotation('c150') })
+await wait(200)
+
 // ----- comment-after-draw -----
 await clickButton('Comment after drawing')
 await run((p) => { p.selectAnnotation(null); p.setTool('rectangle') })
