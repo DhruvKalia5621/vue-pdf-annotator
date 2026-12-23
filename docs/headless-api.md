@@ -467,7 +467,7 @@ Tool styles are a preference, not data: they are **not** undo steps. Bad values 
 
 ## The selection menu
 
-A small dark menu floats next to the selected annotation, with **Color** and **Delete**.
+A small menu floats next to the selected annotation, with **Color** and **Delete**.
 
 - It sits **below** the annotation, or **above** it when there is no room below. It stays inside the pages area.
 - It hides while you drag, resize, draw or type in a text box, and when the annotation scrolls out of view.

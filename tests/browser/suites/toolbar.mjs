@@ -48,10 +48,10 @@ check('the drawing tools sit in one group in the middle', s.tools >= 5, s)
 check('no browser <select> and no row of layout buttons left', !s.oldSelect && s.layoutButtons === 0, s)
 check('toolbar is one row at 1500 px', s.height < 60, s)
 
-// ----- The header: "· 5 pages" -----
+// ----- The header: "5 pages" -----
 s = await page.evaluate(() => ({ meta: document.querySelector('.pdfpv-header__meta')?.textContent.trim() ?? null }))
 const total = await run((p) => p.state.totalPages)
-check('header shows the page count', s.meta === `· ${total} pages`, { ...s, total })
+check('header shows the page count', s.meta === `${total} pages`, { ...s, total })
 
 // ----- Zoom menu with the mouse -----
 s = await menu(ZOOM)

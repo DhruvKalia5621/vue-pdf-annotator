@@ -40,6 +40,7 @@ import PdfCommentPin from './PdfCommentPin.vue'
 import PdfTextEditMark from './PdfTextEditMark.vue'
 import PdfIcon from './PdfIcon.vue'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
+import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
 import {
   pointerToNormalized,
   boundsFromPoints,
@@ -135,7 +136,12 @@ const comments = computed(() => renderedAnnotations.value.filter((a) => a.type =
 const badged = computed(() =>
   context?.commentBadges?.value === false ? EMPTY : renderedAnnotations.value.filter((a) => a.type !== 'comment' && a.replies?.length),
 )
-const badgeStyle = ({ geometry }) => ({ left: `${(geometry.x + geometry.width) * 100}%`, top: `${geometry.y * 100}%` })
+// The badge wears its mark's colour (its border and icon), so it is clear which mark it counts.
+const badgeStyle = ({ type, geometry, appearance }) => ({
+  left: `${(geometry.x + geometry.width) * 100}%`,
+  top: `${geometry.y * 100}%`,
+  '--pdfpv-mark': appearance[MAIN_COLOR_KEY[type]] || undefined,
+})
 // The number is everything said: the opening comment and the answers after it.
 const commentsLabel = (count) => (count === 1 ? '1 comment' : `${count} comments`)
 // At most "99+" on the badge, so it stays small; the title says the real number.
@@ -664,7 +670,7 @@ onBeforeUnmount(cancelInteraction)
       class="pdfpv-comment-badge"
       :class="{ 'is-resolved': Boolean(annotation.resolved), 'is-selected': context?.selectedId.value === annotation.id }"
       :style="badgeStyle(annotation)"
-      :title="commentsLabel(annotation.replies.length) + (annotation.resolved ? ' · resolved' : '')"
+      :title="commentsLabel(annotation.replies.length) + (annotation.resolved ? ', resolved' : '')"
       :aria-label="`${commentsLabel(annotation.replies.length)}: show them`"
       :data-comment-badge="annotation.id"
       @pointerdown.stop

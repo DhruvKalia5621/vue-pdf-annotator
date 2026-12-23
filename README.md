@@ -2,7 +2,7 @@
 
 Show PDFs in your Vue 3 app, and let people mark them up: highlight, correct, draw and comment.
 
-![The viewer: a brochure with a highlight, a spelling correction and a comment. Page thumbnails on the left, the list of annotations on the right.](docs/images/viewer.png)
+![The viewer: a brochure with a highlight, a spelling correction and comment pins. Page thumbnails on the left; on the right the comments, each with a bar in the colour of its mark.](docs/images/viewer.png)
 
 - **You choose how much to build.** Use the ready-made viewer, or go fully headless and make your own design.
 - **You decide where the annotations go.** They are plain JSON, and the library does not send them anywhere.

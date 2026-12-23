@@ -38,7 +38,7 @@ defineEmits(['toggle-sidebar', 'toggle-annotations'])
 
     <div class="pdfpv-header__name">
       <h2 class="pdfpv-header__title" :title="title">{{ title }}</h2>
-      <span v-if="pageCount" class="pdfpv-header__meta">{{ title ? '· ' : '' }}{{ pageCount === 1 ? '1 page' : `${pageCount} pages` }}</span>
+      <span v-if="pageCount" class="pdfpv-header__meta">{{ pageCount === 1 ? '1 page' : `${pageCount} pages` }}</span>
     </div>
 
     <!-- Developers can put their own buttons here: <template #header-actions> -->
@@ -49,6 +49,7 @@ defineEmits(['toggle-sidebar', 'toggle-annotations'])
     <button
       type="button"
       class="pdfpv-iconbtn"
+      :class="{ 'has-count': annotationCount > 0 }"
       :title="`Toggle ${panelName} panel`"
       :aria-label="`Toggle ${panelName} panel`"
       :aria-pressed="annotationsOpen"

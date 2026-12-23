@@ -124,7 +124,7 @@ const keepTool = (tool) => tool.id !== 'select' && actions.setTool(tool.id, { ke
           @change="commitPage"
           @keydown.enter="commitPage"
         />
-        <span class="pdfpv-toolbar__text">/ {{ totalPages }}</span>
+        <span class="pdfpv-toolbar__text">of {{ totalPages }}</span>
 
         <button
           type="button"

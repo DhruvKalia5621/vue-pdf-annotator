@@ -56,9 +56,9 @@ Every colour is a CSS variable. Put this in a CSS file that loads **after** `vue
 
 ```css
 .pdfpv[data-theme='light'] {
-  --pdfpv-accent: #0f766e;
+  --pdfpv-accent: #9d174d;
   --pdfpv-accent-contrast: #ffffff;
-  --pdfpv-accent-soft: #d9f2ee;
+  --pdfpv-accent-soft: #fce7f0;
 }
 ```
 
@@ -66,17 +66,33 @@ Use `[data-theme='dark']` or `[data-theme='amber']` to change another theme.
 
 | Variable | What it colours |
 | --- | --- |
-| `--pdfpv-bg` | The area behind the pages |
-| `--pdfpv-surface` | Header, toolbar and panels |
-| `--pdfpv-surface-2` | Inputs, and buttons under the mouse |
+| `--pdfpv-bg` | The desk behind the pages and the page thumbnails |
+| `--pdfpv-surface` | Header, toolbar, panels and menus |
+| `--pdfpv-surface-2` | Buttons under the mouse, and the selected comment |
 | `--pdfpv-border` | Borders |
-| `--pdfpv-text`, `--pdfpv-muted` | Normal and lighter text |
-| `--pdfpv-accent` | The main colour: active buttons and links |
+| `--pdfpv-border-soft` | The faint lines between comments and between groups of buttons |
+| `--pdfpv-text`, `--pdfpv-muted` | Normal and quieter text |
+| `--pdfpv-accent` | What is on or chosen: the current tool, tab, page and menu choice |
 | `--pdfpv-accent-contrast` | Text and icons on the main colour |
-| `--pdfpv-accent-soft` | A light version of the main colour |
-| `--pdfpv-error` | Error messages |
-| `--pdfpv-success`, `--pdfpv-success-soft` | Resolved comments: the text and its light background |
+| `--pdfpv-accent-soft` | A light version of the main colour, behind the current tool |
+| `--pdfpv-error` | Error messages, and Delete in the selection menu |
+| `--pdfpv-success`, `--pdfpv-success-soft` | Resolved comments: the tick and the "Resolved by …" line |
+| `--pdfpv-shadow` | The shadow under menus and the floating style bar (a CSS `box-shadow`) |
 | `--pdfpv-page-shadow` | The shadow under each page (a CSS `box-shadow`) |
+| `--pdfpv-font` | The font of the interface. The PDF pages keep their own fonts. |
+
+The colours of the marks (red, yellow, blue…) are not theme colours: they are what people chose. A comment in the panel shows the colour of its mark in a bar on its left.
+
+### Use your app's font
+
+The viewer uses the system font. To use your app's font instead, or one you name:
+
+```css
+.pdfpv,
+.pdfpv-root {
+  --pdfpv-font: inherit; /* or: 'Inter', sans-serif */
+}
+```
 
 ### With building blocks
 

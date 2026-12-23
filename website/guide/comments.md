@@ -33,10 +33,10 @@ Select a rectangle, an arrow or a highlight, and press **Comment** in its menu. 
 
 | Where | Shows |
 | --- | --- |
-| Its card | The avatar and name of who commented (not who drew it), then the comment, then the answers |
+| In the panel | The avatar and name of who commented (not who drew it), then the comment, then the answers. A bar on the left in the shape's colour shows which mark it belongs to. |
 | Its menu | **Reply**, with the number of answers once there are some: "Reply 2" |
-| Its badge on the page | How many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
-| The annotation list | "1 comment", or "1 comment · 2 replies" |
+| Its badge on the page | In the shape's colour: how many comments it has: the first one and the answers, up to "99+" (the tooltip shows the real number). A click shows them. |
+| The annotation list | "1 comment", or "1 comment, 2 replies" |
 
 In the saved data, the comment is the annotation's **first reply** (`replies[0]`); the answers follow it. Its author can change or delete it like any reply; when it is deleted, the next reply starts the conversation.
 
@@ -65,10 +65,10 @@ Some comments are about a whole page, not one spot on it. The box at the bottom 
 
 | | A page comment |
 | --- | --- |
-| Its card | The name of who wrote it, "Page 3" and the comment. A click goes to that page. |
+| In the panel | The name of who wrote it, "Page 3" and the comment, with a grey bar (it has no mark). A click goes to that page. |
 | On the page | Nothing: no pin, no badge |
 | Replies | Answer, resolve and reopen it like any comment |
-| Its author | Can change it or delete it on its card. Deleting it removes the page comment. |
+| Its author | Can change it or delete it in the panel. Deleting it removes the page comment. |
 | The annotation list | "Page comment" |
 
 | Prop | Default | What it does |
@@ -79,8 +79,8 @@ Some comments are about a whole page, not one spot on it. The box at the bottom 
 
 | Where | What |
 | --- | --- |
-| The comments panel | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. |
-| A card | A click selects the annotation and scrolls the pages to it |
+| The comments panel | Read every conversation, answer, resolve, reopen. Filter: Open, Resolved or All. **Resolve** and **Reopen** appear on a conversation when you point at it or select it. |
+| A conversation | A click selects the annotation and scrolls the pages to it |
 | The page | Select an annotation, then press **Comment** (nobody commented yet: a box next to it) or **Reply** (the comments panel) |
 | A badge | A click shows the conversation |
 | Their own reply or comment | Change it or delete it (the pencil and the bin next to it) |
@@ -169,7 +169,7 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | --- | --- |
 | `default-filter` | `'open'` (default), `'resolved'` or `'all'` |
 | `page-comments` | `true`: the box for a [comment on the page](#a-comment-on-a-page) being read. Default `false` |
-| `@select` | A card was clicked |
+| `@select` | A conversation was clicked |
 | `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
 
 Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
@@ -179,6 +179,6 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - Replies are stored in the annotation. The library sends nothing anywhere: saving them, and showing other people's new replies, is up to your app.
 - Two people answering at the same time on two computers is not handled for you. Load the newest list from your server, for example with `setAnnotations()`.
 - There are no @mentions, emails or reactions.
-- Avatars show a person's initials, in a colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
+- Avatars show a person's initials, in a quiet colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).

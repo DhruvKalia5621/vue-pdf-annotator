@@ -235,11 +235,12 @@ await page.evaluate(() => [...document.querySelectorAll('.demo__row button')].fi
 await page.click('[data-panel-tab="comments"]')
 await wait(300)
 s = await page.evaluate(() => {
-  const card = getComputedStyle(document.querySelector('.pdfpv-thread'))
+  // The conversations are one list on the panel (no card of their own): the panel carries the colour
+  const panel = getComputedStyle(document.querySelector('.pdfpv-thread').closest('.pdfpv-comments'))
   const field = document.querySelector('[data-reply-field]')
-  return { card: card.backgroundColor, field: field ? getComputedStyle(field).color : null }
+  return { panel: panel.backgroundColor, field: field ? getComputedStyle(field).color : null }
 })
-check('dark theme: the cards use the theme colours', s.card === 'rgb(27, 31, 40)' && s.field === 'rgb(231, 234, 241)', s)
+check('dark theme: the comments use the theme colours', s.panel === 'rgb(29, 30, 33)' && s.field === 'rgb(232, 233, 235)', s)
 await page.evaluate(() => [...document.querySelectorAll('.demo__row button')].find((b) => b.textContent.trim() === 'light').click())
 
 // ----- The opening comment of a shape -----
@@ -273,7 +274,7 @@ check('its menu counts the answers: Reply 1; its badge everything said: 2 commen
 await page.click('[data-panel-tab="annotations"]')
 await wait(200)
 s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item.is-selected [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
-check('the annotation list says "1 comment · 1 reply"', s === '1 comment · 1 reply', s)
+check('the annotation list says "1 comment, 1 reply"', s === '1 comment, 1 reply', s)
 await run((p) => p.selectAnnotation('ben'))
 await wait(200)
 s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item.is-selected [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())

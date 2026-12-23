@@ -65,11 +65,11 @@ function select(annotation) {
 const remove = (id) => internal.userDelete(id)
 
 const repliesLabel = (count) => (count === 1 ? '1 reply' : `${count} replies`)
-/** "1 comment", "1 comment · 2 replies" (a shape commented on), or "2 replies" (a pin: its note is shown above). */
+/** "1 comment", "1 comment, 2 replies" (a shape commented on), or "2 replies" (a pin: its note is shown above). */
 function conversationLabel(annotation) {
   const answers = answerCount(annotation)
   if (!openingComment(annotation)) return repliesLabel(answers)
-  return answers ? `1 comment · ${repliesLabel(answers)}` : '1 comment'
+  return answers ? `1 comment, ${repliesLabel(answers)}` : '1 comment'
 }
 
 /** What the #item slot receives for one annotation. */
@@ -129,11 +129,11 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
               </span>
               <span class="pdfpv-annot-item__text">
                 <strong>{{ ANNOTATION_LABELS[annotation.type] }}</strong>
-                <span>Page {{ annotation.pageNumber }}<template v-if="annotation.author?.name"> · {{ annotation.author.name }}</template></span>
+                <span>Page {{ annotation.pageNumber }}<template v-if="annotation.author?.name">, by {{ annotation.author.name }}</template></span>
                 <span v-if="snippet(annotation)" class="pdfpv-annot-item__snippet" :title="snippet(annotation)">{{ snippet(annotation) }}</span>
                 <span v-if="annotation.replies.length" class="pdfpv-annot-item__replies" data-reply-count>
                   <PdfIcon name="message" :size="12" />
-                  {{ conversationLabel(annotation) }}<template v-if="annotation.resolved"> · resolved</template>
+                  {{ conversationLabel(annotation) }}<template v-if="annotation.resolved">, resolved</template>
                 </span>
               </span>
             </button>

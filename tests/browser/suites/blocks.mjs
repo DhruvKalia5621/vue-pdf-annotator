@@ -95,7 +95,7 @@ check('footer shows last event with source', (await page.$eval('footer', (e) => 
 await page.evaluate(() => [...document.querySelectorAll('.blocks__bar button')].find((x) => x.textContent.startsWith('Theme')).click()); await wait(150)
 check('theme switch: all blocks dark', (await page.$$('.pdfpv-root[data-theme="dark"]')).length === 5)
 const bg = await page.$eval('.pdfpv-annotations', (e) => getComputedStyle(e).backgroundColor)
-check('dark colors applied to standalone block', bg === 'rgb(27, 31, 40)', bg)
+check('dark colors applied to standalone block', bg === 'rgb(29, 30, 33)', bg)
 
 // error slot + empty doc
 await page.evaluate(`${B}.load('/does-not-exist.pdf')`); await wait(800)

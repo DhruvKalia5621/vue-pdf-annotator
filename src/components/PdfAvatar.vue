@@ -17,7 +17,8 @@ const props = defineProps({
 })
 
 // Dark enough for white letters, and they read on light and dark panels alike.
-const COLORS = ['#1d4ed8', '#7e22ce', '#be123c', '#c2410c', '#0f766e', '#4338ca', '#a21caf', '#0e7490', '#b45309', '#15803d']
+// Muted tones, so the avatars never compete with the colours of the marks (white initials stay readable on each)
+const COLORS = ['#4f6f8f', '#7a5c7e', '#8a5a4a', '#5a7658', '#6b6390', '#776538', '#4b7476', '#8a5a6b', '#5e6b7d', '#6f5f4f']
 
 /** "Ana Lima" -> "AL", "Ana" -> "A", nobody -> "". */
 const initials = computed(() => {

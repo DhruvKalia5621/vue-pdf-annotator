@@ -145,6 +145,8 @@ const removeReply = (annotation, reply) => internal.userDeleteReply(annotation.i
 
 // ----- Page comments -----
 const isPageComment = (annotation) => annotation.type === 'page-comment'
+// The colour of the mark a conversation is about (none for a page comment): its card wears it.
+const markOf = (annotation) => annotation.appearance?.[MAIN_COLOR_KEY[annotation.type]] || undefined
 const canEditPage = (annotation) => internal.canEditPageComment(annotation)
 /** Its text is being changed (the editing marker uses replyId null). */
 const isEditingPage = (annotation) => editing.value?.annotationId === annotation.id && editing.value?.replyId === null
@@ -249,7 +251,8 @@ onBeforeUnmount(forget)
           v-for="annotation in cards"
           :key="annotation.id"
           class="pdfpv-thread"
-          :class="{ 'is-selected': annotation.id === selectedId, 'is-resolved': annotation.resolved }"
+          :class="{ 'is-selected': annotation.id === selectedId, 'is-resolved': annotation.resolved, 'has-mark': Boolean(markOf(annotation)) }"
+          :style="{ '--pdfpv-mark': markOf(annotation) }"
           :data-conversation-id="annotation.id"
         >
           <div class="pdfpv-thread__top">
@@ -260,13 +263,13 @@ onBeforeUnmount(forget)
               data-thread-action="select"
               @click="select(annotation)"
             >
-              <PdfAvatar class="pdfpv-thread__avatar" :author="starterOf(annotation)" :size="30" />
+              <PdfAvatar class="pdfpv-thread__avatar" :author="starterOf(annotation)" :size="28" />
               <span class="pdfpv-thread__line">
                 <!-- Named after who started the conversation: on a shape, who commented, not who drew it -->
                 <template v-if="openingComment(annotation)">
                   <strong>{{ nameOf(openingComment(annotation).author) }}</strong>
                   <span class="pdfpv-thread__meta" :title="fullDate(openingComment(annotation).createdAt)">
-                    {{ timeAgo(openingComment(annotation).createdAt) }}<template v-if="edited(openingComment(annotation))"> · edited</template>
+                    {{ timeAgo(openingComment(annotation).createdAt) }}<template v-if="edited(openingComment(annotation))"> (edited)</template>
                   </span>
                 </template>
                 <template v-else>
@@ -275,11 +278,14 @@ onBeforeUnmount(forget)
                 </template>
               </span>
               <span class="pdfpv-thread__where">
-                <span class="pdfpv-thread__icon" :style="{ color: annotation.appearance[MAIN_COLOR_KEY[annotation.type]] }">
-                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="12" />
+                <span class="pdfpv-thread__icon">
+                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="13" />
                 </span>
                 <template v-if="isPageComment(annotation)">Page {{ annotation.pageNumber }}</template>
-                <template v-else>{{ ANNOTATION_LABELS[annotation.type] }} · Page {{ annotation.pageNumber }}</template>
+                <template v-else>
+                  {{ ANNOTATION_LABELS[annotation.type] }}
+                  <span class="pdfpv-thread__page">Page {{ annotation.pageNumber }}</span>
+                </template>
               </span>
               <template v-if="openingComment(annotation)">
                 <!-- The marked words or the correction it is about, then the comment itself -->
@@ -360,7 +366,8 @@ onBeforeUnmount(forget)
               data-thread-action="resolve"
               @click="toggleResolved(annotation)"
             >
-              <PdfIcon name="check-circle" :size="18" />
+              <PdfIcon name="check" :size="14" />
+              <span>{{ annotation.resolved ? 'Reopen' : 'Resolve' }}</span>
             </button>
           </div>
 
@@ -395,11 +402,11 @@ onBeforeUnmount(forget)
 
           <ul v-if="answersOf(annotation).length" class="pdfpv-replies">
             <li v-for="reply in answersOf(annotation)" :key="reply.id" class="pdfpv-reply" :data-reply-id="reply.id">
-              <PdfAvatar class="pdfpv-reply__avatar" :author="reply.author" :size="22" />
+              <PdfAvatar class="pdfpv-reply__avatar" :author="reply.author" :size="20" />
               <div class="pdfpv-reply__line">
                 <strong>{{ nameOf(reply.author) }}</strong>
                 <span class="pdfpv-thread__meta" :title="fullDate(reply.createdAt)">
-                  {{ timeAgo(reply.createdAt) }}<template v-if="edited(reply)"> · edited</template>
+                  {{ timeAgo(reply.createdAt) }}<template v-if="edited(reply)"> (edited)</template>
                 </span>
                 <span v-if="canEdit(annotation, reply) && !isEditing(annotation, reply)" class="pdfpv-reply__actions">
                   <button
