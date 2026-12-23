@@ -7,7 +7,7 @@ aside: false
 
 You build the whole interface. The library opens the PDF, remembers the annotations, and shows the pages in an element you choose.
 
-In this demo, only the pages come from the library. The buttons, the list and the menu are plain HTML and JavaScript, without a Vue template:
+In this demo, only the pages come from the library. The toolbar, the list and the menu are plain HTML, CSS and JavaScript, without a Vue template:
 
 [Open full screen in a new tab](/demo/headless){.full-screen target="_blank"}
 
@@ -19,6 +19,7 @@ Try it with a PDF of your own: it stays in your browser and is not uploaded anyw
 :::: code-group
 <<< @/demos/mount-pages.js
 <<< @/demos/mount-pages.html
+<<< @/demos/mount-pages.css
 ::::
 :::::
 

@@ -41,17 +41,17 @@ main > :deep(*) { flex-shrink: 0; } /* nothing gets squeezed: a small screen scr
 /* The last element of each demo is the viewer. In the guides it has a fixed height; here it takes the room that is left. */
 main > :deep(:last-child) { flex: 1 0 420px; height: auto !important; min-height: 0; }
 
-/* The headless demo: its buttons, then the pages next to the list. */
+/* The headless demo: its toolbar, then the pages next to the list. */
 main > :deep(.mount-demo) { display: flex; flex-direction: column; }
-main :deep(.mount-demo .columns) { flex: 1; flex-wrap: nowrap; min-height: 0; }
-main :deep(.mount-demo .pages), main :deep(.mount-demo .list) { height: auto; max-height: none; }
+main :deep(.mount-demo .app) { flex: 1; min-height: 0; }
+main :deep(.mount-demo .body) { flex: 1; }
+main :deep(.mount-demo .pages) { height: auto; }
 
 @media (max-width: 640px) {
   header { padding-inline: 12px; }
   .home span { display: none; }
   main { padding-inline: 12px; }
   main > :deep(:last-child) { flex-basis: 560px; }
-  main :deep(.mount-demo .columns) { flex-direction: column; }
   main :deep(.mount-demo .pages) { flex: 3 1 0; min-height: 300px; }
 }
 </style>

@@ -1,20 +1,30 @@
-<div class="bar">
-  <label>Open your own PDF <input class="file" type="file" accept="application/pdf" /></label>
-</div>
-<div class="bar tools"></div>
-<div class="bar">
-  <button data-do="previous">Previous</button>
-  <span class="page-number"></span>
-  <button data-do="next">Next</button>
-  <button data-do="zoomOut" aria-label="Zoom out">−</button>
-  <span class="zoom"></span>
-  <button data-do="zoomIn" aria-label="Zoom in">+</button>
-  <button data-do="fit">Fit width</button>
-  <button data-do="undo">Undo</button>
-  <button data-do="redo">Redo</button>
-</div>
-<div class="columns">
-  <!-- The pages go here. This element needs a height. -->
-  <div class="pages"></div>
-  <ul class="list"></ul>
+<div class="app">
+  <div class="toolbar">
+    <div class="group tools" role="group" aria-label="Tools"></div>
+    <div class="group">
+      <button data-do="previous" aria-label="Previous page">‹</button>
+      <span class="page-number"></span>
+      <button data-do="next" aria-label="Next page">›</button>
+    </div>
+    <div class="group">
+      <button data-do="zoomOut" aria-label="Zoom out">−</button>
+      <span class="zoom"></span>
+      <button data-do="zoomIn" aria-label="Zoom in">+</button>
+      <button data-do="fit">Fit width</button>
+    </div>
+    <div class="group">
+      <button data-do="undo">Undo</button>
+      <button data-do="redo">Redo</button>
+    </div>
+    <label class="open">Open a PDF <input class="file" type="file" accept="application/pdf" /></label>
+  </div>
+
+  <div class="body">
+    <!-- The pages go here. This element needs a height. -->
+    <div class="pages"></div>
+    <aside class="side">
+      <h3>Marks <span class="count"></span></h3>
+      <ul class="list"></ul>
+    </aside>
+  </div>
 </div>
