@@ -213,10 +213,8 @@ onBeforeUnmount(forget)
 <template>
   <aside class="pdfpv-annotations pdfpv-comments" v-bind="themeAttrs" aria-label="Comments">
     <div class="pdfpv-annotations__header">
-      <h3 class="pdfpv-annotations__title">
-        Comments
-        <span class="pdfpv-count">{{ counts.open }}</span>
-      </h3>
+      <!-- No number here: the Open / Resolved / All tabs below count -->
+      <h3 class="pdfpv-annotations__title">Comments</h3>
     </div>
 
     <div class="pdfpv-comments__filters" role="group" aria-label="Show">

@@ -9,11 +9,17 @@
                  [✎ Edit] [● Color] [🗑 Delete]
                  and [💬 Comment] (no conversation yet: a box on the page) or [↩ Reply 2]
                  (the number: the answers, not the opening comment)
-    Color  ->    panel:  ‹ Color
-                         swatches + custom color
-                         the few most-used controls for this type
-                         (QUICK_CONTROLS: stroke, fill, opacity, strength, size)
+    Color  ->    panel:  ‹ Color and style
+                         [Line | Fill]  (more than one color: COLOR_PARTS)
+                         swatches + custom color ("None" where it may be none)
+                         everything the style bar has for this type
+                         (QUICK_CONTROLS: stroke, fill strength, arrowheads,
+                         strength, font, size, bold / italic, alignment,
+                         border width, opacity)
     Back / Esc / a click outside -> the main view again
+
+  One job each: in the full viewer the bar over the pages styles only what is
+  drawn next, and this panel styles the selected annotation.
 
   Every change goes through the same path as the rest of the interface (lock
   rules, hooks, ONE undo step each). Sliders show the change live while you
@@ -25,12 +31,18 @@ import PdfIcon from './PdfIcon.vue'
 import { ANNOTATION_LABELS, NOTE_TYPES, answerCount } from '../annotations/annotationModel.js'
 import {
   QUICK_CONTROLS,
+  COLOR_PARTS,
   MAIN_COLOR_KEY,
   mainColorPatch,
+  sameColor,
   STROKE_RANGE,
   OPACITY_RANGE,
+  FILL_OPACITY_RANGE,
   HIGHLIGHT_STRENGTHS,
   FONT_SIZES,
+  FONTS,
+  ALIGNS,
+  BORDER_WIDTHS,
   stepFontSize,
   percent,
 } from '../annotations/styleControls.js'
@@ -71,6 +83,12 @@ const look = computed(() => props.annotation.appearance)
 const controls = computed(() => QUICK_CONTROLS[props.annotation.type] ?? [])
 const has = (control) => controls.value.includes(control)
 
+// Which color the swatches change: the line or the fill, the text, the background or the border.
+const parts = computed(() => COLOR_PARTS[props.annotation.type] ?? [])
+const partKey = ref(null) // null: the main color
+const part = computed(() => parts.value.find((option) => option.key === partKey.value) ?? parts.value[0] ?? null)
+const colorKey = computed(() => part.value?.key ?? MAIN_COLOR_KEY[props.annotation.type])
+
 // ---------------------------------------------------------------------------
 // Live values while a slider / the custom color is being dragged
 // ---------------------------------------------------------------------------
@@ -78,8 +96,13 @@ const has = (control) => controls.value.includes(control)
 const live = ref(null)
 const shown = (key) => (live.value && key in live.value ? live.value[key] : look.value[key])
 
-const color = computed(() => shown(MAIN_COLOR_KEY[props.annotation.type]) ?? null)
+/** The main color: the swatch on the Color button. */
+const mainColor = computed(() => shown(MAIN_COLOR_KEY[props.annotation.type]) ?? null)
+/** The color the swatches change (null: none). */
+const color = computed(() => shown(colorKey.value) ?? null)
 const same = (a, b) => (a ?? '').toString().toLowerCase() === (b ?? '').toString().toLowerCase()
+/** A color that is not one of the swatches: the custom color button shows it. */
+const customCurrent = computed(() => color.value !== null && !props.colors.some((option) => sameColor(option, color.value)))
 
 function slide(patch) {
   live.value = patch
@@ -106,12 +129,14 @@ function commit(patch) {
 const isHex6 = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 const customValue = computed(() => (isHex6(color.value) ? color.value : '#000000'))
 
-const setColor = (value) => commit(mainColorPatch(props.annotation, value))
-const slideColor = (value) => slide(mainColorPatch(props.annotation, value))
+/** The main color takes a fill of the same color along; the other colors change alone. */
+const colorPatch = (value) =>
+  colorKey.value === MAIN_COLOR_KEY[props.annotation.type] ? mainColorPatch(props.annotation, value) : { [colorKey.value]: value }
+const setColor = (value) => commit(colorPatch(value))
+const slideColor = (value) => slide(colorPatch(value))
 
-// The fill of rectangles and ellipses: on = the line color, off = none.
-const hasFill = computed(() => look.value.fillColor !== null && look.value.fillColor !== undefined)
-const toggleFill = () => commit({ fillColor: hasFill.value ? null : look.value.strokeColor })
+const hasFill = computed(() => look.value.fillColor != null)
+const hasBorder = computed(() => look.value.strokeColor != null)
 
 const fontSize = computed(() => look.value.fontSize)
 const canGrow = computed(() => fontSize.value < FONT_SIZES.at(-1))
@@ -124,6 +149,7 @@ const widthLabel = computed(() => `${Math.round(shown('strokeWidth') * 10) / 10}
 // Opening and closing the panel
 // ---------------------------------------------------------------------------
 async function openPanel() {
+  partKey.value = null
   view.value = 'panel'
   await nextTick()
   backButtonRef.value?.focus({ preventScroll: true })
@@ -195,10 +221,10 @@ watch(
         class="pdfpv-selmenu__btn"
         data-style-control="color"
         aria-haspopup="dialog"
-        :aria-label="`Color and style: ${color ?? 'none'}`"
+        :aria-label="`Color and style: ${mainColor ?? 'none'}`"
         @click="openPanel"
       >
-        <span class="pdfpv-swatch" :class="{ 'is-none': color === null }" :style="{ background: color ?? undefined }" />
+        <span class="pdfpv-swatch" :class="{ 'is-none': mainColor === null }" :style="{ background: mainColor ?? undefined }" />
         <span>Color</span>
       </button>
       <button v-if="canReply && startsConversation" type="button" class="pdfpv-selmenu__btn" data-menu-action="comment" @click="comment()">
@@ -229,26 +255,65 @@ watch(
         >
           <PdfIcon name="chevron-left" :size="16" />
         </button>
-        <span class="pdfpv-selpanel__title">Color</span>
+        <span class="pdfpv-selpanel__title">Color and style</span>
+      </div>
+
+      <!-- Which color: the line or the fill; the text, the background or the border -->
+      <div
+        v-if="parts.length"
+        class="pdfpv-selpanel__segments pdfpv-selpanel__parts"
+        :style="{ gridTemplateColumns: `repeat(${parts.length}, 1fr)` }"
+        role="group"
+        aria-label="Which color"
+      >
+        <button
+          v-for="option in parts"
+          :key="option.key"
+          type="button"
+          :aria-pressed="option.key === colorKey"
+          :data-color-part="option.key"
+          @click="partKey = option.key"
+        >
+          {{ option.label }}
+        </button>
       </div>
 
       <!-- Colors -->
-      <div class="pdfpv-selpanel__swatches" role="group" aria-label="Color">
+      <div class="pdfpv-selpanel__swatches" role="group" :aria-label="part ? `${part.label} color` : 'Color'">
+        <button
+          v-if="part?.none"
+          type="button"
+          class="pdfpv-selpanel__swatch"
+          :class="{ 'is-current': color === null }"
+          title="None"
+          aria-label="None"
+          :aria-pressed="color === null"
+          data-color="none"
+          @click="setColor(null)"
+        >
+          <span class="pdfpv-swatch is-none" />
+        </button>
         <button
           v-for="option in colors"
           :key="option"
           type="button"
           class="pdfpv-selpanel__swatch"
-          :class="{ 'is-current': same(option, color) }"
+          :class="{ 'is-current': sameColor(option, color) }"
           :title="option"
           :aria-label="option"
-          :aria-pressed="same(option, color)"
+          :aria-pressed="sameColor(option, color)"
           :data-color="option"
           @click="setColor(option)"
         >
           <span class="pdfpv-swatch" :style="{ background: option }" />
         </button>
-        <label class="pdfpv-selpanel__swatch pdfpv-selpanel__custom" title="Custom color">
+        <!-- A color that is not in the list shows here, marked like the others -->
+        <label
+          class="pdfpv-selpanel__swatch pdfpv-selpanel__custom"
+          :class="{ 'is-current': customCurrent }"
+          :style="customCurrent ? { '--pdfpv-custom-color': color } : undefined"
+          :title="customCurrent ? `Custom color ${color}` : 'Custom color'"
+        >
           <input
             type="color"
             :value="customValue"
@@ -278,20 +343,47 @@ watch(
         />
       </label>
 
-      <!-- Fill on / off -->
-      <div v-if="has('fill')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
-        <span class="pdfpv-selpanel__label">Fill</span>
-        <button
-          type="button"
-          class="pdfpv-selpanel__switch"
-          role="switch"
-          :aria-checked="hasFill"
-          aria-label="Fill"
-          data-style-control="fill"
-          @click="toggleFill"
-        >
-          <span />
-        </button>
+      <!-- Fill strength (a fill of None has none) -->
+      <label v-if="has('fillOpacity') && hasFill" class="pdfpv-selpanel__row">
+        <span class="pdfpv-selpanel__label">Fill strength <b data-value="fillOpacity">{{ percent(shown('fillOpacity')) }}</b></span>
+        <input
+          type="range"
+          class="pdfpv-selpanel__range"
+          :min="FILL_OPACITY_RANGE.min"
+          :max="FILL_OPACITY_RANGE.max"
+          :step="FILL_OPACITY_RANGE.step"
+          :value="shown('fillOpacity')"
+          data-style-control="fill-opacity"
+          @input="slide({ fillOpacity: Number($event.target.value) })"
+          @change="commit({ fillOpacity: Number($event.target.value) })"
+        />
+      </label>
+
+      <!-- Arrowheads -->
+      <div v-if="has('lineEnds')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
+        <span class="pdfpv-selpanel__label">Arrowheads</span>
+        <div class="pdfpv-selpanel__segments pdfpv-selpanel__segments--icons" role="group" aria-label="Arrowheads">
+          <button
+            type="button"
+            title="Arrowhead at the start"
+            aria-label="Arrowhead at the start"
+            :aria-pressed="look.startStyle === 'arrow'"
+            data-style-control="start"
+            @click="commit({ startStyle: look.startStyle === 'arrow' ? 'none' : 'arrow' })"
+          >
+            <PdfIcon name="arrow-start" :size="15" />
+          </button>
+          <button
+            type="button"
+            title="Arrowhead at the end"
+            aria-label="Arrowhead at the end"
+            :aria-pressed="look.endStyle === 'arrow'"
+            data-style-control="end"
+            @click="commit({ endStyle: look.endStyle === 'arrow' ? 'none' : 'arrow' })"
+          >
+            <PdfIcon name="arrow-end" :size="15" />
+          </button>
+        </div>
       </div>
 
       <!-- Highlight strength -->
@@ -311,6 +403,23 @@ watch(
         </div>
       </div>
 
+      <!-- Font -->
+      <div v-if="has('fontFamily')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
+        <span class="pdfpv-selpanel__label">Font</span>
+        <div class="pdfpv-selpanel__segments pdfpv-selpanel__segments--words" role="group" aria-label="Font">
+          <button
+            v-for="font in FONTS"
+            :key="font.value"
+            type="button"
+            :aria-pressed="look.fontFamily === font.value"
+            :data-font="font.value"
+            @click="commit({ fontFamily: font.value })"
+          >
+            {{ font.label }}
+          </button>
+        </div>
+      </div>
+
       <!-- Font size -->
       <div v-if="has('fontSize')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
         <span class="pdfpv-selpanel__label">Size</span>
@@ -321,6 +430,64 @@ watch(
           <b data-value="fontSize">{{ fontSize }}</b>
           <button type="button" aria-label="Larger text" data-font-step="1" :disabled="!canGrow" @click="stepSize(1)">
             <PdfIcon name="plus" :size="14" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Bold, italic -->
+      <div v-if="has('fontStyle')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
+        <span class="pdfpv-selpanel__label">Style</span>
+        <div class="pdfpv-selpanel__segments pdfpv-selpanel__segments--icons" role="group" aria-label="Font style">
+          <button type="button" title="Bold" aria-label="Bold" :aria-pressed="look.bold" data-style-control="bold" @click="commit({ bold: !look.bold })">
+            <PdfIcon name="bold" :size="15" />
+          </button>
+          <button
+            type="button"
+            title="Italic"
+            aria-label="Italic"
+            :aria-pressed="look.italic"
+            data-style-control="italic"
+            @click="commit({ italic: !look.italic })"
+          >
+            <PdfIcon name="italic" :size="15" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Alignment -->
+      <div v-if="has('textAlign')" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
+        <span class="pdfpv-selpanel__label">Align</span>
+        <div class="pdfpv-selpanel__segments pdfpv-selpanel__segments--icons" role="group" aria-label="Alignment">
+          <button
+            v-for="align in ALIGNS"
+            :key="align"
+            type="button"
+            :title="`Align ${align}`"
+            :aria-label="`Align ${align}`"
+            :aria-pressed="look.textAlign === align"
+            :data-align="align"
+            @click="commit({ textAlign: align })"
+          >
+            <PdfIcon :name="`align-${align}`" :size="15" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Border width (a border of None has none) -->
+      <div v-if="has('borderWidth') && hasBorder" class="pdfpv-selpanel__row pdfpv-selpanel__row--inline">
+        <span class="pdfpv-selpanel__label">Border width</span>
+        <div class="pdfpv-selpanel__segments pdfpv-selpanel__segments--icons" role="group" aria-label="Border width">
+          <button
+            v-for="width in BORDER_WIDTHS"
+            :key="width"
+            type="button"
+            :title="`Width ${width}`"
+            :aria-label="`Width ${width}`"
+            :aria-pressed="look.strokeWidth === width"
+            :data-border-width="width"
+            @click="commit({ strokeWidth: width })"
+          >
+            <span class="pdfpv-stylebar__line" :style="{ height: `${width}px` }" />
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
-// The style bar and tool styles.
+// The style bar and tool styles. The bar styles a selected annotation only without the
+// built-in selection menu (otherwise the menu does), so this suite turns the menu off.
 import { BASE, launchBrowser } from '../support/setup.mjs'
 const browser = await launchBrowser({ width: 1500, height: 1000 })
 const page = await browser.newPage()
@@ -13,11 +14,13 @@ const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms))
 const P = `document.querySelector('#app').__vue_app__._instance.refs.viewer.instance`
 const run = (fn) => page.evaluate(`(${fn})(${P})`)
 
+await page.evaluate(() => [...document.querySelectorAll('.demo__switch')].find((b) => b.textContent.includes('Selection menu')).click())
 await run(async (p) => {
   await p.clearAnnotations(); p.clearHistory(); p.setReadOnly(false); p.setTool('select')
   window.__ev = []; p.on('*', (n, payload, m) => window.__ev.push({ n, payload, source: m.source }))
 })
 await wait()
+check('the playground\'s selection menu is off', await page.evaluate(() => !document.querySelector('.pdfpv-selmenu') && [...document.querySelectorAll('.demo__switch')].find((b) => b.textContent.includes('Selection menu')).getAttribute('aria-pressed') === 'false'))
 // In the full viewer the style bar floats over the pages, and only when there is something to style.
 let s = await page.evaluate(() => ({ bar: !!document.querySelector('.pdfpv-stylebar'), hint: !!document.querySelector('.pdfpv-stylebar__hint') }))
 check('no style bar (and no hint) when nothing is selected', !s.bar && !s.hint, s)

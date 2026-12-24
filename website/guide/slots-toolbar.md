@@ -133,4 +133,5 @@ All names are in [Use your own colours](/guide/themes-and-layouts#use-your-own-c
 - **What you call on `annotator` counts as your code,** also when the user clicks your button. So events say `source: 'api'`, and read-only does not stop it. That is why the example turns Undo off with `state.readOnly`.
 - The buttons that show and hide the panels are in the header. They stay.
 - No toolbar at all? Give an empty slot: `<template #toolbar></template>`.
+- With your own toolbar, the header shows the number of pages ("5 pages"). Ours shows it next to the page number ("of 5").
 - Keyboard shortcuts such as Ctrl+Z and Delete keep working.

@@ -59,6 +59,8 @@ const keepTool = ref(false)
 const commentBadges = ref(true)
 // The box at the bottom of the Comments panel: a comment on the page being read.
 const pageComments = ref(true)
+// The menu next to a selected annotation. Off: the bar over the pages styles the selection.
+const selectionMenu = ref(true)
 
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
@@ -154,6 +156,7 @@ const toggles = [
 	{ label: 'Keep tools', hint: 'The keep-tool prop: a tool stays on after drawing', on: () => keepTool.value, flip: () => (keepTool.value = !keepTool.value) },
 	{ label: 'Reply badges', hint: 'The comment-badges prop', on: () => commentBadges.value, flip: () => (commentBadges.value = !commentBadges.value) },
 	{ label: 'Page comments', hint: 'The page-comments prop: "Comment on page 3…" under the comments', on: () => pageComments.value, flip: () => (pageComments.value = !pageComments.value) },
+	{ label: 'Selection menu', hint: 'The show-selection-menu prop. Off: the bar over the pages styles the selected annotation', on: () => selectionMenu.value, flip: () => (selectionMenu.value = !selectionMenu.value) },
 	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
@@ -251,7 +254,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<div class="demo__viewer">
 				<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
 					:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
-					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" title="Sample Proof">
+					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" title="Sample Proof">
 					<!-- The developer's own buttons in the header -->
 					<template #header-actions>
 						<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>

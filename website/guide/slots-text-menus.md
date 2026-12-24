@@ -103,3 +103,4 @@ annotator.setToolStyle('underline', { strokeColor: '#16a34a' })
 - A selection over two pages makes two marks, and each is one undo step.
 - Replace and insert don't change the PDF. They show what should be changed.
 - The menus are not shown when the viewer is read-only.
+- On our buttons, a dot shows the colour each mark will have. The style bar sets these colours while Select text is on.

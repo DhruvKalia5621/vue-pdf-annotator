@@ -116,9 +116,10 @@ describe('appearance', () => {
     assert.deepEqual([look.fontFamily, look.textAlign, look.bold, look.italic], ['serif', 'left', false, true])
   })
 
-  test('the main color also tints a filled shape, but never adds a fill', () => {
-    const shape = (fillColor) => createAnnotation(sample('rectangle', { appearance: { fillColor } }))
-    assert.deepEqual(mainColorPatch(shape('#ffffff'), 'blue'), { strokeColor: 'blue', fillColor: 'blue' })
+  test('the main color takes a fill of the same color along, but never a fill of its own or none', () => {
+    const shape = (fillColor) => createAnnotation(sample('rectangle', { appearance: { strokeColor: '#E11D48', fillColor } }))
+    assert.deepEqual(mainColorPatch(shape('#e11d48'), 'blue'), { strokeColor: 'blue', fillColor: 'blue' })
+    assert.deepEqual(mainColorPatch(shape('#ffffff'), 'blue'), { strokeColor: 'blue' })
     assert.deepEqual(mainColorPatch(shape(null), 'blue'), { strokeColor: 'blue' })
   })
 

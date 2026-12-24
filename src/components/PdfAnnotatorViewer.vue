@@ -334,13 +334,14 @@ defineExpose({
       NOTE: never put a comment ABOVE this root <div>. Vue would then see two root
       nodes and could not pass class/style from the parent down to the viewer.
     -->
+    <!-- The page count only with a toolbar of yours: ours says "1 of 5" right under it -->
     <PdfHeader
       :title="title"
       :sidebar-open="showSidebar"
       :annotations-open="showAnnotations"
       :annotation-count="panelBadge"
       :panel-name="panelName"
-      :page-count="state.totalPages"
+      :page-count="$slots.toolbar ? state.totalPages : 0"
       @toggle-sidebar="showSidebar = !showSidebar"
       @toggle-annotations="showAnnotations = !showAnnotations"
     >
@@ -364,7 +365,13 @@ defineExpose({
         <!-- Hidden while read-only: there is nothing the user could change. Ours shows only when there is something to style -->
         <div v-if="showStyleBar && !state.readOnly" ref="floatBarRef" class="pdfpv__floatbar">
           <slot name="style-bar" :annotator="instance" :state="state">
-            <PdfStyleBar floating v-bind="colors?.length ? { colors } : {}" />
+            <!-- One job each: while our menu next to the selected annotation styles it, this bar is
+                 only for what is drawn next. Without our menu (turned off, or a slot of yours), it styles the selection too. -->
+            <PdfStyleBar
+              floating
+              :follow-selection="!showSelectionMenu || !!$slots['selection-menu'] || !!$slots['selection-popover']"
+              v-bind="colors?.length ? { colors } : {}"
+            />
           </slot>
         </div>
         <PdfPages

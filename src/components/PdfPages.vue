@@ -69,6 +69,7 @@ import PdfIcon from './PdfIcon.vue'
 import { unionBounds } from '../annotations/geometry.js'
 import { NOTE_TYPES } from '../annotations/annotationModel.js'
 import { DEFAULT_COLORS } from '../constants.js'
+import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator, TOP_INSET_KEY } from '../core/context.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
@@ -577,6 +578,11 @@ const textMenuProps = computed(() => {
   }
 })
 
+/** The color of each next text mark: the dots on the built-in buttons. */
+const markColors = computed(() =>
+  Object.fromEntries(['highlight', 'underline', 'strikeout', 'replace'].map((type) => [type, internal.toolStyles.value[type]?.[MAIN_COLOR_KEY[type]] ?? null])),
+)
+
 /** What the #text-insert-menu slot receives. */
 const insertMenuProps = computed(() => {
   const spot = textSelection.value?.insertion
@@ -779,6 +785,7 @@ defineExpose({
             :underline="textMenuProps.underline"
             :strikeout="textMenuProps.strikeout"
             :replace="textMenuProps.replace"
+            :colors="markColors"
           />
         </slot>
       </div>

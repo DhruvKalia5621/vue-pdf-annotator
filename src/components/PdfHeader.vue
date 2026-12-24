@@ -16,7 +16,7 @@ defineProps({
   annotationCount: { type: Number, default: 0 },
   // What the right panel shows, for the button's name: 'annotations' or 'comments'.
   panelName: { type: String, default: 'annotations' },
-  // The number of pages, shown after the title ("· 5 pages"); 0 = not shown.
+  // The number of pages, shown after the title ("5 pages"); 0 = not shown.
   pageCount: { type: Number, default: 0 },
 })
 

@@ -70,16 +70,18 @@ check('stop() ends tracking', s === 0, s)
 const undoCount = () => run(() => window.__ev.filter((e) => e.n === 'history-change').at(-1)?.payload.undoCount ?? 0)
 const updates = () => run(() => window.__ev.filter((e) => e.n === 'annotation-updated').length)
 const shapeAttr = (id, name) => page.evaluate((id, name) => { const el = document.querySelector(`[data-annotation-id="${id}"]`); const t = el?.hasAttribute(name) ? el : el?.querySelector(`[${name}]`); return t?.getAttribute(name) ?? null }, id, name)
-const panelControls = () => page.evaluate(() => [...document.querySelectorAll('.pdfpv-selpanel [data-style-control], .pdfpv-selpanel [data-strength], .pdfpv-selpanel [data-font-step]')].map((e) => e.dataset.styleControl ?? (e.dataset.strength ? 'strength' : 'size')).filter((v, i, a) => a.indexOf(v) === i))
+const panelControls = () => page.evaluate(() => [...document.querySelectorAll('.pdfpv-selpanel :is([data-style-control], [data-strength], [data-font-step], [data-font], [data-align], [data-border-width])')]
+  .map((e) => e.dataset.styleControl ?? (e.dataset.strength ? 'strength' : e.dataset.fontStep ? 'size' : e.dataset.font ? 'font' : e.dataset.align ? 'align' : 'border-width'))
+  .filter((v, i, a) => a.indexOf(v) === i))
 const ctrlZ = async () => { await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await wait() }
 
 let undo0 = await undoCount()
 await page.click('.pdfpv-selmenu [data-style-control="color"]')
 await wait()
 s = await page.evaluate(() => ({ panel: !!document.querySelector('.pdfpv-selpanel'), del: !!document.querySelector('[data-menu-action="delete"]'), focus: document.activeElement?.dataset.menuAction, title: document.querySelector('.pdfpv-selpanel__title')?.textContent }))
-check('Color opens the panel (Delete row replaced, focus on Back)', s.panel && !s.del && s.focus === 'back' && s.title === 'Color', s)
+check('Color opens the panel (Delete row replaced, focus on Back)', s.panel && !s.del && s.focus === 'back' && s.title === 'Color and style', s)
 s = await panelControls()
-check('rectangle panel: stroke, fill, opacity', JSON.stringify(s) === '["stroke","fill","opacity"]', s)
+check('rectangle panel: stroke, fill strength, opacity', JSON.stringify(s) === '["stroke","fill-opacity","opacity"]', s)
 
 await page.click('.pdfpv-selpanel [data-color="#2563eb"]')
 await wait()
@@ -102,8 +104,8 @@ await wait()
 const after = { dom: await shapeAttr('r1', 'stroke-width'), data: await run((p) => p.getSelectedAnnotation().appearance.strokeWidth), undo: await undoCount(), upd: await updates() }
 check('while dragging: shape shows the new width, data unchanged, no events', Number(mid.dom) > 2 && mid.data === 2 && mid.upd === upd0 && mid.label === `${mid.dom}px`, mid)
 check('on release: saved once (one update, one undo step)', after.data === Number(after.dom) && after.data > 2 && after.upd === upd0 + 1 && after.undo === undo0 + 1, after)
-s = await page.evaluate(() => document.querySelector('.pdfpv-stylebar [aria-pressed="true"][data-width]')?.dataset.width ?? 'none')
-check('style bar shows the same width (or none pressed if not one of its presets)', s === String(after.data) || (![1, 2, 4, 6].includes(after.data) && s === 'none'), { bar: s, data: after.data })
+s = await page.evaluate(() => !!document.querySelector('.pdfpv-stylebar'))
+check('no style bar over the pages meanwhile (the panel styles the selected mark)', !s, s)
 
 // Opacity with the keyboard: each arrow = one step
 undo0 = await undoCount()
@@ -116,22 +118,22 @@ check('keyboard: two ArrowLeft = 0.9, two undo steps, annotation kept', Math.abs
 await page.keyboard.press('Backspace'); await page.keyboard.press('Delete'); await wait()
 check('Delete/Backspace on a slider does not delete the annotation', await run((p) => !!p.getAnnotation('r1')))
 
-// Fill off / on
-await page.click('.pdfpv-selpanel [data-style-control="fill"]')
-await wait()
-s = await run((p) => ({ fill: p.getSelectedAnnotation().appearance.fillColor, sw: document.querySelector('.pdfpv-selpanel [data-style-control="fill"]').getAttribute('aria-checked') }))
-check('Fill switch off -> fillColor null', s.fill === null && s.sw === 'false', s)
-await page.click('.pdfpv-selpanel [data-style-control="fill"]')
-await wait()
+// Fill: None, then a colour again (the Fill tab)
+await page.click('.pdfpv-selpanel [data-color-part="fillColor"]'); await wait()
+await page.click('.pdfpv-selpanel [data-color="none"]'); await wait()
+s = await run((p) => ({ fill: p.getSelectedAnnotation().appearance.fillColor, cur: document.querySelector('.pdfpv-selpanel .is-current')?.dataset.color }))
+check('Fill "None" -> fillColor null, None marked', s.fill === null && s.cur === 'none', s)
+await page.click('.pdfpv-selpanel [data-color="#2563eb"]'); await wait()
 s = await run((p) => p.getSelectedAnnotation().appearance.fillColor)
-check('Fill switch on -> fill = line color', s === '#2563eb', s)
+check('a fill colour again -> that colour', s === '#2563eb', s)
 
 // Ctrl+Z from inside the panel (focus on a button) undoes the last change
 await page.focus('.pdfpv-selpanel [data-menu-action="back"]')
 await ctrlZ()
 s = await run((p) => p.getSelectedAnnotation().appearance.fillColor)
-check('Ctrl+Z in the panel undoes (fill off again)', s === null, s)
+check('Ctrl+Z in the panel undoes (no fill again)', s === null, s)
 await ctrlZ()
+await page.click('.pdfpv-selpanel [data-color-part="strokeColor"]'); await wait()
 
 // Custom color: input = preview, change = save
 upd0 = await updates()
@@ -171,9 +173,9 @@ check('unsaved preview disappears when the selection changes', pv === '0.3' && s
 
 // Other types
 for (const [input, expected, key, color] of [
-  [{ id: 'a1', type: 'arrow', pageNumber: 1, geometry: { points: [{ x: 0.6, y: 0.4 }, { x: 0.8, y: 0.45 }] } }, '["stroke","opacity"]', 'strokeColor', '#f97316'],
+  [{ id: 'a1', type: 'arrow', pageNumber: 1, geometry: { points: [{ x: 0.6, y: 0.4 }, { x: 0.8, y: 0.45 }] } }, '["stroke","start","end","opacity"]', 'strokeColor', '#f97316'],
   [{ id: 'h1', type: 'highlight', pageNumber: 1, geometry: { rects: [{ x: 0.1, y: 0.4, width: 0.3, height: 0.03 }] } }, '["strength"]', 'fillColor', '#16a34a'],
-  [{ id: 't1', type: 'text', pageNumber: 1, geometry: { x: 0.1, y: 0.5, width: 0.2, height: 0.04 }, content: { text: 'Hello' } }, '["size","opacity"]', 'textColor', '#9333ea'],
+  [{ id: 't1', type: 'text', pageNumber: 1, geometry: { x: 0.1, y: 0.5, width: 0.2, height: 0.04 }, content: { text: 'Hello' } }, '["font","size","bold","italic","align","opacity"]', 'textColor', '#9333ea'],
 ]) {
   await run(`async (p) => { await p.addAnnotation(${JSON.stringify(input)}); p.selectAnnotation('${input.id}') }`)
   await wait(300)

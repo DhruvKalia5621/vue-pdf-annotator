@@ -102,8 +102,8 @@ s = await page.evaluate(() => {
   return parts.filter((sel) => document.querySelector(sel)?.textContent.includes('·'))
 })
 check('no "·" in the header, toolbar, sidebar or comments', s.length === 0, s)
-s = await page.evaluate(() => ({ header: document.querySelector('.pdfpv-header__meta')?.textContent.trim(), page: document.querySelector('.pdfpv-toolbar__text')?.textContent.trim() }))
-check('header says "5 pages", the toolbar "of 5"', /^\d+ pages$/.test(s.header) && /^of \d+$/.test(s.page), s)
+s = await page.evaluate(() => ({ header: document.querySelector('.pdfpv-header__meta')?.textContent.trim() ?? null, page: document.querySelector('.pdfpv-toolbar__text')?.textContent.trim() }))
+check('the page count once: the toolbar says "of 5", the header nothing', s.header === null && /^of \d+$/.test(s.page), s)
 
 // ----- The current tool and tab, and a visible keyboard focus -----
 s = await page.evaluate(() => {

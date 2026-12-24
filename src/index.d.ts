@@ -1162,9 +1162,16 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   toolStyles?: PdfAnnotatorOptions['toolStyles']
   /** The tools in the toolbar, in this order. Others are hidden and refused. 'select' is always there. Default: all. */
   tools?: readonly ToolId[] | null
-  /** Show the style bar under the toolbar. Default true (hidden while read-only). */
+  /**
+   * Show the style bar over the pages: the look of what is drawn next. Default true
+   * (hidden while read-only). It also styles the selected annotation when our
+   * selection menu is off or replaced by a slot.
+   */
   showStyleBar?: boolean
-  /** Show the floating menu next to the selected annotation. Default true. */
+  /**
+   * Show the floating menu next to the selected annotation (Color and style, Delete…).
+   * Default true. false: the style bar styles the selected annotation instead.
+   */
   showSelectionMenu?: boolean
   /**
    * Ask for a comment right after a shape is drawn or words are marked. Default true:
@@ -1187,7 +1194,7 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
 export interface PdfAnnotatorViewerSlots {
   /** Extra buttons in the header. */
   'header-actions'?: SlotFn
-  /** Replaces the whole toolbar. */
+  /** Replaces the whole toolbar. The header then shows the page count ("5 pages"). */
   toolbar?: SlotFn<PanelSlotProps>
   /** Replaces the style bar (not shown while read-only). */
   'style-bar'?: SlotFn<PanelSlotProps>
@@ -1207,9 +1214,9 @@ export interface PdfAnnotatorViewerSlots {
   error?: SlotFn<ErrorSlotProps>
   /** When no PDF is given. */
   empty?: SlotFn
-  /** The buttons of the floating menu next to the selected annotation (our box stays). */
+  /** The buttons of the floating menu next to the selected annotation (our box stays). The style bar then styles the selection too. */
   'selection-menu'?: SlotFn<SelectionMenuSlotProps>
-  /** Your own component instead of the whole floating menu; we only place it. */
+  /** Your own component instead of the whole floating menu; we only place it. The style bar then styles the selection too. */
   'selection-popover'?: SlotFn<SelectionMenuSlotProps>
   /** The buttons of the menu over text picked with the Select text tool (our box stays). */
   'text-selection-menu'?: SlotFn<TextSelectionMenuSlotProps>
@@ -1378,11 +1385,18 @@ export interface PdfStyleBarProps extends BlockProps {
    * Default false.
    */
   floating?: boolean
+  /**
+   * Edit the selected annotation. Default true. false: only the style of the next
+   * annotation (a drawing tool's), for a page that styles the selection elsewhere,
+   * such as in the menu next to it, as the full viewer does.
+   */
+  followSelection?: boolean
 }
 
 /**
  * Colors, widths and fonts. Edits the selected annotation (one undo step per
  * change), or, with a drawing tool active, the style of the next annotation.
+ * With follow-selection false, only the latter.
  */
 export declare const PdfStyleBar: ComponentType<PdfStyleBarProps, {}>
 

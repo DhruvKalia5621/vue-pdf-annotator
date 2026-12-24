@@ -897,6 +897,13 @@
   font-style: italic;
   opacity: 0.6;
 }
+/* Over selected text: the color each mark will have (the style bar sets it) */
+.pdfpv-selmenu__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
 
 /* The box for typing a comment's note, or the new words of a text edit */
 .pdfpv-note {
@@ -976,7 +983,7 @@
   cursor: default;
 }
 
-/* The style panel ("Color" in the menu) */
+/* The style panel ("Color and style" in the menu) */
 .pdfpv-selpanel {
   display: grid;
   gap: 10px;
@@ -1039,6 +1046,12 @@
   height: 24px;
   justify-self: center;
   align-self: center;
+}
+/* A color that is not in the list: shown in the custom button, ringed like a current swatch */
+.pdfpv-selpanel__custom.is-current {
+  padding: 2px;
+  background: var(--pdfpv-custom-color);
+  background-clip: content-box;
 }
 .pdfpv-selpanel__custom input {
   position: absolute;
@@ -1122,6 +1135,29 @@
 .pdfpv-selpanel__segments button:hover,
 .pdfpv-selpanel__stepper button:hover:not(:disabled) {
   background: var(--pdfpv-menu-hover);
+}
+/* Which color the swatches change (Line | Fill …), above them */
+.pdfpv-selpanel__parts button {
+  font-weight: 500;
+}
+/* Small segments at the end of a row: icons (arrowheads, bold, alignment) or short words (fonts) */
+.pdfpv-selpanel__segments--icons,
+.pdfpv-selpanel__segments--words {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 32px;
+}
+.pdfpv-selpanel__segments--words {
+  grid-auto-columns: auto;
+}
+.pdfpv-selpanel__segments--icons button,
+.pdfpv-selpanel__segments--words button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.pdfpv-selpanel__segments--words button {
+  padding: 0 8px;
 }
 .pdfpv-selpanel__segments button[aria-pressed='true'] {
   color: var(--pdfpv-accent);

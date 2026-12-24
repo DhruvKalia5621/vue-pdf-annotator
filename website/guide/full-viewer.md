@@ -60,7 +60,7 @@ import 'vue-pdf-annotator/style.css'
 | `tool-styles` | `null` | The starting look of new annotations, per type |
 | `colors` | built-in palette | The colours the user can choose from |
 | `show-style-bar` | `true` | The bar with colours, widths and fonts. See [The style bar](#the-style-bar). |
-| `show-selection-menu` | `true` | The small menu next to a selected annotation |
+| `show-selection-menu` | `true` | The small menu next to a selected annotation. See [The menu next to an annotation](#the-menu-next-to-an-annotation). |
 | `comment-after-draw` | `true` | Ask for a comment right after each shape. `'required'`: no shape without a comment. See [Comments and replies](/guide/comments#a-comment-on-a-shape). |
 | `keep-tool` | `false` | `true`: a tool stays on after drawing, so the user can draw several in a row. See [One drawing at a time](#one-drawing-at-a-time). |
 | `comment-badges` | `true` | A badge with the number of comments on annotations that have some |
@@ -119,19 +119,36 @@ Choose a theme, or set your own colours with CSS. See [Themes and page layouts](
 | Toolbar, left | Page and zoom | Previous / next page, the page number, − and +, and a zoom menu |
 | Toolbar, middle | The tools | One button per tool |
 | Toolbar, right | Layout and history | A menu with the four page layouts, then undo and redo |
-| Style bar | Over the top of the pages | Colours, widths and fonts |
+| Style bar | Over the top of the pages | Colours, widths and fonts of the next drawing |
 
 ### The style bar
 
-The style bar floats over the top of the pages. It shows only when there is something to style:
+The style bar floats over the top of the pages. It is for what the user draws next:
 
 | The user… | The style bar |
 | --- | --- |
-| Selects an annotation | Shows, for that annotation |
 | Picks a drawing tool | Shows, for the next drawing of that tool |
+| Picks Select text | Shows the colours of the next highlight, underline, strikeout, replacement and insertion |
+| Selects an annotation | Is not there: the menu next to the annotation changes it |
 | Has nothing selected, with Select | Is not there |
 
 The pages never move when it comes or goes, and the menus on the pages open where the bar does not cover them. It is not shown while the viewer is read-only.
+
+### The menu next to an annotation
+
+A selected annotation gets a small menu: **Color**, **Comment** or **Reply**, and **Delete**. **Color** opens *Color and style*, with everything for that kind of annotation:
+
+| Annotation | Color and style |
+| --- | --- |
+| Rectangle, ellipse | The line or fill colour (the fill can be None), stroke, fill strength, opacity |
+| Arrow | Colour, stroke, arrowheads, opacity |
+| Pen | Colour, stroke, opacity |
+| Text box | The text, background or border colour, font, size, bold and italic, alignment, border width, opacity |
+| Highlight | Colour, strength |
+| Underline, strikeout, replacement, insertion | Colour, opacity |
+| Comment pin | Colour |
+
+With `:show-selection-menu="false"`, or your own menu in [a slot](/guide/slots-annotation-menus), the style bar changes the selected annotation instead.
 
 The two menus work with the keyboard too: Enter, Space or the arrow keys open them, the arrows choose, and Esc closes them.
 

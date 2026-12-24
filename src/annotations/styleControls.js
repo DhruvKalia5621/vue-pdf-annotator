@@ -19,19 +19,43 @@ export const STYLE_CONTROLS = {
   comment: ['fillColor'],
 }
 
-/** The few most-used ones, for the selection menu's panel (besides the color). */
+/**
+ * What the selection menu's panel shows for each type, besides the colors.
+ * With the built-in menu the bar over the pages styles only what is drawn
+ * next, so this panel has everything the bar has for a selected annotation.
+ */
 export const QUICK_CONTROLS = {
-  rectangle: ['strokeWidth', 'fill', 'opacity'],
-  ellipse: ['strokeWidth', 'fill', 'opacity'],
-  arrow: ['strokeWidth', 'opacity'],
+  rectangle: ['strokeWidth', 'fillOpacity', 'opacity'], // fillOpacity: only while there is a fill
+  ellipse: ['strokeWidth', 'fillOpacity', 'opacity'],
+  arrow: ['strokeWidth', 'lineEnds', 'opacity'],
   freehand: ['strokeWidth', 'opacity'],
   highlight: ['strength'],
   underline: ['opacity'],
   strikeout: ['opacity'],
   replace: ['opacity'],
   insert: ['opacity'],
-  text: ['fontSize', 'opacity'],
+  text: ['fontFamily', 'fontSize', 'fontStyle', 'textAlign', 'borderWidth', 'opacity'], // borderWidth: only with a border
   comment: [], // just the color
+}
+
+/**
+ * Types with more than one color: the panel's tabs, in this order (the first
+ * one is the main color). `none`: "None" is one of its colors.
+ */
+export const COLOR_PARTS = {
+  rectangle: [
+    { key: 'strokeColor', label: 'Line' },
+    { key: 'fillColor', label: 'Fill', none: true },
+  ],
+  ellipse: [
+    { key: 'strokeColor', label: 'Line' },
+    { key: 'fillColor', label: 'Fill', none: true },
+  ],
+  text: [
+    { key: 'textColor', label: 'Text' },
+    { key: 'fillColor', label: 'Background', none: true },
+    { key: 'strokeColor', label: 'Border', none: true },
+  ],
 }
 
 /** The ONE color a quick "Color" changes, per type. */
@@ -49,11 +73,17 @@ export const MAIN_COLOR_KEY = {
   comment: 'fillColor',
 }
 
-/** The patch for a new main color. Rectangles and ellipses with a fill keep their tint in the same color. */
+/** The same color, written in any case ('#E11D48' and '#e11d48'). */
+export const sameColor = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
+
+/**
+ * The patch for a new main color. A rectangle or ellipse whose fill has the
+ * line's color (a tint of it) keeps it that way; a fill of its own stays.
+ */
 export function mainColorPatch(annotation, value) {
   const { type, appearance } = annotation
   const patch = { [MAIN_COLOR_KEY[type]]: value }
-  if ((type === 'rectangle' || type === 'ellipse') && appearance.fillColor !== null) patch.fillColor = value
+  if ((type === 'rectangle' || type === 'ellipse') && sameColor(appearance.fillColor, appearance.strokeColor)) patch.fillColor = value
   return patch
 }
 
@@ -72,6 +102,7 @@ export const ALIGNS = ['left', 'center', 'right']
 /** Sliders. Opacity stops at 10%: an invisible annotation is hard to find again. */
 export const STROKE_RANGE = { min: 1, max: 12, step: 1 }
 export const OPACITY_RANGE = { min: 0.1, max: 1, step: 0.05 }
+export const FILL_OPACITY_RANGE = { min: 0.05, max: 1, step: 0.01 } // the default tint is 8%
 
 /** Highlights are see-through already: three clear choices instead of a slider (values from FILL_OPACITIES). */
 export const HIGHLIGHT_STRENGTHS = [
