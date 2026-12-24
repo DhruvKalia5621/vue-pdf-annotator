@@ -2,8 +2,9 @@
 import { createPdfAnnotator } from 'vue-pdf-annotator/core'
 import { mountPages } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
+import { START_PDF } from './pdfs.js'
 
-const annotator = createPdfAnnotator({ src: '/sample.pdf', user: { id: '7', name: 'Ana' } })
+const annotator = createPdfAnnotator({ src: START_PDF, user: { id: '7', name: 'Ana' } })
 const pages = mountPages(annotator, { container: document.querySelector('#pages') })
 
 const actions = {

@@ -9,11 +9,12 @@ import { computed, ref, onMounted } from 'vue'
 // Same imports a real user would write after `npm install vue-pdf-annotator`.
 import { PdfAnnotatorViewer, createPdfAnnotator } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
+import { PDFS, START_PDF } from './pdfs.js'
 
 // The PDF currently shown. Changing it makes the viewer load the new file.
 // The PDF to show. A URL string here, but :src also takes a File, bytes or
 // { url, httpHeaders } (see the "Open a file" buttons below).
-const pdfUrl = ref('/sample.pdf')
+const pdfUrl = ref(START_PDF)
 
 /** <input type="file">: hand the File itself to the viewer. */
 function openAsFile(event) {
@@ -77,9 +78,11 @@ function addLockedExample() {
 	})
 }
 
-// Test cases: one valid file and two failure scenarios.
+// Our PDFs, the small test PDF, and two failure scenarios.
 const sources = [
-	{ label: 'Valid PDF', url: '/sample.pdf' },
+	{ label: 'Quick tour', url: PDFS.quickTour },
+	{ label: 'Brochure', url: PDFS.brochure },
+	{ label: 'Test PDF', url: PDFS.test },
 	{ label: 'Missing file (404)', url: '/does-not-exist.pdf' },
 	{ label: 'Invalid PDF', url: '/not-a-pdf.pdf' },
 	// For trying "Load on demand". Large PDFs are not in the repository, so this button
@@ -176,7 +179,7 @@ defineExpose({ instance: computed(() => viewer.value?.instance), viewer: compute
 // A SECOND instance with no viewer at all: only state, methods and events.
 // It proves the core works without any component. (Created in setup, so it
 // is destroyed automatically with this component.)
-const standalone = createPdfAnnotator({ src: '/sample.pdf' })
+const standalone = createPdfAnnotator({ src: START_PDF })
 const standaloneLog = ref('')
 standalone.on('document-loaded', ({ totalPages }) => (standaloneLog.value = `loaded, ${totalPages} pages`))
 standalone.on('page-change', (page, { source }) => (standaloneLog.value = `page-change ${page} [${source}]`))

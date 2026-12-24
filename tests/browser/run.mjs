@@ -60,6 +60,8 @@ for (const [file, script] of [[BIG_PDF, 'make-big-pdf.mjs'], [LOCKED_PDF, 'make-
 }
 
 // ----- Servers -----
+// The playground opens our Quick tour; the suites' checks know sample.pdf (see playground/pdfs.js).
+process.env.PLAYGROUND_PDF = '/sample.pdf'
 const vite = await createServer({
   configFile: join(ROOT, 'vite.config.js'),
   root: join(ROOT, 'playground'),

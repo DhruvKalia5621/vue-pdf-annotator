@@ -8,6 +8,7 @@
 import { computed, reactive, ref } from 'vue'
 import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
+import { PDFS, START_PDF } from './pdfs.js'
 
 // Which slots are switched on.
 const on = reactive({
@@ -38,11 +39,12 @@ const opacities = [1, 0.6, 0.3]
 
 // Files, to see #loading, #error and #empty.
 const files = [
-  { label: 'Valid PDF', url: '/sample.pdf' },
+  { label: 'Quick tour', url: PDFS.quickTour },
+  { label: 'Test PDF', url: PDFS.test },
   { label: 'Missing file', url: '/does-not-exist.pdf' },
   { label: 'No file', url: '' },
 ]
-const src = ref('/sample.pdf')
+const src = ref(START_PDF)
 
 const annotations = ref([])
 const user = { id: '7', name: 'Ana' }

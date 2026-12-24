@@ -107,7 +107,7 @@ await clickButton('Invalid PDF'); await wait(1200)
 check('invalid PDF: error shown, error event [sync]', (await page.$('.pdfpv__status--error')) !== null && (await logTop(3)).some((l) => l.startsWith('error [sync]')), JSON.stringify(await logTop(3)))
 await clickButton('Missing file'); await wait(1200)
 check('missing file: error message', (await page.$eval('.pdfpv__status--error', (e) => e.textContent)).includes('could not be found'))
-await clickButton('Valid PDF'); await wait(1500)
+await clickButton('Test PDF'); await wait(1500)
 check('valid PDF recovers', (await page.$$('.pdfpv-page')).length === 5 && (await logTop(6)).some((l) => l.startsWith('document-loaded [sync]')), JSON.stringify(await logTop(6)))
 
 console.log(`\n${failures} failure(s)`)

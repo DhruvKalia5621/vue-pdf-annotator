@@ -48,8 +48,10 @@ export default defineConfig({
   // Lets Vite understand .vue files.
   plugins: [vue(), pdfAcceptRanges()],
 
-  // Read by playground/FullViewer.vue.
-  define: { __LARGE_PDF__: JSON.stringify(largePdf) },
+  // __LARGE_PDF__: read by playground/FullViewer.vue.
+  // __PLAYGROUND_PDF__: the PDF the playground opens first (playground/pdfs.js);
+  // null means our Quick tour. The browser tests set PLAYGROUND_PDF=/sample.pdf.
+  define: { __LARGE_PDF__: JSON.stringify(largePdf), __PLAYGROUND_PDF__: JSON.stringify(process.env.PLAYGROUND_PDF || null) },
 
   // 'mpa' = no "single-page app" fallback: a missing file gets a real 404
   // instead of index.html. Without this the playground's "Missing file" test

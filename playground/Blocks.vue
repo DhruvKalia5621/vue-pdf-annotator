@@ -19,9 +19,10 @@ import {
   PdfAnnotationList,
 } from 'vue-pdf-annotator'
 import 'vue-pdf-annotator/style.css'
+import { START_PDF } from './pdfs.js'
 
 const annotator = provideAnnotator(
-  createPdfAnnotator({ src: '/sample.pdf', user: { id: '7', name: 'Ana' } }),
+  createPdfAnnotator({ src: START_PDF, user: { id: '7', name: 'Ana' } }),
 )
 const s = annotator.state
 
