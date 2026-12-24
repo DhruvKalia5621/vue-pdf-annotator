@@ -118,7 +118,7 @@ What each one means is in [Appearance](/guide/headless-appearance#what-each-sett
 - The slot is not shown when the viewer is read-only.
 - Your bar floats over the top of the pages, in the middle, and the pages do not move for it. Give it a background, as the page is behind it.
 - Your bar is always there. Ours hides when there is nothing to style: use `v-if`, as in the first example, to do the same.
-- Ours changes only what is drawn next, as the menu next to a selected annotation changes that one. Your bar may do both, as in the first example.
+- Ours changes what is drawn next, and a selected annotation only while it has no comment yet: after that, the menu next to it does. Your bar may always do both, as in the first example.
 - Check `isAnnotationLocked()` as in the first example. Your code is not stopped by a lock.
 - Each `updateAnnotation()` is one undo step. With a slider, save on `@change` and not on `@input`.
 - The menu next to a selected annotation changes it: **Color** opens its colours and sliders. See [Menus for annotations](/guide/slots-annotation-menus).

@@ -292,6 +292,17 @@ watch(panelTabs, (tabs) => {
   if (!tabs.includes(activeTab.value)) activeTab.value = tabs[0]
 })
 const tabLabels = { annotations: 'Annotations', comments: 'Comments' }
+/**
+ * One job each: our menu next to the selected annotation styles it, so the bar over the
+ * pages is for what is drawn next. Except while the annotation has no comment yet (just
+ * drawn, say): then the bar styles it too, until it gets one. Not a locked one: the menu
+ * says "Locked". Without our menu (turned off, or a slot of yours) the bar always does.
+ */
+const barFollowsSelection = computed(() => {
+  if (!props.showSelectionMenu || slots['selection-menu'] || slots['selection-popover']) return true
+  const selected = state.selectedAnnotation
+  return Boolean(selected) && !isConversation(selected) && !instance.isAnnotationLocked(selected)
+})
 const openConversations = computed(() => annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).length)
 const tabCounts = computed(() => ({ annotations: annotations.value.length, comments: openConversations.value }))
 // The header button: named after the first tab, with its count.
@@ -366,10 +377,10 @@ defineExpose({
         <div v-if="showStyleBar && !state.readOnly" ref="floatBarRef" class="pdfpv__floatbar">
           <slot name="style-bar" :annotator="instance" :state="state">
             <!-- One job each: while our menu next to the selected annotation styles it, this bar is
-                 only for what is drawn next. Without our menu (turned off, or a slot of yours), it styles the selection too. -->
+                 only for what is drawn next (see barFollowsSelection) -->
             <PdfStyleBar
               floating
-              :follow-selection="!showSelectionMenu || !!$slots['selection-menu'] || !!$slots['selection-popover']"
+              :follow-selection="barFollowsSelection"
               v-bind="colors?.length ? { colors } : {}"
             />
           </slot>

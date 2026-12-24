@@ -119,7 +119,7 @@ Choose a theme, or set your own colours with CSS. See [Themes and page layouts](
 | Toolbar, left | Page and zoom | Previous / next page, the page number, − and +, and a zoom menu |
 | Toolbar, middle | The tools | One button per tool |
 | Toolbar, right | Layout and history | A menu with the four page layouts, then undo and redo |
-| Style bar | Over the top of the pages | Colours, widths and fonts of the next drawing |
+| Style bar | Over the top of the pages | Colours, widths and fonts of the next drawing, or of one not yet commented |
 
 ### The style bar
 
@@ -129,7 +129,8 @@ The style bar floats over the top of the pages. It is for what the user draws ne
 | --- | --- |
 | Picks a drawing tool | Shows, for the next drawing of that tool |
 | Picks Select text | Shows the colours of the next highlight, underline, strikeout, replacement and insertion |
-| Selects an annotation | Is not there: the menu next to the annotation changes it |
+| Selects an annotation with no comment yet, such as one just drawn | Shows, for that annotation. The menu next to it can change it too |
+| Selects an annotation with a comment, or a locked one | Is not there: the menu next to the annotation changes it |
 | Has nothing selected, with Select | Is not there |
 
 The pages never move when it comes or goes, and the menus on the pages open where the bar does not cover them. It is not shown while the viewer is read-only.

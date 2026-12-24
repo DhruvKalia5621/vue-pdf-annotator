@@ -104,8 +104,8 @@ await wait()
 const after = { dom: await shapeAttr('r1', 'stroke-width'), data: await run((p) => p.getSelectedAnnotation().appearance.strokeWidth), undo: await undoCount(), upd: await updates() }
 check('while dragging: shape shows the new width, data unchanged, no events', Number(mid.dom) > 2 && mid.data === 2 && mid.upd === upd0 && mid.label === `${mid.dom}px`, mid)
 check('on release: saved once (one update, one undo step)', after.data === Number(after.dom) && after.data > 2 && after.upd === upd0 + 1 && after.undo === undo0 + 1, after)
-s = await page.evaluate(() => !!document.querySelector('.pdfpv-stylebar'))
-check('no style bar over the pages meanwhile (the panel styles the selected mark)', !s, s)
+s = await page.evaluate(() => document.querySelector('.pdfpv-stylebar [aria-pressed="true"][data-width]')?.dataset.width ?? 'none')
+check('no comment yet, so the style bar shows it too: the same width (or none pressed if not one of its presets)', s === String(after.data) || (![1, 2, 4, 6].includes(after.data) && s === 'none'), { bar: s, data: after.data })
 
 // Opacity with the keyboard: each arrow = one step
 undo0 = await undoCount()

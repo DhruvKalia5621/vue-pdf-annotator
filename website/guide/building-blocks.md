@@ -53,7 +53,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 
-`<PdfStyleBar>` is always there, with a short hint when there is nothing to style. With `floating` it is the small bar of the full viewer instead: it shows only while there is something to style. Put it in a box over your pages with `position: absolute`. With `:follow-selection="false"` it leaves the selected annotation alone and changes only what is drawn next, as the full viewer's bar does next to its menu for the selection.
+`<PdfStyleBar>` is always there, with a short hint when there is nothing to style. With `floating` it is the small bar of the full viewer instead: it shows only while there is something to style. Put it in a box over your pages with `position: absolute`. With `:follow-selection="false"` it leaves the selected annotation alone and changes only what is drawn next. The full viewer turns it off while the selected annotation has a comment, as its menu changes it then.
 
 ::: tip Give them a height
 `<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>` and `<PdfComments>` fill their box and scroll inside it. Give them, or the element around them, a height.

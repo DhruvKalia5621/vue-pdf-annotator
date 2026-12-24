@@ -144,7 +144,10 @@ await run((p) => { p.setToolStyle('rectangle', null); p.setTool('select') }); aw
 check('back to Select: the bar goes', (await bar()) === null)
 await run((p, a) => p.selectAnnotation(a), id); await wait()
 s = { bar: await bar(), menu: await page.evaluate(() => !!document.querySelector('.pdfpv-selmenu [data-style-control="color"]')) }
-check('selecting an annotation: no bar over the pages, the menu next to it styles it', s.bar === null && s.menu, s)
+check('selecting an annotation with no comment yet: the bar shows it, and the menu', s.bar?.floating && s.bar.title === 'Rectangle' && s.menu, s)
+await run((p, a) => p.addReply(a, 'A comment'), id); await wait()
+s = { bar: await bar(), menu: await page.evaluate(() => !!document.querySelector('.pdfpv-selmenu [data-style-control="color"]')) }
+check('with a comment: no bar over the pages, the menu next to it styles it', s.bar === null && s.menu, s)
 check('the pages still did not move', Math.abs((await pagesTop()) - top0) < 1)
 await run((p) => p.setReadOnly(true)); await wait()
 check('read-only: no style bar, even with a selection', (await bar()) === null)

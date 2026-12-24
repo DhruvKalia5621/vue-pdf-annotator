@@ -1164,7 +1164,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   tools?: readonly ToolId[] | null
   /**
    * Show the style bar over the pages: the look of what is drawn next. Default true
-   * (hidden while read-only). It also styles the selected annotation when our
+   * (hidden while read-only). It also styles a selected annotation that has no
+   * comment yet (one just drawn, say), and any selected annotation when our
    * selection menu is off or replaced by a slot.
    */
   showStyleBar?: boolean

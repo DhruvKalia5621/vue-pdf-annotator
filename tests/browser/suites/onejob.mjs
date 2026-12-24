@@ -1,5 +1,6 @@
 // "One job each": the bar over the pages styles what you draw next; the menu next to a
-// selected mark styles that mark (its panel has everything the bar had for it).
+// selected mark styles that mark (its panel has everything the bar had for it). A mark
+// with no comment yet (just drawn, say) is styled by both, until it gets one.
 // And four things that were shown or offered twice, or looked alike.
 import { BASE, launchBrowser } from '../support/setup.mjs'
 const browser = await launchBrowser({ width: 1500, height: 1100 })
@@ -32,19 +33,40 @@ await run(async (p) => {
   await add({ id: 'tbox', type: 'text', geometry: { x: 0.5, y: 0.25, width: 0.3, height: 0.05 }, content: { text: 'A text box' } })
   await add({ id: 'pin', type: 'comment', geometry: { x: 0.4, y: 0.6 }, content: { text: 'Hello' } })
   await add({ id: 'lock', type: 'rectangle', geometry: { x: 0.1, y: 0.66, width: 0.2, height: 0.06 }, readOnly: true })
+  await p.addReply('tbox', 'Make it bigger')
   p.selectAnnotation(null)
 })
 await wait(500)
 
 // ===================== The bar over the pages: what you draw next =====================
-for (const id of ['pin', 'rect', 'tbox']) {
+for (const id of ['pin', 'tbox']) {
   await run((p, a) => p.selectAnnotation(a), id); await wait()
   const s = { bar: await bar(), menu: await menuText() }
-  check(`selected ${id}: no bar over the pages, the menu next to it has Color`, s.bar === null && /Color/.test(s.menu ?? ''), s)
+  check(`selected ${id} (it has a comment): no bar over the pages, the menu next to it has Color`, s.bar === null && /Color/.test(s.menu ?? ''), s)
 }
-await run((p) => p.selectAnnotation('lock')); await wait()
+await run((p) => p.selectAnnotation('rect')); await wait()
 let s = { bar: await bar(), menu: await menuText() }
-check('a locked mark: "Locked" once, in the menu (no bar)', s.bar === null && s.menu === 'Locked', s)
+check('selected rect, no comment yet: the bar shows it too, and the menu has Color', s.bar?.title === 'Rectangle' && /Color/.test(s.menu ?? ''), s)
+await page.click('.pdfpv-stylebar [data-width="6"]'); await wait()
+check('the bar changes it', (await look('rect')).strokeWidth === 6)
+await run((p) => p.undo()); await wait()
+await run((p) => p.addReply('rect', 'Check this')); await wait()
+s = { bar: await bar(), menu: await menuText() }
+check('once it has a comment: the bar goes, the menu stays', s.bar === null && /Color/.test(s.menu ?? ''), s)
+await run((p) => p.selectAnnotation('lock')); await wait()
+s = { bar: await bar(), menu: await menuText() }
+check('a locked mark with no comment: "Locked" once, in the menu (no bar)', s.bar === null && s.menu === 'Locked', s)
+
+// Just drawn: the bar shows the new mark while the comment box asks for a comment
+await run((p) => { p.selectAnnotation(null); p.setTool('rectangle') }); await wait()
+const pb = await page.evaluate(() => { const r = document.querySelector('.pdfpv-page[data-page-number="1"]').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })
+await page.mouse.move(pb.x + pb.w * 0.6, pb.y + pb.h * 0.05); await page.mouse.down(); await page.mouse.move(pb.x + pb.w * 0.8, pb.y + pb.h * 0.1, { steps: 8 }); await page.mouse.up(); await wait(500)
+s = { bar: await bar(), box: await page.evaluate(() => !!document.querySelector('.pdfpv-note')), tool: await run((p) => p.state.activeTool) }
+check('just drawn, the comment box open: the bar shows the new rectangle', s.bar?.title === 'Rectangle' && s.box && s.tool === 'select', s)
+await page.keyboard.type('Looks good'); await page.keyboard.press('Enter'); await wait(400)
+s = { bar: await bar(), menu: await menuText(), replies: await run((p) => p.getSelectedAnnotation()?.replies.length) }
+check('the comment sent: the bar goes, the menu is there', s.bar === null && s.replies === 1 && /Color/.test(s.menu ?? ''), s)
+await run((p) => { p.deleteAnnotation(p.state.selectedId); p.selectAnnotation(null) }); await wait()
 
 await run((p) => { p.selectAnnotation(null); p.setTool('freehand') }); await wait()
 await run((p) => p.selectAnnotation('pin')); await wait()
