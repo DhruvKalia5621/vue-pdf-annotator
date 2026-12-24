@@ -16,6 +16,7 @@ There are four ways to use the library. They differ in how much of the screen yo
 - **"My page has its own layout."** Use [building blocks](/guide/building-blocks).
 - **"Only the pages should come from the library."** Use [headless](/guide/headless).
 - **"My app has no Vue templates."** Use [headless](/guide/headless) with `mountPages()`.
+- **"I want one page at a time, with my own buttons."** Use [headless](/guide/headless) with [`renderPage()`](/guide/headless-show-one-page).
 
 ## What each one includes
 

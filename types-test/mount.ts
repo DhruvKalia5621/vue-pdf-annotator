@@ -1,6 +1,6 @@
 // types-test/mount.ts
 // mountPages(), as a developer would write it. Only TYPE-CHECKED, never run.
-import { mountPages, createPdfAnnotator, type MountedPages, type MountPagesParts } from 'vue-pdf-annotator'
+import { mountPages, renderPage, createPdfAnnotator, type MountedPages, type MountPagesParts, type RenderedPage } from 'vue-pdf-annotator'
 import { defineAsyncComponent, defineComponent, h } from 'vue'
 import Box from './Usage.vue'
 
@@ -45,3 +45,20 @@ mountPages(annotator, { container, parts: { toolbar: 'x' } })
 mountPages(annotator, { container, parts: { loading: 5 } })
 // @ts-expect-error the menu's data has no `delete`
 mountPages(annotator, { container, parts: { selectionMenu: (box, data) => void box.append(String(data.delete)) } })
+
+// ----- renderPage(): one page in a box -----
+const view: RenderedPage = renderPage(annotator, { container, pageNumber: 3, fit: 'page', theme: 'dark', parts })
+view.update({ pageNumber: 4 })
+view.update({ fit: 'width' })
+view.update({ fit: 1.5, keepTool: false })
+renderPage(annotator, { container }) // page 1, fitted
+view.unmount()
+
+// @ts-expect-error the container is missing
+renderPage(annotator, { pageNumber: 2 })
+// @ts-expect-error a page number is a number
+view.update({ pageNumber: '3' })
+// @ts-expect-error unknown fit
+view.update({ fit: 'height' })
+// @ts-expect-error mountPages() has no page of its own
+pages.update({ pageNumber: 2 })

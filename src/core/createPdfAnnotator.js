@@ -844,11 +844,14 @@ export function createPdfAnnotator(options = {}) {
       return rectOf(findAnnotation(id))
     }
 
-    /** The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). A page comment has none. */
-    function rectOf(annotation) {
-      if (!annotation?.geometry || !view?.getPageLayer) return null
-      const layer = view.getPageLayer(annotation.pageNumber)
-      const area = view.getScrollElement?.()
+    /**
+     * The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). A page comment has none.
+     * `inView`: where to look; by default the attached view (the scrolling pages). A renderPage() box passes its own.
+     */
+    function rectOf(annotation, inView = view) {
+      if (!annotation?.geometry || !inView?.getPageLayer) return null
+      const layer = inView.getPageLayer(annotation.pageNumber)
+      const area = inView.getScrollElement?.()
       if (!layer || !area) return null
       const page = layer.getBoundingClientRect()
       const { x, y, width, height } = annotation.geometry
@@ -886,8 +889,11 @@ export function createPdfAnnotator(options = {}) {
       }, callback)
     }
 
-    /** trackAnnotationRect, for any annotation-like target (internal: comment drafts are not saved yet). */
-    function trackRect(target, callback) {
+    /**
+     * trackAnnotationRect, for any annotation-like target (internal: comment drafts are not saved yet).
+     * `getView`: the view to measure in (default: the attached one).
+     */
+    function trackRect(target, callback, getView = () => view) {
       if (typeof callback !== 'function') throw new TypeError('[vue-pdf-annotator] trackAnnotationRect(target, callback): callback must be a function.')
       const idOf = target
       let frame = 0
@@ -898,13 +904,14 @@ export function createPdfAnnotator(options = {}) {
       function update() {
         frame = 0
         // The scrolling area can be replaced (new document): watch the current one for size changes.
-        const area = view?.getScrollElement?.() ?? null
+        const inView = getView()
+        const area = inView?.getScrollElement?.() ?? null
         if (area !== observed && resizes) {
           resizes.disconnect()
           if (area) resizes.observe(area)
           observed = area
         }
-        const rect = rectOf(idOf())
+        const rect = rectOf(idOf(), inView)
         const key = JSON.stringify(rect)
         if (key === last) return
         last = key
@@ -1231,6 +1238,10 @@ export function createPdfAnnotator(options = {}) {
     const conversationPanels = new Set()
     const conversationOpeners = new Set()
     const hasConversationPanel = shallowRef(false)
+    // Several views of the pages (a renderPage() box, the scrolling pages…) may show the
+    // selected annotation; its menu shows in ONE of them: see menuViewFor().
+    const menuCandidates = reactive(new Map()) // view token -> true while it could show the menu
+    const lastUsedView = shallowRef(null) // the view the user pressed in last
 
     const internal = {
       act,
@@ -1297,7 +1308,7 @@ export function createPdfAnnotator(options = {}) {
         return act('user', () => addAnnotation({ ...shape, appearance, author: currentUser.value }))
       },
       /** Placement of comment drafts and their editor. */
-      trackRect: (target, callback) => (destroyed ? () => {} : trackRect(target, callback)),
+      trackRect: (target, callback, getView) => (destroyed ? () => {} : trackRect(target, callback, getView)),
       drawEnd(shape) {
         if (!effectiveDrawingType.value) return
         // The look comes from the tool style; the shape may override parts of it.
@@ -1374,6 +1385,27 @@ export function createPdfAnnotator(options = {}) {
         if (!internal.canEditPageComment(findAnnotation(id))) return undefined
         return act('user', () => deleteAnnotation(id))
       },
+      // ----- One selection menu across several views -----
+      /** A view of the pages could show the selection menu now (or no longer). */
+      offerMenu(token, possible) {
+        if (possible) menuCandidates.set(token, true)
+        else menuCandidates.delete(token)
+      },
+      /** The user pressed in this view. */
+      useView(token) {
+        lastUsedView.value = token
+      },
+      /** A view went away. */
+      forgetView(token) {
+        menuCandidates.delete(token)
+        if (lastUsedView.value === token) lastUsedView.value = null
+      },
+      /** Which view shows the menu: the one pressed in last, if it can; else the first that can. */
+      menuViewFor() {
+        if (lastUsedView.value !== null && menuCandidates.has(lastUsedView.value)) return lastUsedView.value
+        return menuCandidates.keys().next().value ?? null
+      },
+
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
       hasConversationPanel,

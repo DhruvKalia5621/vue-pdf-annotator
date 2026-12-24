@@ -49,7 +49,7 @@ Put `my-file.pdf` in your app's `public` folder. The viewer fills the element ar
 | **Full viewer** | A complete viewer in one component | A working viewer quickly |
 | **Viewer + slots** | The same viewer, with your own parts in it | Your own toolbar, panel or message |
 | **Building blocks** | Pages, toolbar, thumbnails and lists as separate parts | Your own layout |
-| **Headless** | State, methods and events, and the pages in any element with `mountPages()` | Your own design, also without Vue templates |
+| **Headless** | State, methods and events, and the pages in any element with `mountPages()`, or one page with `renderPage()` | Your own design, also without Vue templates |
 
 All four share one core and save annotations in the same format, so you can change your mind later.
 

@@ -37,6 +37,12 @@ export const THEME_ROOT_KEY = Symbol('pdfpv-theme-root')
  */
 export const TOP_INSET_KEY = Symbol('pdfpv-top-inset')
 
+/**
+ * Set by renderPage(): <PdfPages> shows ONE page, fitted to its box, instead of
+ * the scrolling pages. A reactive { pageNumber, fit, autoHeight }.
+ */
+export const SINGLE_PAGE_KEY = Symbol('pdfpv-single-page')
+
 const isInstance = (value) => Boolean(value && typeof value === 'object' && value[INTERNAL])
 
 /**

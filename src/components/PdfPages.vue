@@ -56,11 +56,17 @@
   (the toolbar: a double-click). Esc with nothing selected also goes back to Select.
 
   Several <PdfPages> may show the same instance; goToPage() scrolls the one
-  created last.
+  created last. The selection menu shows in one of them: the one pressed in
+  last, if it shows the annotation.
+
+  renderPage() mounts it with SINGLE_PAGE_KEY: then it shows ONE page fitted to
+  its box (PdfSinglePageView), with a page and size of its own: goToPage()
+  and the zoom do not reach it, and it does not change the current page.
 -->
 <script setup>
 import { computed, inject, onBeforeUnmount, provide, reactive, readonly, ref, shallowRef, useSlots, watch } from 'vue'
 import PdfScrollView from './PdfScrollView.vue'
+import PdfSinglePageView from './PdfSinglePageView.vue'
 import PdfSelectionMenu from './PdfSelectionMenu.vue'
 import PdfCommentEditor from './PdfCommentEditor.vue'
 import PdfTextSelectionMenu from './PdfTextSelectionMenu.vue'
@@ -71,7 +77,8 @@ import { NOTE_TYPES } from '../annotations/annotationModel.js'
 import { DEFAULT_COLORS } from '../constants.js'
 import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
-import { useBlockTheme, useAnnotator, TOP_INSET_KEY } from '../core/context.js'
+import { useBlockTheme, useAnnotator, TOP_INSET_KEY, SINGLE_PAGE_KEY } from '../core/context.js'
+import { clamp } from '../utils/clamp.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 
@@ -126,6 +133,24 @@ const themeAttrs = useBlockTheme(props)
 
 // Raw refs (no read-only proxies around PDF.js objects).
 const { pdfDocument, baseSize, isSizeReady } = internal
+
+// renderPage(): one page of its own, or null (the scrolling pages).
+const single = inject(SINGLE_PAGE_KEY, null)
+/** The page renderPage() shows: the one asked for, within the document. */
+const shownPage = computed(() => (single && state.totalPages ? clamp(Math.round(single.pageNumber), 1, state.totalPages) : 1))
+if (single) {
+  watch(
+    () => [single.pageNumber, state.totalPages],
+    ([asked, total]) => {
+      if (total && asked !== shownPage.value) {
+        console.warn(`[vue-pdf-annotator] renderPage(): there is no page ${asked}, this PDF has ${total}. It shows page ${shownPage.value}.`)
+      }
+    },
+    { immediate: true },
+  )
+}
+// Several views may show this instance: this one's name, for the selection menu (see showMenu).
+const viewToken = Symbol('pdfpv-view')
 
 // Every page's annotation and text layer reads this (provide/inject), so the
 // scroll view and the pages do not pass it down by hand. The user's actions
@@ -348,6 +373,15 @@ watch(
 )
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onNoteOutside, true))
 
+// renderPage(): another page in the box. What was being typed is saved first (as a click
+// elsewhere would), and words picked on the old page are let go.
+if (single) {
+  watch(shownPage, () => {
+    if (note.value) saveNote(noteEditorRef.value?.getText() ?? '')
+    textSelection.value = null
+  })
+}
+
 // ---------------------------------------------------------------------------
 // Select text tool: words picked, waiting for Highlight / Underline / Strikeout /
 // Replace; or a spot between words, waiting for Insert text
@@ -466,13 +500,16 @@ provide(ANNOTATIONS_KEY, {
 // The scroll view registers itself, so goToPage() from anywhere (a toolbar,
 // thumbnails, the developer's code) can scroll it. It exists only while a
 // document is shown, hence the watch.
+// A renderPage() box does not register: it keeps its own page.
 const scrollView = ref(null)
 watch(scrollView, (next, previous) => {
+  if (single) return
   if (previous) internal.detachView(previous)
   if (next) internal.attachView(next)
 })
 onBeforeUnmount(() => {
-  if (scrollView.value) internal.detachView(scrollView.value)
+  if (scrollView.value && !single) internal.detachView(scrollView.value)
+  internal.forgetView(viewToken)
 })
 
 const onKeydown = (event) => handleAnnotationKey(event, internal)
@@ -483,6 +520,7 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
 // by itself, hence this. Focus already inside (a text being edited) is kept.
 const rootRef = ref(null)
 function onPointerDown() {
+  internal.useView(viewToken) // the selection menu shows in this view now (when it shows the annotation)
   const root = rootRef.value
   if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true })
 }
@@ -515,7 +553,7 @@ const placementInput = ref(null)
 let stopTracking = () => {}
 function track() {
   stopTracking()
-  stopTracking = internal.trackRect(anchorTarget, onAnchorRect)
+  stopTracking = internal.trackRect(anchorTarget, onAnchorRect, () => scrollView.value) // measured in THIS view
 }
 function onAnchorRect(rect) {
   const root = rootRef.value?.getBoundingClientRect()
@@ -528,7 +566,7 @@ function onAnchorRect(rect) {
   placementInput.value = { anchor: relative(rect), area: relative(area) }
 }
 track()
-watch([note, textSelection], track) // a new target: start again (the tracker only follows instance events by itself)
+watch([note, textSelection, scrollView, shownPage], track) // a new target or view: start again (the tracker only follows instance events by itself)
 onBeforeUnmount(() => stopTracking())
 
 const menuRef = ref(null)
@@ -545,8 +583,8 @@ onBeforeUnmount(() => menuObserver?.disconnect())
 
 const hasCustomMenu = computed(() => Boolean(slots['selection-menu'] || slots['selection-popover']))
 
-/** Is there anything to show? (The built-in buttons are pointless while read-only; your slots may not be.) */
-const showMenu = computed(
+/** Could this view show the menu? (The built-in buttons are pointless while read-only; your slots may not be.) */
+const canShowMenu = computed(
   () =>
     !note.value &&
     !textSelection.value &&
@@ -557,6 +595,9 @@ const showMenu = computed(
     // Read-only: only your slots, and what has a text to read (a note, the new words).
     (hasCustomMenu.value || !state.readOnly || NOTE_TYPES.includes(state.selectedAnnotation.type)),
 )
+watch(canShowMenu, (possible) => internal.offerMenu(viewToken, possible), { immediate: true })
+/** It shows in ONE view: the one pressed in last, if it can; else the first that can. */
+const showMenu = computed(() => canShowMenu.value && internal.menuViewFor() === viewToken)
 
 /** The note box is shown (it does not depend on the selectionMenu prop: comments need it). */
 const showNote = computed(() => Boolean(note.value) && Boolean(placementInput.value) && busyPages.size === 0)
@@ -730,6 +771,18 @@ defineExpose({
         <template v-else>{{ state.errorMessage }}</template>
       </slot>
     </div>
+
+    <PdfSinglePageView
+      v-else-if="pdfDocument && single"
+      ref="scrollView"
+      :pdf-document="pdfDocument"
+      :page-number="shownPage"
+      :fit="single.fit"
+      :auto-height="single.autoHeight"
+      :base-size="baseSize"
+      @render-error="internal.reportRenderError"
+      @page-rendered="internal.markPageDrawn"
+    />
 
     <PdfScrollView
       v-else-if="pdfDocument"

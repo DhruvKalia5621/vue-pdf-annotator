@@ -1,0 +1,127 @@
+/* The look of our own parts. The page brings its own (vue-pdf-annotator/style.css). */
+.book {
+  --line: #dcdde0;
+  --text: #1e1f22;
+  --muted: #5f656e;
+  --surface: #fff;
+  --desk: #f3f3f2;
+  --hover: #ebebea;
+  --accent: #12695f;
+  --on-accent: #fff;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--surface);
+}
+/* The website's dark mode */
+.dark .book {
+  --line: #33363b;
+  --text: #e8e9eb;
+  --muted: #9ba1a9;
+  --surface: #1d1e21;
+  --desk: #16171a;
+  --hover: #26282c;
+  --accent: #5cbfb1;
+  --on-accent: #0f1a18;
+}
+
+.book button,
+.book select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.book select {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.book button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.book button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+.book button:focus-visible,
+.book select:focus-visible,
+.book .spread:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ----- The bar: tools, the page picker and the two-pages switch ----- */
+.book .bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.book .group {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.book .tools button[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.book .of {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.book .pager {
+  margin-left: auto;
+}
+.book .spread {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.book .spread input {
+  accent-color: var(--accent);
+}
+
+/* ----- The pages: each box has a height, so its page fits inside ----- */
+.book .sheets {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background: var(--desk);
+}
+.book .sheet {
+  flex: 1;
+  min-width: 0;
+  height: 560px;
+}
+.book .sheet[hidden] {
+  display: none;
+}
+/* The pages sit on our desk, not on a grey box of their own */
+.book .sheet .pdfpv-root {
+  --pdfpv-bg: transparent;
+}
+
+/* A narrow screen: the pages go under each other */
+@media (max-width: 720px) {
+  .book .sheets {
+    flex-direction: column;
+  }
+  .book .sheet {
+    height: 460px;
+  }
+  .book .pager {
+    margin-left: 0;
+  }
+}

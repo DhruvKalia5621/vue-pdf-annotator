@@ -1408,6 +1408,21 @@
   width: max-content;
   margin-inline: auto; /* centered, and still scrollable when wider than the view */
 }
+/* renderPage(): one page in a box of yours (PdfSinglePageView) */
+.pdfpv-scroll--single .pdfpv-row {
+  margin-block: auto; /* in the middle when there is spare room */
+}
+/* The whole page always fits: no scrollbar, and no room kept for one (the page stays in the middle) */
+.pdfpv-scroll--single[data-fit='page'] {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+/* A box without a height: it grows to the page's height */
+.pdfpv-scroll--single.is-auto-height {
+  flex: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
 /* Paged layouts: the single visible row sits in the middle when there is spare room */
 .pdfpv-scroll.is-paged .pdfpv-row {
   margin-block: auto;

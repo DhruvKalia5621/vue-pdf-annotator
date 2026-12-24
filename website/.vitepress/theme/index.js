@@ -15,6 +15,7 @@ const demos = {
   DemoBuildingBlocks: defineClientComponent(() => import('../../demos/BuildingBlocks.vue')),
   DemoThemesAndLayouts: defineClientComponent(() => import('../../demos/ThemesAndLayouts.vue')),
   DemoMountPages: defineClientComponent(() => import('../../demos/MountPages.vue')),
+  DemoRenderPage: defineClientComponent(() => import('../../demos/RenderPage.vue')),
   DemoHeadlessDrawing: defineClientComponent(() => import('../../demos/HeadlessDrawing.vue')),
 }
 

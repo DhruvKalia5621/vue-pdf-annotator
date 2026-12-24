@@ -1046,6 +1046,39 @@ When the data changes, the function runs again with a new, empty box (`cleanup()
 
 ---
 
+## renderPage: one page in your own element
+
+One page of the PDF, fitted into an element of yours. You make the buttons, the scrolling and the layout:
+
+```js
+import { renderPage } from 'vue-pdf-annotator'
+
+const page = renderPage(annotator, { container: document.querySelector('#page'), pageNumber: 3 })
+
+page.update({ pageNumber: 4 })
+page.update({ fit: 'width' })
+page.unmount()
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `container` | | The element. Required, as in `mountPages()` |
+| `pageNumber` | `1` | The page to show. Not a number: a `TypeError`. A page that doesn't exist: the nearest one, and a warning |
+| `fit` | `'page'` | `'page'`: the whole page inside the element. `'width'`: as wide as the element, scrolling down. A number: that scale (`1` = 100 %). Anything else: a warning, and `'page'` |
+| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | As in `mountPages()` |
+
+`update(options)` changes all of them except `container`; `unmount()` is the same as in `mountPages()`.
+
+- **Its own page and size.** It never changes `state.currentPage` or `state.scale`, and `goToPage()`, `setZoom()` and the layout don't move it. A page change emits no `page-change`.
+- **Everything works on that page:** drawing, text marks, the selection menu, comments, undo, keyboard shortcuts, passwords and errors.
+- **Several on one screen.** Call it once per element, with the same annotator (two pages side by side) or next to `mountPages()`. A new mark shows in all of them. The menu of the selected annotation shows in one element: the one clicked last that shows its page.
+- **`getAnnotationRect()` and `scrollToAnnotation()`** work with the scrolling pages only (`mountPages()`, `<PdfPages>`). With only `renderPage()`, they return `null` and `false`.
+- **Height.** With a height, the page fits inside. Without one, the page is as wide as the element and the element grows to its height; there is no warning.
+- **A comment being typed** is saved when the page changes.
+- **Rotated pages** (`/Rotate` in the PDF) are fitted by their turned size.
+
+---
+
 ## Viewer slots
 
 Keep the full viewer and replace **one part** of it. Leave a slot out and the built-in part stays.

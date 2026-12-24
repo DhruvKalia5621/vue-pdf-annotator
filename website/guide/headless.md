@@ -47,12 +47,13 @@ document.querySelector('#box').onclick = () => annotator.setTool('rectangle')
 
 Scrolling, zoom, drawing, selecting text and passwords work in the pages right away.
 
-## Three ways to show the pages
+## Four ways to show the pages
 
 | Way | Good for | What works |
 | --- | --- | --- |
 | [`mountPages()`](/guide/headless-show-pages) | Pages in any HTML element, without a Vue template | Everything |
 | [`<PdfPages>`](/guide/building-blocks) | A Vue app | The same: these are the same pages |
+| [`renderPage()`](/guide/headless-show-one-page) | One page at a time, in a box of yours, with your own buttons and layout | Everything, on that one page |
 | [Your own pages](/guide/headless-own-pages) | A very special design | Only what you build, on pictures of the pages |
 
 ::: tip `createThumbnailUrl()` is not for reading
@@ -66,6 +67,7 @@ It makes a **picture** of a page, for small previews. Its text can't be selected
 | [Create and clean up](/guide/headless-create) | All options |
 | [Open a PDF](/guide/headless-open) | Links, files, logins, passwords and errors |
 | [Show pages](/guide/headless-show-pages) | `mountPages()`, its options and its height |
+| [Show one page](/guide/headless-show-one-page) | `renderPage()`: one page in a box of yours |
 | [Your own menus and messages](/guide/headless-parts) | Change what appears on the pages |
 | [Move between pages](/guide/headless-navigation) | Next, previous, go to a page |
 | [Zoom and layouts](/guide/headless-zoom-and-layouts) | Zoom buttons, fit width, one or two pages |

@@ -73,6 +73,7 @@ export default defineConfig({
               { text: 'Create and clean up', link: '/guide/headless-create' },
               { text: 'Open a PDF', link: '/guide/headless-open' },
               { text: 'Show pages', link: '/guide/headless-show-pages' },
+              { text: 'Show one page', link: '/guide/headless-show-one-page' },
               { text: 'Your own menus and messages', link: '/guide/headless-parts' },
               { text: 'Move between pages', link: '/guide/headless-navigation' },
               { text: 'Zoom and layouts', link: '/guide/headless-zoom-and-layouts' },

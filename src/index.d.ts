@@ -1357,6 +1357,46 @@ export interface MountedPages {
  */
 export declare function mountPages(annotator: PdfAnnotator, options: MountPagesOptions): MountedPages
 
+// ----- renderPage(): one page in a box of yours -----
+
+/** How the page fills the box: all of it ('page'), its width ('width'), or a zoom (1 = 100%). */
+export type RenderPageFit = 'page' | 'width' | number
+
+/** What update() can change. */
+export interface RenderPageLook extends MountPagesLook {
+  /**
+   * The page, starting at 1. Default 1. Outside the document: the nearest page, with a
+   * warning. Not a number: a TypeError.
+   */
+  pageNumber?: number
+  /**
+   * Default 'page': the whole page inside the box. 'width': as wide as the box, and a
+   * taller page scrolls inside it. A number: that zoom. A box without a height grows to
+   * the page's height, at the box's width.
+   */
+  fit?: RenderPageFit
+}
+
+export interface RenderPageOptions extends RenderPageLook {
+  /** The box for the page. What is already in it stays. */
+  container: Element
+}
+
+export interface RenderedPage {
+  /** Change some options, such as the page; the others stay. */
+  update(options: RenderPageLook): void
+  /** Remove the page. The annotator and its PDF stay. Safe to call twice. */
+  unmount(): void
+}
+
+/**
+ * Show ONE page in an element, fitted to it, with drawing, marks and menus. It has its own
+ * page and size: goToPage() and the zoom do not move it, and it does not change the current
+ * page. getAnnotationRect() and scrollToAnnotation() work with the scrolling pages only.
+ * annotator.destroy() also unmounts it.
+ */
+export declare function renderPage(annotator: PdfAnnotator, options: RenderPageOptions): RenderedPage
+
 export interface PdfThumbnailsProps extends BlockProps {
   /** Image width in CSS pixels. Default 132. */
   width?: number
