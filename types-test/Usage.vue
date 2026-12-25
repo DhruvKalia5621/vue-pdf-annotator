@@ -12,6 +12,7 @@ import {
   PdfToolbar,
   PdfAnnotationList,
   PdfStyleBar,
+  PdfFindBar,
   createPdfAnnotator,
   provideAnnotator,
   type Annotation,
@@ -99,6 +100,15 @@ async function useRef() {
   <PdfAnnotatorViewer layout-mode="grid" />
 
   <PdfToolbar />
+  <PdfFindBar theme="dark" />
+  <PdfAnnotatorViewer :find="false" @find-change="(info) => console.log(info.total, info.result?.pageNumber)">
+    <template #find-bar="{ annotator: p, state }">
+      <input :value="state.find.query" @input="p.find(($event.target as HTMLInputElement).value)" />
+      <button :disabled="!state.find.total" @click="p.findNext()">{{ state.find.current + 1 }} of {{ state.find.total }}</button>
+    </template>
+  </PdfAnnotatorViewer>
+  <!-- @vue-expect-error find is true or false -->
+  <PdfAnnotatorViewer find="yes" />
   <PdfStyleBar :colors="['#e11d48', '#2563eb']" />
   <PdfAnnotatorViewer :show-style-bar="false" :colors="['red']" :tool-styles="{ text: { fontSize: 20 } }">
     <template #style-bar="{ annotator: p }"><button @click="p.setToolStyle('rectangle', null)">reset</button></template>

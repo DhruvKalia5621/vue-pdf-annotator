@@ -41,6 +41,7 @@ stop() // stop listening
 | `reply-deleted` | `{ annotation, replyId }` |
 | `annotation-resolved` | `{ annotation, resolved }` |
 | `annotation-reopened` | `{ annotation }` |
+| `find-change` | `{ open, query, total, current, searching, result }`. See [Find in the PDF](/guide/headless-find). |
 
 `annotations-change` does **not** fire when [`load(src, { annotations })`](/guide/opening-pdfs#open-another-pdf) replaces the list. If your app has its own list or counter, refresh it on `document-loaded`.
 

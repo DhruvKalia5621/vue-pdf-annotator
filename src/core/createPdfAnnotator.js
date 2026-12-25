@@ -41,6 +41,7 @@ import { createEmitter } from './emitter.js'
 import { EVENTS } from './events.js'
 import { PdfAnnotatorError } from './errors.js'
 import { createThumbnailService } from './thumbnails.js'
+import { createFindService } from './find.js'
 import { normalizeSource } from '../pdf/pdfSource.js'
 import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
 import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
@@ -858,6 +859,33 @@ export function createPdfAnnotator(options = {}) {
     function markPositions(only = 'all', inView = view) {
       const total = doc.totalPages.value
       if (!total) return []
+      const place = placeInPdf(inView)
+      const list = []
+      for (const annotation of store.annotations.value) {
+        const hasComment = isConversation(annotation)
+        if (only === 'comments' && !hasComment) continue
+        const pageNumber = clamp(Math.round(annotation.pageNumber) || 1, 1, total)
+        const g = annotation.geometry
+        // The middle of the mark; a pin's tip; a page comment: the top of its page.
+        const within = !g ? 0 : annotation.type === 'comment' ? g.y : g.y + g.height / 2
+        const position = place(pageNumber, within)
+        const color =
+          annotation.type === 'page-comment'
+            ? toolStyles.value.comment?.fillColor ?? null
+            : annotation.appearance?.[MAIN_COLOR_KEY[annotation.type]] ?? null
+        list.push({ id: annotation.id, annotation, pageNumber, position, color, resolved: Boolean(annotation.resolved), hasComment })
+      }
+      return list.sort((a, b) => a.position - b.position)
+    }
+
+    /**
+     * Where a spot of a page is in the whole PDF, from 0 (top of page 1) to 1 (end of the last page).
+     * With scrolling pages on screen in `inView` (a continuous layout) it is measured from them;
+     * otherwise each page counts as an equal part.
+     * @returns {(pageNumber: number, within: number) => number} `within`: 0 = the top of the page, 1 = its bottom
+     */
+    function placeInPdf(inView = view) {
+      const total = doc.totalPages.value || 1
       const area = layout.isPaged.value ? null : inView?.getScrollElement?.()
       const height = area?.scrollHeight || 0
       // A page's top and height in the scrolled content (read once per page).
@@ -870,23 +898,10 @@ export function createPdfAnnotator(options = {}) {
         }
         return boxes.get(pageNumber)
       }
-      const list = []
-      for (const annotation of store.annotations.value) {
-        const hasComment = isConversation(annotation)
-        if (only === 'comments' && !hasComment) continue
-        const pageNumber = clamp(Math.round(annotation.pageNumber) || 1, 1, total)
-        const g = annotation.geometry
-        // The middle of the mark; a pin's tip; a page comment: the top of its page.
-        const within = !g ? 0 : annotation.type === 'comment' ? g.y : g.y + g.height / 2
+      return (pageNumber, within) => {
         const box = height ? pageBox(pageNumber) : null
-        const position = box ? (box.top + within * box.height) / height : (pageNumber - 1 + within) / total
-        const color =
-          annotation.type === 'page-comment'
-            ? toolStyles.value.comment?.fillColor ?? null
-            : annotation.appearance?.[MAIN_COLOR_KEY[annotation.type]] ?? null
-        list.push({ id: annotation.id, annotation, pageNumber, position: clamp(position, 0, 1), color, resolved: Boolean(annotation.resolved), hasComment })
+        return clamp(box ? (box.top + within * box.height) / height : (pageNumber - 1 + within) / total, 0, 1)
       }
-      return list.sort((a, b) => a.position - b.position)
     }
 
     /** The public one: checks `only`, and hands out copies of the annotations. */
@@ -1019,23 +1034,35 @@ export function createPdfAnnotator(options = {}) {
       const annotation = findAnnotation(id)
       if (!annotation) return false
       if (options?.select !== false) store.selectAnnotation(id)
-      if (!inView) return false
+      return revealPlace(() => findAnnotation(id), inView)
+    }
+
+    /**
+     * Scroll `inView` so that a place on a page is in the middle: go to its page, then center it.
+     * `placeOf()` gives { type, pageNumber, geometry } (read again after each wait: it may move).
+     * `onlyIfHidden`: when all of it is on screen already, the pages do not move.
+     * @returns {Promise<boolean>} true when it is on screen.
+     */
+    async function revealPlace(placeOf, inView = view, { onlyIfHidden = false } = {}) {
+      const place = placeOf()
+      if (!place || !inView) return false
+      if (onlyIfHidden && isFullyShown(rectOf(place, inView), inView)) return true
       // A paged layout shows the current page's row in every view, so the page must change.
-      if (inView === view || layout.isPaged.value) goToPage(annotation.pageNumber)
+      if (inView === view || layout.isPaged.value) goToPage(place.pageNumber)
       // A page comment has no place on its page: the top of the page is where it is.
-      if (PLACELESS_TYPES.includes(annotation.type)) return true
+      if (!place.geometry) return true
       // Wait until the page is shown at its place (a paged layout renders the new row first).
       let rect = null
       for (let frame = 0; frame < 6 && !rect; frame++) {
         await nextTick()
         await new Promise((resolve) => requestAnimationFrame(resolve))
         if (destroyed) return false // (a view that went away finds no rect: the loop ends)
-        rect = rectOf(findAnnotation(id), inView)
+        rect = rectOf(placeOf(), inView)
       }
       const area = inView.getScrollElement?.()
       if (!rect || !area) return false
       const center = () => {
-        const target = rectOf(findAnnotation(id), inView)
+        const target = rectOf(placeOf(), inView)
         if (!target) return
         const box = area.getBoundingClientRect()
         area.scrollTop += target.top + target.height / 2 - (box.top + box.height / 2)
@@ -1054,13 +1081,21 @@ export function createPdfAnnotator(options = {}) {
       const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
       inputs.forEach((name) => area.addEventListener(name, interrupt, { passive: true }))
       try {
-        if (await pageHasRealSize(annotation.pageNumber, inView)) {
+        if (await pageHasRealSize(place.pageNumber, inView)) {
           if (!destroyed && !interrupted && myScroll === annotationScroll) center()
         }
       } finally {
         inputs.forEach((name) => area.removeEventListener(name, interrupt))
       }
       return !destroyed
+    }
+
+    /** Is all of a screen rect (from rectOf) inside the visible part of the view? */
+    function isFullyShown(rect, inView) {
+      const area = rect && inView?.getScrollElement?.()
+      if (!area) return false
+      const box = area.getBoundingClientRect()
+      return rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1
     }
 
     /** Wait until a shown page has its real size on screen. @returns {Promise<boolean>} false when it does not get it. */
@@ -1214,6 +1249,63 @@ export function createPdfAnnotator(options = {}) {
     }
 
     // ===================================================================
+    // Find in the PDF (the searching: src/core/find.js)
+    // ===================================================================
+
+    /** The box around all the boxes of a match: { x, y, width, height }. */
+    function boundsOf(rects) {
+      if (!rects.length) return { x: 0, y: 0, width: 0, height: 0 }
+      const left = Math.min(...rects.map((r) => r.x))
+      const top = Math.min(...rects.map((r) => r.y))
+      const right = Math.max(...rects.map((r) => r.x + r.width))
+      const bottom = Math.max(...rects.map((r) => r.y + r.height))
+      return { x: left, y: top, width: right - left, height: bottom - top }
+    }
+    /** A match as a place on its page (for rectOf() and scrolling). */
+    const placeOfMatch = (result) => ({ type: 'find', pageNumber: result.pageNumber, geometry: boundsOf(result.rects) })
+    /** Where a match is on its page, from 0 (its top) to 1 (its bottom): the middle of its first line. */
+    const withinPage = (result) => (result.rects[0] ? result.rects[0].y + result.rects[0].height / 2 : 0)
+
+    /** A match for the outside world: a copy, with its place in the whole PDF. */
+    function copyMatch(result, place = placeInPdf()) {
+      const { index, pageNumber, text, before, after, rects, rotation } = result
+      return { index, pageNumber, text, before, after, rects: rects.map((r) => ({ ...r })), rotation, position: place(pageNumber, withinPage(result)) }
+    }
+
+    const finder = createFindService({
+      pdfDocument: doc.pdfDocument,
+      isWaiting: () => doc.isLoading.value || Boolean(doc.passwordPrompt.value),
+      currentPage: () => pagination.currentPage.value,
+      emit,
+      act,
+      source: () => meta().source,
+      copy: (result) => copyMatch(result),
+      reveal: (result) => revealPlace(() => placeOfMatch(result), view, { onlyIfHidden: true }),
+    })
+    /** Bring a match into view in `inView` (a view's own strip of marks), unless it is all on screen. */
+    const revealIn = (inView) => (result) => revealPlace(() => placeOfMatch(result), inView, { onlyIfHidden: true })
+
+    /** The find bars on screen (the viewer's, <PdfFindBar>): without one, Ctrl+F stays the browser's. */
+    const findBars = new Set()
+    const hasFindBar = shallowRef(false)
+    /** Counts the requests to put the typing cursor in the find bar (Ctrl+F, the Find button, openFind()). */
+    const findFocus = shallowRef(0)
+    /** The found words of each page: page number -> [{ index, rects }]. */
+    const findHitsByPage = computed(() => {
+      const byPage = new Map()
+      for (const { index, pageNumber, rects } of finder.results.value) {
+        if (!byPage.has(pageNumber)) byPage.set(pageNumber, [])
+        byPage.get(pageNumber).push({ index, rects })
+      }
+      return byPage
+    })
+
+    function openFind() {
+      finder.openBar()
+      findFocus.value++
+    }
+
+    // ===================================================================
     // Read-only views of the state
     // ===================================================================
 
@@ -1253,6 +1345,7 @@ export function createPdfAnnotator(options = {}) {
         canUndo: history.canUndo,
         canRedo: history.canRedo,
         toolStyles,
+        find: finder.state,
       }),
     )
 
@@ -1287,6 +1380,7 @@ export function createPdfAnnotator(options = {}) {
         canUndo: history.canUndo.value,
         canRedo: history.canRedo.value,
         toolStyles: JSON.parse(JSON.stringify(toolStyles.value)),
+        find: finder.snapshot(),
       }
     }
 
@@ -1357,8 +1451,9 @@ export function createPdfAnnotator(options = {}) {
       toolStyles,
       /**
        * The user saved something typed in the note box (a comment, a replacement,
-       * an insertion). Not tied to the active tool: the text is typed after the
-       * click, and the tool may have changed since.
+       * an insertion), or picked a button of the text menu. Not tied to the active
+       * tool: the text is typed after the click, and the tool may have changed since
+       * (and a found word is offered with the Select tool).
        */
       createNoted(shape) {
         if (destroyed || isReadOnly.value) return undefined
@@ -1469,6 +1564,48 @@ export function createPdfAnnotator(options = {}) {
       markPositions,
       /** The user clicked a mark's line: scroll `inView` to it, select it (its menu opens). */
       userScrollTo: (id, inView) => act('user', () => scrollToAnnotation(id, {}, inView)),
+
+      // ----- Find in the PDF -----
+      /** Every match (the service's own objects: read them, never change them). */
+      findResults: finder.results,
+      /** The number of the current match, or -1. */
+      findCurrent: finder.current,
+      findHitsByPage,
+      /** Where the matches are, measured in `inView` (see placeInPdf): [{ index, pageNumber, position, text, before, after }]. */
+      findPositions(inView) {
+        const place = placeInPdf(inView)
+        return finder.results.value.map((result) => ({
+          index: result.index,
+          pageNumber: result.pageNumber,
+          position: place(result.pageNumber, withinPage(result)),
+          text: result.text,
+          before: result.before,
+          after: result.after,
+        }))
+      },
+      hasFindBar,
+      /** A find bar is on screen (Ctrl+F opens it now). @returns {() => void} It went away. */
+      registerFindBar() {
+        const token = {}
+        findBars.add(token)
+        hasFindBar.value = true
+        return () => {
+          findBars.delete(token)
+          hasFindBar.value = findBars.size > 0
+        }
+      },
+      findFocus,
+      /** The words of the last search (the bar shows them when it opens again). */
+      lastFindWords: () => finder.lastWords(),
+      userFind: (words, options) => (destroyed ? undefined : act('user', () => finder.find(words, options))),
+      /** Next (1) or previous (-1) match, brought into view in `inView` (default: the attached view). */
+      userFindStep: (direction, inView = view) => (destroyed ? undefined : act('user', () => (direction < 0 ? finder.previous(revealIn(inView)) : finder.next(revealIn(inView))))),
+      /** The user clicked a match's line on a strip: bring it into view in that strip's view. */
+      userGoToFindResult: (index, inView = view) => (destroyed ? undefined : act('user', () => finder.goTo(index, revealIn(inView)))),
+      /** The user clicked a found word on the page: it becomes the current one. */
+      userPickFindResult: (index) => (destroyed ? undefined : act('user', () => finder.pick(index))),
+      userOpenFind: () => (destroyed ? undefined : act('user', openFind)),
+      userCloseFind: () => (destroyed ? undefined : act('user', () => finder.closeBar())),
 
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
@@ -1627,6 +1764,23 @@ export function createPdfAnnotator(options = {}) {
       // After destroy() it tracks nothing but still returns a stop function (safe to call).
       trackAnnotationRect: (target, callback) => (destroyed ? () => {} : trackAnnotationRect(target, callback)),
       scrollToAnnotation: method(scrollToAnnotation),
+
+      // Find in the PDF (the built-in bar and the marks on the pages use the same; see src/core/find.js)
+      /** Find words: Promise of every match (copies). The marks show on the pages; the first match is brought into view. */
+      find: method(finder.find),
+      findNext: method(() => finder.next()),
+      findPrevious: method(() => finder.previous()),
+      goToFindResult: method(finder.goToResult),
+      clearFind: method(finder.clear),
+      getFindResults: () => {
+        if (destroyed) return []
+        const place = placeInPdf()
+        return finder.results.value.map((result) => copyMatch(result, place))
+      },
+      /** Open the built-in find bar (the viewer's or <PdfFindBar>), ready to type. */
+      openFind: method(openFind),
+      /** Close the find bar; the search is cleared. */
+      closeFind: method(() => finder.closeBar()),
 
       // Tool styles (the look of NEW annotations; not part of undo)
       setToolStyle: method(setToolStyle),

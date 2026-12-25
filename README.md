@@ -60,6 +60,7 @@ All four share one core and save annotations in the same format, so you can chan
 - **Draw and write:** rectangles, ellipses, arrows, freehand lines, text boxes, comments
 - **Comments with replies:** answer on any annotation, edit your own replies, mark as resolved. Show only the comments if you like.
 - **Marks on the scrollbar:** a line next to the scrollbar for each annotation, so you see where they are in a long PDF. A click goes there.
+- **Find in the PDF:** a Find button and Ctrl+F. Every match is marked on the pages and next to the scrollbar. A click on a found word offers Highlight, Underline and the other text marks.
 - **Undo and redo**, read-only mode, events, and hooks that run before a change
 - **Protected PDFs**, and large PDFs downloaded in parts
 - **Three themes and four page layouts**

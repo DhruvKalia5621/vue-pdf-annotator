@@ -1,7 +1,8 @@
 <!--
   src/components/PdfToolbar.vue
   BUILDING BLOCK: the control bar for an annotator instance: page navigation,
-  zoom, page layout, undo / redo and annotation tools.
+  zoom, page layout, undo / redo and annotation tools. A Find button too, while
+  a find bar is on screen (the viewer's, or a <PdfFindBar>) to open.
 
     <PdfToolbar :annotator="annotator" />
 
@@ -63,6 +64,10 @@ const actions = {
 }
 const canUndo = computed(() => state.canUndo && !state.readOnly)
 const canRedo = computed(() => state.canRedo && !state.readOnly)
+
+// Find: the button opens (or closes) the find bar, so it shows only where there is one.
+const hasFindBar = internal.hasFindBar
+const toggleFind = () => (state.find.open ? internal.userCloseFind() : internal.userOpenFind())
 
 // What the user is typing in the page box. Kept separate from the current
 // page, so half-typed text never changes the real page.
@@ -194,8 +199,22 @@ const keepTool = (tool) => tool.id !== 'select' && actions.setTool(tool.id, { ke
       </div>
     </div>
 
-    <!-- Right: the page layout (one button with a list: see src/layouts.js), undo and redo -->
+    <!-- Right: Find, the page layout (one button with a list: see src/layouts.js), undo and redo -->
     <div class="pdfpv-toolbar__area pdfpv-toolbar__area--end">
+      <button
+        v-if="hasFindBar"
+        type="button"
+        class="pdfpv-iconbtn pdfpv-toolbar__find"
+        title="Find in the PDF (Ctrl+F)"
+        aria-label="Find"
+        data-action="find"
+        :aria-pressed="state.find.open"
+        :disabled="!state.isReady"
+        @click="toggleFind"
+      >
+        <PdfIcon name="search" />
+      </button>
+
       <PdfMenu
         class="pdfpv-toolbar__layout"
         label="Page layout"

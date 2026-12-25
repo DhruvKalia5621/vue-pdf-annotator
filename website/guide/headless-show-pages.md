@@ -119,5 +119,6 @@ Is the PDF itself the problem? Then the message is shown in the place of the pag
 - **Twice in the same element:** the new pages replace the old ones.
 - **Two PDFs on one page:** make two annotators and two elements.
 - **The same annotator in two elements** works, but `goToPage()` scrolls only the one you made last.
+- **Found words:** the pages mark what [`find()`](/guide/headless-find) finds. Ctrl+F stays the browser's own: there is no find bar here.
 - What is already in your element stays there, above the pages.
 - Our styles are needed here. If you forget `style.css`, you get a warning in the console.

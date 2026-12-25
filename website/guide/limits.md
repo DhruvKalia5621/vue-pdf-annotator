@@ -24,6 +24,14 @@ Thousands of annotations are slow. We measured:
 | 500 | About 0.2 seconds | Not measured |
 | 5,000 | About 1.7 seconds | About 1 second |
 
+## Find in the PDF
+
+- **Accents count.** "cafe" does not find "café".
+- **No patterns.** Every character is itself: no wildcards or regular expressions.
+- **Only the text of the PDF.** A scan needs text recognition first. Comments and replies are not searched.
+- **Right-to-left and vertical text** are not tested yet.
+- **Many matches:** we measured 3,000 matches on one page in under 2 seconds.
+
 ## Not possible yet
 
 - **Saving annotations into the PDF file.** They are stored separately, as JSON.

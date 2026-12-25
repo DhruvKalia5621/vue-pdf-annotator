@@ -11,7 +11,8 @@
                      instance events -> Vue events   (same names, same payloads)
           |
           +-- PdfHeader           title + panel toggles
-          +-- PdfToolbar          page, zoom, layout, tools       (building block)
+          +-- PdfToolbar          page, zoom, layout, tools, Find (building block)
+          +-- PdfFindBar          Find in the PDF, floating over the pages (building block)
           +-- PdfSidebar          tabs: PdfThumbnails, PdfOutline (building blocks)
           +-- PdfPages            the pages, drawing, keys        (building block)
           +-- right panel         see `panelTabs`; by default only the comments:
@@ -35,6 +36,7 @@
     #error="{ message, passwordCancelled, retryPassword }"  when it failed
     #empty                                when no PDF is given
     #scroll-mark="{ marks, color, resolved, selected }"  one line of the strip next to the scrollbar
+    #find-bar="{ annotator, state }"       your own find bar (shown while Find is open)
   `annotator` is the instance (same as the template ref's `instance`),
   `state` is annotator.state.
 
@@ -46,6 +48,7 @@ import { computed, onBeforeUnmount, provide, ref, toRaw, useSlots, watch, watchE
 import PdfHeader from './PdfHeader.vue'
 import PdfToolbar from './PdfToolbar.vue'
 import PdfStyleBar from './PdfStyleBar.vue'
+import PdfFindBar from './PdfFindBar.vue'
 import PdfSidebar from './PdfSidebar.vue'
 import PdfPages from './PdfPages.vue'
 import PdfAnnotationList from './PdfAnnotationList.vue'
@@ -138,6 +141,9 @@ const props = defineProps({
   // A strip next to the scrollbar with one line per mark in the whole PDF; a click goes there.
   // false: none. 'comments': only the marks with a comment.
   scrollMarks: { type: [Boolean, String], default: true, validator: (value) => typeof value === 'boolean' || value === 'comments' },
+  // Find in the PDF: a Find button in the toolbar and Ctrl+F open a bar over the pages; the words
+  // found are marked on the pages and on the strip. false: none (Ctrl+F stays the browser's).
+  find: { type: Boolean, default: true },
   // A box at the bottom of the Comments panel: "Comment on page 3…", a comment about the page
   // being read, with no place on it (type 'page-comment').
   pageComments: { type: Boolean, default: true },
@@ -207,6 +213,50 @@ watch(floatBarRef, (element) => {
 })
 onBeforeUnmount(() => floatBarObserver?.disconnect())
 provide(TOP_INSET_KEY, topInset)
+
+// ----- Find in the PDF -----
+// The viewer has a find bar (ours, or the #find-bar slot): the toolbar shows Find, Ctrl+F opens it.
+let unregisterFindBar = null
+watch(
+  () => props.find,
+  (on) => {
+    if (on && !unregisterFindBar) unregisterFindBar = internal.registerFindBar()
+    if (!on && unregisterFindBar) {
+      unregisterFindBar()
+      unregisterFindBar = null
+      if (state.find.open) internal.act('sync', () => instance.closeFind())
+    }
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => unregisterFindBar?.())
+// It floats at the top right of the pages. Where the style bar is in the way (a narrow
+// screen, a wide style bar), it moves below it.
+const findBarRef = ref(null)
+const findBarLowered = ref(false)
+let findBarObserver = null
+function placeFindBar() {
+  const bar = findBarRef.value?.getBoundingClientRect()
+  const styleBar = floatBarRef.value?.firstElementChild
+  const other = styleBar?.offsetHeight ? styleBar.getBoundingClientRect() : null
+  findBarLowered.value = Boolean(bar && other && bar.left < other.right + 8 && other.left < bar.right + 8)
+}
+watch([findBarRef, floatBarRef], ([bar, float]) => {
+  findBarObserver?.disconnect()
+  findBarObserver = null
+  if (!bar) return
+  placeFindBar()
+  if (typeof ResizeObserver !== 'function') return
+  // Its size, the style bar's (it changes with the tool), and the room around them.
+  findBarObserver = new ResizeObserver(() => {
+    if (float?.firstElementChild) findBarObserver.observe(float.firstElementChild)
+    placeFindBar()
+  })
+  findBarObserver.observe(bar)
+  if (float) findBarObserver.observe(float)
+  if (float?.firstElementChild) findBarObserver.observe(float.firstElementChild)
+}, { flush: 'post' })
+onBeforeUnmount(() => findBarObserver?.disconnect())
 
 // Raw ref (template refs at the top level auto-unwrap).
 const { annotations } = internal
@@ -387,6 +437,18 @@ defineExpose({
               :follow-selection="barFollowsSelection"
               v-bind="colors?.length ? { colors } : {}"
             />
+          </slot>
+        </div>
+        <!-- Find in the PDF: at the top right, next to the strip (below the style bar when it is in the way) -->
+        <div
+          v-if="find && state.find.open"
+          ref="findBarRef"
+          class="pdfpv__findbar"
+          :class="{ 'is-lowered': findBarLowered }"
+          :style="findBarLowered ? { top: `${topInset + 8}px` } : undefined"
+        >
+          <slot name="find-bar" :annotator="instance" :state="state">
+            <PdfFindBar />
           </slot>
         </div>
         <PdfPages

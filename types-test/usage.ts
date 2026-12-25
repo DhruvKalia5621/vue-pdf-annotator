@@ -353,6 +353,29 @@ pw.submit('x').then((opened) => opened && pw.incorrect)
 annotator.submitPassword(1234)
 console.log(prompt, cancelled)
 
+// ----- Find in the PDF -----
+annotator.find('chapter', { matchCase: true, wholeWords: false }).then((found) => {
+  for (const { index, pageNumber, text, before, after, rects, rotation, position } of found) {
+    console.log(index, pageNumber, `${before}[${text}]${after}`, rects[0].x, rotation, position.toFixed(2))
+  }
+})
+annotator.findNext().then((result) => result?.pageNumber)
+annotator.findPrevious()
+annotator.goToFindResult(2)
+const allFound: import('vue-pdf-annotator').FindResult[] = annotator.getFindResults()
+annotator.openFind()
+annotator.clearFind()
+annotator.closeFind()
+const findState: { query: string; total: number; current: number; searching: boolean; hasText: boolean; open: boolean } = annotator.state.find
+annotator.on('find-change', ({ open, query, total, current, searching, result }) => console.log(open, query, total, current, searching, result?.text))
+// @ts-expect-error the words are a string
+annotator.find(42)
+// @ts-expect-error unknown option
+annotator.find('x', { fuzzy: true })
+// @ts-expect-error the state is read-only
+annotator.state.find.query = 'x'
+console.log(allFound, findState)
+
 annotator.destroy()
 const destroyed: boolean = annotator.isDestroyed()
 

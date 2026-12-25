@@ -545,6 +545,69 @@ export interface PdfAnnotatorEventMap {
   'annotation-resolved': { annotation: Annotation; resolved: Resolved }
   /** The conversation was opened again. */
   'annotation-reopened': { annotation: Annotation }
+  /** Find in the PDF changed: opened or closed, a search started, counted more or ended, or another match is current. */
+  'find-change': FindChange
+}
+
+/** Payload of `find-change`. */
+export interface FindChange {
+  /** The find bar is open. */
+  open: boolean
+  /** The words searched ('' = no search). */
+  query: string
+  /** Matches found so far. */
+  total: number
+  /** The number of the current match (0 = the first), or -1. */
+  current: number
+  /** Still reading the pages: `total` may grow. */
+  searching: boolean
+  /** A copy of the current match, or null. */
+  result: FindResult | null
+}
+
+/** One match of find(): a copy you may keep or change. */
+export interface FindResult {
+  /** Its number: 0 = the first match in the PDF. */
+  index: number
+  pageNumber: number
+  /** The words as they are in the PDF (spaces and line breaks made single). */
+  text: string
+  /** About 40 characters before it: whole words, "…" where the text goes on ('' at the start of the page). */
+  before: string
+  /** The same after it. */
+  after: string
+  /** One box per line, as parts of the page (0 to 1), like the rects of a highlight. */
+  rects: { x: number; y: number; width: number; height: number }[]
+  /** Which way the text runs: 0, 90, 180 or 270 (as for a highlight). */
+  rotation: number
+  /** Where it is in the whole PDF: 0 = the top of page 1, 1 = the end of the last page (as getMarkPositions()). */
+  position: number
+}
+
+/** find() options. Left out: the value of the last search stays. */
+export interface FindOptions {
+  /** "Chapter" is not "chapter". Default false. */
+  matchCase?: boolean
+  /** Not inside a longer word: "page" is not found in "pages". Default false. */
+  wholeWords?: boolean
+}
+
+/** state.find: Find in the PDF. */
+export interface FindState {
+  /** The find bar is open (the viewer's or <PdfFindBar>). */
+  readonly open: boolean
+  /** The words searched ('' = no search). */
+  readonly query: string
+  readonly matchCase: boolean
+  readonly wholeWords: boolean
+  /** Matches found so far. */
+  readonly total: number
+  /** The number of the current match (0 = the first), or -1. */
+  readonly current: number
+  /** Still reading the pages. */
+  readonly searching: boolean
+  /** false when the whole PDF was read and has no text at all (a scan): nothing can be found. */
+  readonly hasText: boolean
 }
 
 /** Payload of `history-change`. */
@@ -753,6 +816,8 @@ export interface PdfAnnotatorState {
   readonly canRedo: boolean
   /** The look of NEW annotations, per type. */
   readonly toolStyles: Readonly<{ [T in StyledAnnotationType]: Readonly<AppearanceMap[T]> }>
+  /** Find in the PDF. */
+  readonly find: FindState
 }
 
 /**
@@ -940,6 +1005,32 @@ export interface PdfAnnotator {
    * `only: 'comments'`: only marks with a comment.
    */
   getMarkPositions(options?: { only?: 'all' | 'comments' }): MarkPosition[]
+
+  // ----- Find in the PDF -----
+  // The found words are marked on the pages (and on the strip next to the scrollbar);
+  // the current one has a ring. One search at a time: a new one stops the last.
+  /**
+   * Find words in the whole PDF: upper and lower case alike (unless `matchCase`), any run
+   * of spaces or line breaks as one space, every other character as itself. The first
+   * match on or after the page being read becomes the current one and is brought into
+   * view. Waits for a PDF that is still opening.
+   * @returns Every match, in page order ([] when nothing is found, no PDF opens, or another search starts first).
+   */
+  find(words: string, options?: FindOptions): Promise<FindResult[]>
+  /** The next match becomes the current one, brought into view; after the last, the first. @returns It, or null without matches. */
+  findNext(): Promise<FindResult | null>
+  /** The match before; before the first, the last. @returns It, or null without matches. */
+  findPrevious(): Promise<FindResult | null>
+  /** Match `index` (0 = the first) becomes the current one, brought into view. @returns It, or null (a warning for a wrong number). */
+  goToFindResult(index: number): Promise<FindResult | null>
+  /** No search any more: the marks go. The find bar stays open or closed. */
+  clearFind(): void
+  /** Every match of the last search (copies). */
+  getFindResults(): FindResult[]
+  /** Open the find bar (the viewer's or <PdfFindBar>), ready to type; it searches the last words again. */
+  openFind(): void
+  /** Close the find bar; the search is cleared. */
+  closeFind(): void
 
   // ----- Tool styles: the look of NEW annotations (not part of undo) -----
   /**
@@ -1229,6 +1320,11 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   commentBadges?: boolean
   /** A strip next to the scrollbar with one line per mark; a click goes there. Default true. 'comments': only marks with a comment. */
   scrollMarks?: ScrollMarks
+  /**
+   * Find in the PDF: a Find button in the toolbar and Ctrl+F open a bar over the pages.
+   * Default true. false: none, and Ctrl+F stays the browser's own Find.
+   */
+  find?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1265,6 +1361,8 @@ export interface PdfAnnotatorViewerSlots {
   'text-insert-menu'?: SlotFn<TextInsertMenuSlotProps>
   /** Your own look for one line of the strip next to the scrollbar (a click on it still goes there). */
   'scroll-mark'?: SlotFn<ScrollMarkSlotProps>
+  /** Your own find bar, shown while Find is open (the Find button, Ctrl+F, openFind()). */
+  'find-bar'?: SlotFn<PanelSlotProps>
 }
 
 /** What a template ref to <PdfAnnotatorViewer> exposes. */
@@ -1467,8 +1565,15 @@ export interface PdfOutlineProps extends BlockProps {
 /** The document's table of contents. */
 export declare const PdfOutline: ComponentType<PdfOutlineProps, {}>
 
-/** Page, zoom, layout, undo / redo and tool buttons. */
+/** Page, zoom, layout, undo / redo and tool buttons; a Find button while a find bar is on screen. */
 export declare const PdfToolbar: ComponentType<BlockProps, {}>
+
+/**
+ * The find bar: the words, "2 of 9", the arrows, Match case and Whole words. It shows
+ * only while Find is open, where you put it; while it is on screen the toolbar has a
+ * Find button and Ctrl+F in the pages opens it.
+ */
+export declare const PdfFindBar: ComponentType<BlockProps, {}>
 
 export interface PdfStyleBarProps extends BlockProps {
   /** The colors offered (any CSS colors). A custom color can always be picked too. */

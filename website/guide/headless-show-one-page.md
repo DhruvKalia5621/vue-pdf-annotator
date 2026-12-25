@@ -108,6 +108,7 @@ Is the PDF itself the problem? Then the message is shown in your element. See [O
 - **A comment being typed** is saved when you show another page.
 - **`scrollToAnnotation()` and `getAnnotationRect()`** work with the scrolling pages of `mountPages()` and `<PdfPages>`. With only `renderPage()`, they return `false` and `null`. To go to a mark, show its page: `page.update({ pageNumber: annotation.pageNumber })`.
 - **Turned pages** fit in by their turned size.
+- **Found words:** the page marks what [`find()`](/guide/headless-find) finds on it. To follow the current match, show its page on `find-change`.
 - **No marks on the scrollbar:** one page has no long scrollbar to mark. `scrollMarks` and `parts.scrollMark` give a warning here.
 - **Twice in the same element:** the new page replaces the old one.
 - In React and other frameworks, use it like [`mountPages()`](/guide/headless-show-pages#in-react). We tested `renderPage()` in plain JavaScript only.

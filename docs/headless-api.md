@@ -134,6 +134,7 @@ Every listener gets `(payload, meta)`. **`meta.source`** says who caused the cha
 | `reply-deleted` | `{ annotation, replyId }` |
 | `annotation-resolved` | `{ annotation, resolved }` (`resolved` is `{ by, at }`) |
 | `annotation-reopened` | `{ annotation }` |
+| `find-change` | `{ open, query, total, current, searching, result }`: Find in the PDF changed. `result` is a copy of the current match, or `null`. See [Find in the PDF](#find-in-the-pdf). |
 
 Changes made by undo / redo carry **`meta.cause`**: `'undo'` or `'redo'` (it is absent otherwise).
 
@@ -323,6 +324,7 @@ annotator.on('error', async ({ code }) => {
 | `annotations`, `selectedId`, `selectedAnnotation` | Annotations (live objects in `state`: read, never modify) |
 | `canUndo`, `canRedo` | Undo / redo would change something |
 | `toolStyles` | The look of **new** annotations, per type: `toolStyles.rectangle.strokeColor`... |
+| `find` | Find in the PDF: `{ open, query, matchCase, wholeWords, total, current, searching, hasText }`. See [Find in the PDF](#find-in-the-pdf). |
 
 ---
 
@@ -359,6 +361,10 @@ annotator.on('error', async ({ code }) => {
 | `getAnnotationRect(id)` · `trackAnnotationRect(target, callback)` | Where an annotation is on screen. See [Selection menu](#the-selection-menu). For a comment, this is its pin. |
 | `scrollToAnnotation(id, { select? })` | Goes to its page, centers it, selects it (unless `select: false`). `Promise<boolean>`. See [Comments](#comments). |
 | `getMarkPositions({ only? })` | Where each annotation is in the whole PDF, `0` to `1`, sorted. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
+| `find(words, { matchCase?, wholeWords? }?)` | `Promise<FindResult[]>`: every match in the PDF, marked on the pages; the first from the page being read is brought into view. See [Find in the PDF](#find-in-the-pdf). |
+| `findNext()` · `findPrevious()` · `goToFindResult(index)` | `Promise<FindResult \| null>`: that match becomes the current one, brought into view. `null` without matches. |
+| `getFindResults()` · `clearFind()` | The matches (copies) · no search any more |
+| `openFind()` · `closeFind()` | Open or close the find bar (the viewer's or `<PdfFindBar>`). Closing clears the search. |
 | `renderThumbnail(options)` · `createThumbnailUrl(options)` | See [Thumbnails](#thumbnails) |
 | `destroy()` · `isDestroyed()` | See life-cycle |
 
@@ -857,6 +863,50 @@ Measured from the scrolling pages made last when they are on screen in a scrolli
 
 ---
 
+## Find in the PDF
+
+Find words in the PDF's text. Every match is marked on the pages (all views: `<PdfPages>`, `mountPages()`, `renderPage()`) and on the strip next to the scrollbar; the current one has a ring.
+
+```js
+const found = await annotator.find('chapter', { wholeWords: true })
+found[0]            // { index: 0, pageNumber: 2, text: 'Chapter', before: '', after: ' 1: Basics…', rects, rotation: 0, position: 0.23 }
+annotator.findNext()        // the next one becomes current, brought into view
+annotator.state.find        // { open, query, matchCase, wholeWords, total, current, searching, hasText }
+annotator.on('find-change', ({ total, current, result }) => show(`${current + 1} of ${total}`))
+```
+
+| Method | What it does |
+| --- | --- |
+| `find(words, options?)` | A new search (any search still running stops; its promise resolves with `[]`). Resolves with every match once the whole PDF is read. Waits for a PDF that is still opening. Words that are not a string warn and clear the search. |
+| `findNext()` · `findPrevious()` | The next / previous match. After the last comes the first (only once the whole PDF is read). |
+| `goToFindResult(index)` | That match (`0` = the first). A number that is not a match warns. |
+| `getFindResults()` | Every match (copies). |
+| `clearFind()` | No search: the marks go. The bar stays as it is. |
+| `openFind()` · `closeFind()` | The find bar. Opening puts the cursor in it and searches the last words again; closing clears the search. |
+
+**What matches:**
+
+| Rule | Example |
+| --- | --- |
+| Upper and lower case alike, unless `matchCase` | `chapter` finds `Chapter`, `CHAPTER` |
+| Spaces and line breaks: any run counts as one | `of the` finds `of` at the end of a line and `the` on the next |
+| Every other character is itself (no patterns) | `10.30` finds `10.30`, not `10:30`; `(a+b)` works |
+| `wholeWords`: not inside a longer word | `page` does not find `pages`; a hyphen ends a word: `pdf` finds `vue-pdf` |
+| Joined letters (ligatures) are the separate letters | `office` finds `o`+`ﬃ`+`ce` |
+| Accents are not ignored | `cafe` does not find `café` |
+
+**`FindResult`:** `{ index, pageNumber, text, before, after, rects, rotation, position }`. `rects` and `rotation` are as for a highlight (so `addAnnotation({ type: 'highlight', pageNumber, geometry: { rects, rotation } })` marks a match); `before` / `after` are about 40 characters of text around it; `position` is its place in the whole PDF, as in [`getMarkPositions()`](#marks-on-the-scrollbar).
+
+**The current match** is the first one on or after the page being read. A search, `findNext()` and the others bring it into view in the pages made last, and only when it is not already all on screen. In a paged layout the current page changes. `renderPage()` shows its own page: follow `find-change` (`result.pageNumber`) and call `update({ pageNumber })`.
+
+**`state.find.searching`:** a long PDF is read a few pages at a time, so `total` counts up meanwhile (`find-change` tells each step). The text of each page is read once per document. Another PDF opened while words are searched: they are searched in it too. `hasText` is `false` when the whole PDF has no text at all (a scan).
+
+**The find bar.** The full viewer has one (`find` prop, default `true`; your own with the `#find-bar` slot); for building blocks there is `<PdfFindBar>`. While a bar is on screen, the toolbar has a Find button and Ctrl+F (Cmd+F) in the viewer or the pages opens it; without one, Ctrl+F stays the browser's own Find. In the bar: Enter / Shift+Enter, Match case, Whole words, Esc to close.
+
+**A click on a found word** with the Select tool offers the text menu (Highlight, Underline...) as if the word was selected; read-only, it only becomes the current match. A mark lying on the word is selected instead, as before.
+
+---
+
 ## Thumbnails
 
 Images of pages, for your own page picker, annotation list, report or email. Annotations are **not** drawn on them. They are for **small previews**, not for the page people read: text in an image can't be selected and large images get blurry. For that, use `<PdfPages>` or [`mountPages()`](#mountpages-the-pages-without-a-vue-template).
@@ -1005,7 +1055,8 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 | `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (`true`, `false` or `'required'`; default `false`), `comment-badges` (default `true`), `keep-tool` (default `true`) and [`scroll-marks`](#marks-on-the-scrollbar) (default `false`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`, `#scroll-mark`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
-| `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
+| `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons; a Find button while a find bar is on screen. |
+| `<PdfFindBar>` | The find bar: the words, "2 of 9", the arrows, Match case and Whole words. Shown only while Find is open, where you put it. While it is on screen, the toolbar has a Find button and Ctrl+F in the pages opens it. See [Find in the PDF](#find-in-the-pdf). |
 | `<PdfStyleBar>` | Colors, widths and fonts for the selected annotation, or for the next drawing. Prop `colors` (your palette). See [Styles](#styles-and-the-style-bar). |
 | `<PdfAnnotationList>` | All annotations by page: click to select and jump, trash button to delete. Event `select(annotation)`. |
 
@@ -1168,6 +1219,7 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#text-selection-menu` | the buttons of the menu over selected text (Select text tool; our box stays) | `{ text, pages, highlight(), underline(), strikeout(), replace(text?), close() }` |
 | `#text-insert-menu` | the button after a click between words (Select text tool; our box stays) | `{ pageNumber, before, after, insert(text?), close() }` |
 | `#scroll-mark` | one line of the strip next to the scrollbar (a click still goes there) | `{ marks, color, resolved, selected }`, see [Marks on the scrollbar](#marks-on-the-scrollbar) |
+| `#find-bar` | the find bar, shown while Find is open (needs the `find` prop, default `true`) | `{ annotator, state }`, see [Find in the PDF](#find-in-the-pdf) |
 
 - `annotator` is the instance and `state` is `annotator.state`, so your content can show anything and call any method.
 - `annotation` in `#annotation-item` is read-only. Use `select()` and `remove()`, or the instance's methods. `remove()` follows the same rules as the trash button (lock rules and before-hooks apply).

@@ -44,7 +44,8 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | Component | What it shows | Its own props and events |
 | --- | --- | --- |
 | `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool`, [`scroll-marks`](/guide/full-viewer#marks-on-the-scrollbar) (off by default) |
-| `<PdfToolbar>` | Pages, zoom, layout, undo and tools | |
+| `<PdfToolbar>` | Pages, zoom, layout, undo and tools. A Find button while there is a `<PdfFindBar>` | |
+| `<PdfFindBar>` | Find in the PDF: the words, "2 of 9", the arrows and the options. See [Find in the PDF](/guide/full-viewer#find-in-the-pdf). | |
 | `<PdfStyleBar>` | Colours, widths and fonts | `colors`, `floating`, `follow-selection` |
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
 | `<PdfOutline>` | The table of contents of the PDF | `@select` |
@@ -54,6 +55,8 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 
 `<PdfStyleBar>` is always there, with a short hint when there is nothing to style. With `floating` it is the small bar of the full viewer instead: it shows only while there is something to style. Put it in a box over your pages with `position: absolute`. With `:follow-selection="false"` it leaves the selected annotation alone and changes only what is drawn next. The full viewer turns it off while the selected annotation has a comment, as its menu changes it then.
+
+`<PdfFindBar>` shows only while Find is open: the toolbar's Find button, Ctrl+F in the pages, or `annotator.openFind()`. Put it where you like, for example between the toolbar and the pages. Without it, there is no Find button and Ctrl+F stays the browser's own.
 
 ::: tip Give them a height
 `<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>` and `<PdfComments>` fill their box and scroll inside it. Give them, or the element around them, a height.

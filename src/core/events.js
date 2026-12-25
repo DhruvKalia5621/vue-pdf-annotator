@@ -36,6 +36,9 @@
 //   reply-deleted         { annotation, replyId }      a reply was removed
 //   annotation-resolved   { annotation, resolved }     the conversation was marked done ({ by, at })
 //   annotation-reopened   { annotation }               the conversation was opened again
+//   find-change           { open, query, total,        Find in the PDF changed: the bar opened or closed, a
+//                           current, searching, result }  search started, counted more, ended, or another match
+//                                                      became the current one (`result`: a copy of it, or null)
 //
 // A reply change is also an annotation change: `annotation-updated` fires first,
 // then the reply event (the `annotation` in both is the result). Undo / redo of a
@@ -68,6 +71,7 @@ export const EVENTS = Object.freeze([
   'reply-deleted',
   'annotation-resolved',
   'annotation-reopened',
+  'find-change',
 ])
 
 /**

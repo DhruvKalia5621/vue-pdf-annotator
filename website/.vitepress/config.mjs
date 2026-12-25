@@ -79,6 +79,7 @@ export default defineConfig({
               { text: 'Zoom and layouts', link: '/guide/headless-zoom-and-layouts' },
               { text: 'Tools and drawing', link: '/guide/headless-tools' },
               { text: 'Text marks', link: '/guide/headless-text-marks' },
+              { text: 'Find in the PDF', link: '/guide/headless-find' },
               { text: 'Annotations', link: '/guide/headless-annotations' },
               { text: 'Appearance', link: '/guide/headless-appearance' },
               { text: 'Comments', link: '/guide/headless-comments' },

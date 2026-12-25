@@ -20,6 +20,7 @@ import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef,
 import PdfPage from './PdfPage.vue'
 import PdfAnnotationLayer from './PdfAnnotationLayer.vue'
 import PdfTextLayer from './PdfTextLayer.vue'
+import PdfFindLayer from './PdfFindLayer.vue'
 import { SCROLL_ROOT_KEY } from '../composables/useInView.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import { TEXT_TOOL_TYPES } from '../annotations/annotationModel.js'
@@ -126,6 +127,7 @@ defineExpose({
         @rendered="emit('page-rendered', $event)"
       >
         <PdfAnnotationLayer :page-number="pageNumber" :width="page.width" :height="page.height" :scale="page.scale" />
+        <PdfFindLayer :page-number="pageNumber" />
         <PdfTextLayer v-if="isHighlighting" :pdf-document="pdfDocument" :page-number="pageNumber" :scale="page.scale" />
       </PdfPage>
     </div>

@@ -21,6 +21,7 @@ import { ref, computed, provide, inject, watch, nextTick, onMounted, onBeforeUnm
 import PdfPage from './PdfPage.vue'
 import PdfAnnotationLayer from './PdfAnnotationLayer.vue'
 import PdfTextLayer from './PdfTextLayer.vue'
+import PdfFindLayer from './PdfFindLayer.vue'
 import { SCROLL_ROOT_KEY } from '../composables/useInView.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import { PAGE_GAP } from '../constants.js'
@@ -245,6 +246,8 @@ defineExpose({
           :scale="scale" :base-size="baseSize" @render-error="emit('render-error', $event)" @rendered="emit('page-rendered', $event)">
           <!-- The transparent layer on top of this page (shows + draws annotations) -->
           <PdfAnnotationLayer :page-number="n" :width="page.width" :height="page.height" :scale="page.scale" />
+          <!-- The words found with Find in the PDF (clicks pass through) -->
+          <PdfFindLayer :page-number="n" />
           <!-- The PDF's selectable text, only while highlighting text (above, so words catch the pointer) -->
           <PdfTextLayer v-if="isHighlighting" :pdf-document="pdfDocument" :page-number="n" :scale="page.scale" />
         </PdfPage>

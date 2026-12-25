@@ -32,6 +32,7 @@
   --pdfpv-success-soft: #e3f0ee;
   --pdfpv-shadow: 0 1px 2px rgba(20, 22, 24, 0.06), 0 4px 14px rgba(20, 22, 24, 0.1); /* menus and floating bars */
   --pdfpv-page-shadow: 0 0 0 1px rgba(20, 22, 24, 0.06), 0 1px 3px rgba(20, 22, 24, 0.1); /* under each page */
+  --pdfpv-find-color: var(--pdfpv-accent); /* the words found with Find in the PDF */
 }
 .pdfpv[data-theme='dark'],
 .pdfpv-root[data-theme='dark'] {
@@ -143,6 +144,124 @@
 }
 .pdfpv__floatbar > * {
   pointer-events: auto;
+}
+/* The find bar: at the top right of the pages, just left of the strip of marks
+   (below the style bar when that is in the way: see the viewer) */
+.pdfpv__findbar {
+  position: absolute;
+  top: 10px;
+  right: 32px;
+  z-index: 21; /* over the style bar, under the strip's boxes and the menus */
+  max-width: calc(100% - 48px);
+}
+.pdfpv__findbar > .pdfpv-findbar {
+  box-shadow: var(--pdfpv-shadow);
+}
+
+/* <PdfFindBar>: the words, the count, the arrows, and the options under them */
+.pdfpv-findbar {
+  width: 330px;
+  max-width: 100%;
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 8px;
+}
+.pdfpv-findbar__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pdfpv-findbar__field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 9px;
+  color: var(--pdfpv-muted);
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 6px;
+  cursor: text;
+}
+.pdfpv-findbar__field:focus-within {
+  border-color: var(--pdfpv-accent);
+  box-shadow: 0 0 0 3px var(--pdfpv-accent-soft);
+}
+.pdfpv-findbar__field > .pdfpv-icon {
+  flex: none;
+}
+.pdfpv-findbar__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--pdfpv-text);
+  background: none;
+  border: 0;
+  outline: none;
+}
+.pdfpv-findbar .pdfpv-findbar__input:focus-visible {
+  outline: none; /* the field around it shows the focus */
+}
+.pdfpv-findbar__input::placeholder {
+  color: var(--pdfpv-muted);
+  opacity: 0.8;
+}
+.pdfpv-findbar__count {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--pdfpv-muted);
+  white-space: nowrap;
+}
+.pdfpv-findbar__count.is-none {
+  color: var(--pdfpv-error);
+}
+.pdfpv-findbar .pdfpv-iconbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pdfpv-findbar__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 4px 2px;
+  font-size: 12.5px;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-findbar__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.pdfpv-findbar__option input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--pdfpv-accent);
+  cursor: pointer;
+}
+.pdfpv-findbar__note {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 4px 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-findbar__note > .pdfpv-icon {
+  flex: none;
+  margin-top: 1px;
 }
 /* <PdfPages>: status messages or the scrolling pages, filling its box */
 .pdfpv-pages {
@@ -1543,6 +1662,43 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
+/* Words found with Find in the PDF: a thin line each, over the marks (which fade meanwhile) */
+.pdfpv-scrollmarks.is-finding .pdfpv-scrollmarks__mark {
+  opacity: 0.25;
+}
+.pdfpv-scrollmarks__found {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 3px;
+  margin-top: -1.5px;
+  padding: 0;
+  background: var(--pdfpv-find-color);
+  border: 0;
+  border-radius: 1px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pdfpv-scrollmarks__found::before {
+  content: '';
+  position: absolute;
+  inset: -3px -2px;
+}
+.pdfpv-scrollmarks__found.is-current {
+  z-index: 2;
+  right: -1px;
+  left: -2px;
+  height: 5px;
+  margin-top: -2.5px;
+  box-shadow: 0 0 0 2px var(--pdfpv-bg), 0 0 0 3.5px var(--pdfpv-find-color);
+}
+.pdfpv-scrollmarks__word {
+  padding: 0 1px;
+  color: inherit;
+  background: color-mix(in srgb, var(--pdfpv-find-color) 26%, transparent);
+  border-radius: 2px;
+}
 .pdfpv-page {
   position: relative;
   flex: none; /* never let flexbox squash a page */
@@ -2027,6 +2183,24 @@
   top: 0;
 }
 
+
+/* The words found with Find in the PDF (PdfFindLayer): over the marks, under the
+   selectable text; clicks pass through to the marks and the page */
+.pdfpv-find-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pdfpv-find-hit {
+  position: absolute;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pdfpv-find-color) 24%, transparent);
+  pointer-events: none;
+}
+.pdfpv-find-hit.is-current {
+  background: color-mix(in srgb, var(--pdfpv-find-color) 34%, transparent);
+  box-shadow: 0 0 0 2px var(--pdfpv-find-color);
+}
 
 /* The viewer box can take focus from code (to hear Delete); no ugly ring around everything */
 .pdfpv:focus {

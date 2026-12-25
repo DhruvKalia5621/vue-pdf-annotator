@@ -8,8 +8,13 @@
   GROUP_GAP px share one thicker line. Pointing at a line shows what it is; a click
   scrolls THESE pages to its (first) mark and selects it, so its menu opens.
 
+  While words are found (Find in the PDF), the strip shows them too: a line in
+  the find colour for each (the current one with a ring), and the marks fade.
+  A click goes to that word.
+
   It is for the mouse: hidden from screen readers and out of the Tab order. The
-  comments panel and the annotations list do the same job for the keyboard.
+  comments panel and the annotations list do the same job for the keyboard
+  (and the find bar's arrows for the found words).
 
   Slot:
     #mark="{ marks, color, resolved, selected }"   your own look for one line
@@ -31,6 +36,7 @@ const props = defineProps({
 
 const STRIP_WIDTH = 10 // px (style.css keeps the same room free next to the pages)
 const GROUP_GAP = 5 // px: lines closer than this share one
+const FOUND_GAP = 3 // px: the same for found words (thinner lines)
 const LINE = 4 // px: the height of one line (style.css)
 const TIP_ROWS = 4 // marks listed in the box of a shared line
 
@@ -40,6 +46,8 @@ const state = props.annotator.state
 
 const box = ref(null) // { left, top, height } of the strip in <PdfPages>, or null when the pages do not scroll
 const positions = shallowRef([])
+const found = shallowRef([]) // where the found words are (Find in the PDF)
+const isFinding = computed(() => Boolean(state.find.query.trim()))
 const hovered = ref(null) // the line under the pointer
 
 // ----- Measuring (the DOM is read once per frame, never while rendering) -----
@@ -58,12 +66,14 @@ function measure() {
   if (!scrolls) {
     box.value = null
     positions.value = []
+    found.value = []
     return
   }
   const next = { left: area.offsetLeft + area.clientLeft + area.clientWidth - STRIP_WIDTH, top: area.offsetTop + area.clientTop, height: area.clientHeight }
   const before = box.value
   if (!before || before.left !== next.left || before.top !== next.top || before.height !== next.height) box.value = next
   positions.value = internal.markPositions(props.only === 'comments' ? 'comments' : 'all', props.view)
+  found.value = isFinding.value ? internal.findPositions(props.view) : []
 }
 
 // The pages area resizes, a page gets its real size, the zoom or layout changes the rows: measure again.
@@ -92,7 +102,7 @@ function observe(area) {
 watch(() => props.view?.getScrollElement?.() ?? null, observe, { immediate: true, flush: 'post' })
 // What the places depend on besides the DOM.
 watch(
-  () => [state.annotations, props.only, state.isPaged, state.columns, state.totalPages, state.scale, state.toolStyles.comment?.fillColor],
+  () => [state.annotations, props.only, state.isPaged, state.columns, state.totalPages, state.scale, state.toolStyles.comment?.fillColor, internal.findResults.value, isFinding.value],
   schedule,
   { flush: 'post' },
 )
@@ -134,6 +144,33 @@ const lines = computed(() => {
   })
 })
 
+/** The found words: one line each, or one for several closer than FOUND_GAP. */
+const foundLines = computed(() => {
+  const height = box.value?.height ?? 0
+  if (!height) return []
+  const result = []
+  let group = null
+  for (const word of found.value) {
+    const y = word.position * height
+    if (group && y - group.startY < FOUND_GAP) group.words.push(word)
+    else result.push((group = { startY: y, words: [word] }))
+  }
+  return result.map(({ startY, words }) => ({
+    key: words[0].index,
+    index: words[0].index,
+    words,
+    y: Math.min(Math.max(startY, 3), height - 3),
+    current: words.some((word) => word.index === state.find.current),
+  }))
+})
+
+function goToFound(line) {
+  hovered.value = null
+  // The current one among them, else the first.
+  const index = line.current ? state.find.current : line.index
+  internal.userGoToFindResult(index, props.view)
+}
+
 /** What the #mark slot gets (copies the slot may keep, read-only annotations). */
 const slotProps = (line) => ({
   marks: line.marks.map((mark) => ({ ...mark, annotation: readonly(mark.annotation) })),
@@ -163,6 +200,7 @@ const pagesText = (numbers) => {
   return `pages ${unique.slice(0, -1).join(', ')} and ${unique.at(-1)}`
 }
 const tip = computed(() => {
+  if (typeof hovered.value === 'string' && hovered.value.startsWith('found:')) return foundTip(hovered.value)
   const line = hovered.value && lines.value.find((l) => l.key === hovered.value)
   if (!line) return null
   const top = Math.min(Math.max(line.y - 24, 4), Math.max(4, box.value.height - 140))
@@ -178,9 +216,23 @@ const tip = computed(() => {
     more: Math.max(0, line.marks.length - TIP_ROWS),
   }
 })
+/** The box of a found word's line: its page and the words around it. */
+function foundTip(key) {
+  const line = foundLines.value.find((l) => `found:${l.key}` === key)
+  if (!line) return null
+  const top = Math.min(Math.max(line.y - 24, 4), Math.max(4, box.value.height - 110))
+  const word = line.words.find((w) => w.index === state.find.current) ?? line.words[0]
+  const title = line.words.length === 1 ? `Page ${word.pageNumber}` : `${line.words.length} found on ${pagesText(line.words.map((w) => w.pageNumber))}`
+  return { top, found: true, title, before: word.before, text: word.text, after: word.after }
+}
+
 // A line that went away takes its box with it.
-watch(lines, (now) => {
-  if (hovered.value && !now.some((line) => line.key === hovered.value)) hovered.value = null
+watch([lines, foundLines], ([now, nowFound]) => {
+  if (!hovered.value) return
+  const gone = String(hovered.value).startsWith('found:')
+    ? !nowFound.some((line) => `found:${line.key}` === hovered.value)
+    : !now.some((line) => line.key === hovered.value)
+  if (gone) hovered.value = null
 })
 </script>
 
@@ -188,6 +240,7 @@ watch(lines, (now) => {
   <div
     v-if="box"
     class="pdfpv-scrollmarks"
+    :class="{ 'is-finding': isFinding }"
     aria-hidden="true"
     :style="{ left: `${box.left}px`, top: `${box.top}px`, height: `${box.height}px` }"
   >
@@ -207,9 +260,24 @@ watch(lines, (now) => {
       <slot name="mark" v-bind="slotProps(line)" />
     </button>
 
+    <button
+      v-for="line in foundLines"
+      :key="`found:${line.key}`"
+      type="button"
+      tabindex="-1"
+      class="pdfpv-scrollmarks__found"
+      :class="{ 'is-current': line.current }"
+      :data-find-index="line.index"
+      :style="{ top: `${line.y}px` }"
+      @click="goToFound(line)"
+      @pointerenter="hovered = `found:${line.key}`"
+      @pointerleave="hovered = null"
+    />
+
     <div v-if="tip" class="pdfpv-scrollmarks__tip" role="tooltip" :style="{ top: `${tip.top}px` }">
       <b>{{ tip.title }}</b>
-      <template v-if="tip.single">
+      <span v-if="tip.found" class="pdfpv-scrollmarks__say">{{ tip.before }}<mark class="pdfpv-scrollmarks__word">{{ tip.text }}</mark>{{ tip.after }}</span>
+      <template v-else-if="tip.single">
         <span class="pdfpv-scrollmarks__who">{{ tip.name }}</span>
         <span v-if="tip.comment" class="pdfpv-scrollmarks__say">“{{ tip.comment }}”</span>
         <span v-if="tip.resolved" class="pdfpv-scrollmarks__who"><PdfIcon name="check" :size="12" /> Resolved</span>

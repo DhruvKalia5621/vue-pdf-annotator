@@ -529,7 +529,7 @@ function onPointerDown(event) {
     // Locked annotations can be selected (to read them) but not moved; highlights never move.
     if (!isLocked(annotation) && isMovable(annotation)) startEditing('move', annotation, null, event)
     else event.preventDefault()
-  } else {
+  } else if (!context.pickFoundWord?.(props.pageNumber, pointerToNormalized(event, rootRef.value))) {
     context.onSelect(null) // clicked empty page: deselect
   }
 }

@@ -6,6 +6,8 @@
 //   Escape                          deselect it; with nothing selected, back to the Select tool
 //   Ctrl+Z  (Cmd+Z on Mac)          undo
 //   Ctrl+Y, Ctrl+Shift+Z            redo
+//   Ctrl+F  (Cmd+F on Mac)          open the find bar (only where there is one:
+//                                   otherwise the browser's own Find stays)
 // (While typing in a field, the field keeps its own undo.)
 //
 // A block that handled a key calls preventDefault(); an outer element with the
@@ -22,8 +24,16 @@ export function isTypingTarget(target) {
  * @param {object} internal - instance[INTERNAL]
  */
 export function handleAnnotationKey(event, internal) {
-  if (event.defaultPrevented || isTypingTarget(event.target)) return
-  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+  if (event.defaultPrevented) return
+  const isCommand = (event.ctrlKey || event.metaKey) && !event.altKey
+  // Also while typing in a field of the viewer (a comment): Find changes nothing there.
+  if (isCommand && !event.shiftKey && event.key.toLowerCase() === 'f' && internal.hasFindBar?.value) {
+    event.preventDefault()
+    internal.userOpenFind()
+    return
+  }
+  if (isTypingTarget(event.target)) return
+  if (isCommand) {
     const key = event.key.toLowerCase()
     const isUndo = key === 'z' && !event.shiftKey
     const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)

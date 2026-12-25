@@ -54,6 +54,7 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 | `#header-actions` | Nothing: it adds buttons to the header | |
 | `#toolbar` | The toolbar | `annotator`, `state` |
 | `#style-bar` | The style bar | `annotator`, `state` |
+| `#find-bar` | The find bar, while Find is open. See [Find in the PDF](/guide/full-viewer#find-in-the-pdf) | `annotator`, `state` |
 | `#sidebar` | The left panel | `annotator`, `state` |
 | `#annotation-panel` | The whole right panel | `annotator`, `state` |
 | `#annotation-item` | One row of the annotation list (needs its tab, see below) | `annotation`, `label`, `icon`, `snippet`, `comment`, `replyCount`, `selected`, `locked`, `select()`, `remove()` |

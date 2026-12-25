@@ -37,6 +37,7 @@ In a Vue template you often don't need events, because `annotator.state` is reac
 | `reply-deleted` | A reply was deleted | `{ annotation, replyId }` |
 | `annotation-resolved` | A conversation was marked done | `{ annotation, resolved }` |
 | `annotation-reopened` | It was opened again | `{ annotation }` |
+| `find-change` | A search started, counted more or ended; another match is current; the find bar opened or closed | `{ open, query, total, current, searching, result }`. See [Find in the PDF](/guide/headless-find). |
 
 ## Who did it?
 

@@ -62,6 +62,12 @@
   its place in the whole PDF (PdfScrollMarks). true, or 'comments' for only the
   marks with a comment. Off by default; the full viewer turns it on.
 
+  Find in the PDF: the words found (annotator.find(), or a find bar) are marked
+  on the pages, the current one with a ring, and on the strip (scroll-marks).
+  With the Select tool, a click on a found word offers the text menu, as if it
+  was selected. Ctrl+F opens the find bar, where there is one (<PdfFindBar>, or
+  the full viewer's); otherwise the browser's own Find stays.
+
   Several <PdfPages> may show the same instance; goToPage() scrolls the one
   created last. The selection menu shows in one of them: the one pressed in
   last, if it shows the annotation.
@@ -431,6 +437,25 @@ function offerInsertion(insertion) {
 
 const closeTextSelection = () => (textSelection.value = null)
 
+/**
+ * Select tool, a click on a found word (Find in the PDF): it becomes the current match,
+ * and its words are offered as if they were selected (read-only: only the first part).
+ * @param {{ x: number, y: number }} point - In page fractions.
+ * @returns {boolean} false when no found word is there.
+ */
+function pickFoundWord(pageNumber, point) {
+  const hit = internal.findHitsByPage.value
+    .get(pageNumber)
+    ?.find(({ rects }) => rects.some((r) => point.x >= r.x && point.x <= r.x + r.width && point.y >= r.y && point.y <= r.y + r.height))
+  if (!hit) return false
+  internal.userPickFindResult(hit.index)
+  const result = internal.findResults.value[hit.index]
+  if (result && !state.readOnly) {
+    offerTextSelection([{ pageNumber, rects: result.rects.map((rect) => ({ ...rect })), quote: result.text, rotation: result.rotation }])
+  }
+  return true
+}
+
 /** The Replace / Insert text buttons. @param {string} [text] - Given by a slot: no box is shown. */
 function replaceText(text) {
   const pages = textSelection.value?.pages ?? []
@@ -449,8 +474,9 @@ function markText(type) {
   textSelection.value = null
   focusPages()
   if (!current) return Promise.resolve([])
+  // Not tied to the tool: a found word (Find in the PDF) is offered with the Select tool too.
   const results = current.pages.map(({ pageNumber, rects, quote, rotation }) =>
-    internal.drawEnd({ type, pageNumber, geometry: { rects, rotation }, content: { quote } }),
+    internal.createNoted({ type, pageNumber, geometry: { rects, rotation }, content: { quote } }),
   )
   if (results.length) afterDraw(results[0]) // one comment, on the first page's mark
   return Promise.all(results.map((result) => Promise.resolve(result).catch(() => null)))
@@ -488,6 +514,10 @@ provide(ANNOTATIONS_KEY, {
   textSelection,
   offerTextSelection,
   offerInsertion,
+  pickFoundWord,
+  // Find in the PDF: the found words of each page, and the current one (PdfFindLayer)
+  findHitsByPage: internal.findHitsByPage,
+  findCurrent: internal.findCurrent,
   startReplace,
   startInsert,
   noteDrafts,

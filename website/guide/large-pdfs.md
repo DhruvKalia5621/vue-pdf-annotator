@@ -75,4 +75,5 @@ Vite's development server does not send `Accept-Ranges` with the first answer, s
 ## What people notice
 
 - **Jumping to a page** they have not opened yet can take a moment on a slow network.
+- **Find in the PDF** reads the text of every page. The first search downloads those parts of the file, which can take a while on a slow network. The count goes up while it reads.
 - **Thumbnails** show a striped placeholder until the page has been opened. A thumbnail is a small picture of the real page, so drawing it would download that page. Clicking a placeholder opens its page.

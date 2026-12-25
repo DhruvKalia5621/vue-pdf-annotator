@@ -66,6 +66,7 @@ import 'vue-pdf-annotator/style.css'
 | `comment-badges` | `true` | A badge with the number of comments on annotations that have some |
 | `page-comments` | `true` | A box under the comments for a comment on the page being read. See [Comments and replies](/guide/comments#a-comment-on-a-page). |
 | `scroll-marks` | `true` | A line next to the scrollbar for each annotation. `'comments'`: only annotations with a comment. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
+| `find` | `true` | A Find button and Ctrl+F, to find words in the PDF. See [Find in the PDF](#find-in-the-pdf). |
 
 **The look**
 
@@ -119,7 +120,7 @@ Choose a theme, or set your own colours with CSS. See [Themes and page layouts](
 | --- | --- | --- |
 | Toolbar, left | Page and zoom | Previous / next page, the page number, − and +, and a zoom menu |
 | Toolbar, middle | The tools | One button per tool |
-| Toolbar, right | Layout and history | A menu with the four page layouts, then undo and redo |
+| Toolbar, right | Find, layout and history | The Find button, a menu with the four page layouts, then undo and redo |
 | Style bar | Over the top of the pages | Colours, widths and fonts of the next drawing, or of one not yet commented |
 
 ### The style bar
@@ -184,6 +185,41 @@ A thin strip next to the scrollbar has a line for each annotation, at its place 
 A click on it still goes there. `marks` holds the annotations of that line (each with `annotation`, `pageNumber` and `position`), and `selected` is `true` when one of them is selected.
 
 The strip is for the mouse. Keyboard and screen reader users find the same annotations in the comments panel and the annotation list.
+
+## Find in the PDF
+
+The Find button, or Ctrl+F in the viewer, opens a bar at the top right of the pages. The user types, and every match is marked.
+
+| What the user does | What happens |
+| --- | --- |
+| Types words | Every match is marked. The first one from the page being read gets a ring, and the pages go there. The bar counts: "2 of 9" |
+| Presses Enter, or the down arrow | The next match. After the last, the first again |
+| Presses Shift+Enter, or the up arrow | The match before |
+| Ticks Match case | "chapter" no longer finds "Chapter" |
+| Ticks Whole words | "page" no longer finds "pages" |
+| Clicks a found word | The text menu opens, as if the word was selected: Highlight, Underline… In a read-only viewer, it becomes the current match |
+| Clicks a line on the strip | While words are found, the strip has a line for each match. The pages go there |
+| Presses Esc, or × | The bar closes and the marks go. Ctrl+F brings back the same words |
+
+`:find="false"` takes the button away, and Ctrl+F stays the browser's own. Your own bar, shown while Find is open:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf">
+  <template #find-bar="{ annotator, state }">
+    <input :value="state.find.query" @input="annotator.find($event.target.value)" />
+    <button @click="annotator.findNext()">Next of {{ state.find.total }}</button>
+  </template>
+</PdfAnnotatorViewer>
+```
+
+All the find methods are in [Find in the PDF](/guide/headless-find).
+
+Good to know:
+
+- A line break counts as a space: "of the" also finds "of" at the end of a line and "the" at the start of the next.
+- Accents count: "cafe" does not find "café".
+- A long PDF is read a few pages at a time. The count goes up meanwhile.
+- A scanned PDF is a picture of the pages. The bar says it has no text to search.
 
 ## One drawing at a time
 
