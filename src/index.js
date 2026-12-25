@@ -16,6 +16,7 @@ import PdfAnnotationList from './components/PdfAnnotationList.vue'
 import PdfStyleBar from './components/PdfStyleBar.vue'
 import PdfComments from './components/PdfComments.vue'
 import PdfFindBar from './components/PdfFindBar.vue'
+import PdfReviewSummary from './components/PdfReviewSummary.vue'
 
 // THE FULL VIEWER:  import { PdfAnnotatorViewer } from 'vue-pdf-annotator'
 export { PdfAnnotatorViewer }
@@ -24,7 +25,7 @@ export { PdfAnnotatorViewer }
 // on one instance, given as :annotator="..." or once with provideAnnotator():
 //   const annotator = createPdfAnnotator({ src: '/file.pdf' })
 //   <PdfToolbar :annotator="annotator" />  <PdfPages :annotator="annotator" />
-export { PdfPages, PdfThumbnails, PdfOutline, PdfToolbar, PdfAnnotationList, PdfComments, PdfStyleBar, PdfFindBar }
+export { PdfPages, PdfThumbnails, PdfOutline, PdfToolbar, PdfAnnotationList, PdfComments, PdfStyleBar, PdfFindBar, PdfReviewSummary }
 export { provideAnnotator, useAnnotator } from './core/context.js'
 
 // WITHOUT A VUE TEMPLATE: the same pages in any element.

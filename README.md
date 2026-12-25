@@ -59,6 +59,7 @@ All four share one core and save annotations in the same format, so you can chan
 - **Correct text:** say what to replace, or what to insert between two words
 - **Draw and write:** rectangles, ellipses, arrows, freehand lines, text boxes, comments
 - **Comments with replies:** answer on any annotation, edit your own replies, mark as resolved. Show only the comments if you like.
+- **The end of a review:** arrows (or N) go to the next open comment, and a summary of every comment and text change can be copied, printed or saved as CSV.
 - **Marks on the scrollbar:** a line next to the scrollbar for each annotation, so you see where they are in a long PDF. A click goes there.
 - **Find in the PDF:** a Find button and Ctrl+F. Every match is marked on the pages and next to the scrollbar. A click on a found word offers Highlight, Underline and the other text marks.
 - **Undo and redo**, read-only mode, events, and hooks that run before a change
@@ -100,7 +101,7 @@ You need Node 22.12 or newer. The browser tests also need Google Chrome.
 | --- | --- |
 | `npm run dev` | Opens the playground |
 | `npm run test:unit` | Quick tests, a few seconds |
-| `npm test` | All tests, about 8 minutes |
+| `npm test` | All tests, about 16 minutes |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Builds the library into `dist/` |
 

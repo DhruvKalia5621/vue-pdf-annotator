@@ -32,6 +32,12 @@ Thousands of annotations are slow. We measured:
 - **Right-to-left and vertical text** are not tested yet.
 - **Many matches:** we measured 3,000 matches on one page in under 2 seconds.
 
+## The review summary
+
+- **Copy gives a table only on `https://` pages and `localhost`.** On other pages it copies plain lines.
+- **It lists the annotations as they are now.** A deleted comment is not in it, and there is no history of changes.
+- **CSV is the only file.** There is no Excel (.xlsx) or PDF file; to make a PDF, use **Print** and choose "Save as PDF".
+
 ## Not possible yet
 
 - **Saving annotations into the PDF file.** They are stored separately, as JSON.

@@ -376,6 +376,26 @@ annotator.find('x', { fuzzy: true })
 annotator.state.find.query = 'x'
 console.log(allFound, findState)
 
+// ----- The end of a review: the open comments, the summary -----
+annotator.nextOpenComment().then((annotation) => annotation?.pageNumber)
+annotator.previousOpenComment().then((annotation) => annotation && annotation.id)
+const openLeft: number = annotator.state.openComments
+const summary: import('vue-pdf-annotator').ReviewSummary = annotator.getReviewSummary()
+const { comments, open, resolved, textChanges } = summary.counts
+for (const { pageNumber, mark, author, comment, answers, state, resolvedBy } of summary.rows) {
+  console.log(pageNumber, mark, author?.name, comment ?? '(a text change)', answers.length, state ?? '–', resolvedBy?.name)
+}
+const csv: string = annotator.getReviewSummary({ format: 'csv' })
+const onlyComments: string = annotator.getReviewSummary({ format: 'text', title: 'Q1 plan', textChanges: false })
+const printPage: string = annotator.getReviewSummary({ format: 'html' })
+// @ts-expect-error with a format it is a string, not the data
+const notData: import('vue-pdf-annotator').ReviewSummary = annotator.getReviewSummary({ format: 'csv' })
+// @ts-expect-error no such format
+annotator.getReviewSummary({ format: 'pdf' })
+// @ts-expect-error the state is read-only
+annotator.state.openComments = 0
+console.log(openLeft, comments, open, resolved, textChanges, csv, onlyComments, printPage, notData)
+
 annotator.destroy()
 const destroyed: boolean = annotator.isDestroyed()
 

@@ -16,7 +16,8 @@
           +-- PdfSidebar          tabs: PdfThumbnails, PdfOutline (building blocks)
           +-- PdfPages            the pages, drawing, keys        (building block)
           +-- right panel         see `panelTabs`; by default only the comments:
-                PdfComments         conversations and replies       (building block)
+                PdfComments         conversations and replies, the arrows to the next
+                                    open comment (N), the Summary button (building block)
                 PdfAnnotationList   annotation list, when asked for (building block)
 
   The building blocks are exported too: developers can place them in their
@@ -147,6 +148,12 @@ const props = defineProps({
   // A box at the bottom of the Comments panel: "Comment on page 3…", a comment about the page
   // being read, with no place on it (type 'page-comment').
   pageComments: { type: Boolean, default: true },
+  // Two arrows next to the Open / Resolved / All tabs, and N / Shift+N: the next or previous
+  // open comment. false: none (N is a plain key).
+  commentArrows: { type: Boolean, default: true },
+  // A Summary button in the Comments panel: every comment and text change, to copy, print or
+  // save as CSV (named after `title`). false: no button.
+  summary: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
   // Replace its buttons with #selection-menu, or all of it with #selection-popover.
   showSelectionMenu: { type: Boolean, default: true },
@@ -230,6 +237,10 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => unregisterFindBar?.())
+
+// ----- The review summary is named after the title -----
+watch(() => props.title, (title) => (internal.documentTitle.value = title), { immediate: true })
+onBeforeUnmount(() => (internal.documentTitle.value = ''))
 // It floats at the top right of the pages. Where the style bar is in the way (a narrow
 // screen, a wide style bar), it moves below it.
 const findBarRef = ref(null)
@@ -505,7 +516,13 @@ defineExpose({
             <slot name="empty-annotations" :read-only="readOnly" />
           </template>
         </PdfAnnotationList>
-        <PdfComments v-if="panelTabs.includes('comments')" v-show="activeTab === 'comments'" :page-comments="pageComments" />
+        <PdfComments
+          v-if="panelTabs.includes('comments')"
+          v-show="activeTab === 'comments'"
+          :page-comments="pageComments"
+          :comment-arrows="commentArrows"
+          :summary="summary"
+        />
       </aside>
     </div>
   </div>

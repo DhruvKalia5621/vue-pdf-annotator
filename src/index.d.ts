@@ -818,6 +818,51 @@ export interface PdfAnnotatorState {
   readonly toolStyles: Readonly<{ [T in StyledAnnotationType]: Readonly<AppearanceMap[T]> }>
   /** Find in the PDF. */
   readonly find: FindState
+  /** How many comments are open: annotations with a conversation that are not resolved. */
+  readonly openComments: number
+}
+
+// ===========================================================================
+// The review summary
+// ===========================================================================
+
+/** One row of getReviewSummary(): a comment or a text change (a copy). */
+export interface ReviewSummaryRow {
+  id: string
+  type: AnnotationType
+  pageNumber: number
+  /** What the mark is, with its words: 'Replacement “recieve” → “receive”', 'Comment', 'Rectangle'... */
+  mark: string
+  /** Who wrote the comment (for a text change without one: who made it). */
+  author: AnnotationAuthor | null
+  createdAt: string
+  /** The comment: '' when there is none yet; null for a text change without a conversation. */
+  comment: string | null
+  /** The answers after the comment, oldest first. */
+  answers: { author: AnnotationAuthor | null; text: string; createdAt: string }[]
+  /** null for a text change without a conversation (it has no state). */
+  state: 'open' | 'resolved' | null
+  resolvedBy: AnnotationAuthor | null
+  resolvedAt: string | null
+}
+
+/** getReviewSummary(): every comment and text change, by page, with the counts. */
+export interface ReviewSummary {
+  /** The viewer's `title`, otherwise the PDF's file name without '.pdf' ('' while no PDF is open). */
+  title: string
+  pageCount: number
+  counts: { comments: number; open: number; resolved: number; textChanges: number }
+  rows: ReviewSummaryRow[]
+}
+
+/** The summary as a file's text: 'csv' (for Excel), 'text' (for an email or a chat), 'html' (a page to print). */
+export type ReviewSummaryFormat = 'csv' | 'text' | 'html'
+
+export interface ReviewSummaryOptions {
+  /** Instead of the viewer's title or the file name. */
+  title?: string
+  /** Default true. false: only the comments (text changes without one are left out). */
+  textChanges?: boolean
 }
 
 /**
@@ -1005,6 +1050,21 @@ export interface PdfAnnotator {
    * `only: 'comments'`: only marks with a comment.
    */
   getMarkPositions(options?: { only?: 'all' | 'comments' }): MarkPosition[]
+
+  // ----- The end of a review: the open comments, the summary -----
+  /**
+   * Go to the next open comment, from the selected annotation (or from the top of the page
+   * being read), by page; after the last, the first. Selects it, shows the viewer's
+   * Comments tab and brings it into view.
+   * @returns A copy of it, or null when none is open.
+   */
+  nextOpenComment(): Promise<Annotation | null>
+  /** The same, backwards: before the first, the last. */
+  previousOpenComment(): Promise<Annotation | null>
+  /** Every comment and text change, by page (in reading order on a page), with the counts. */
+  getReviewSummary(options?: ReviewSummaryOptions & { format?: undefined | null }): ReviewSummary
+  /** The same as the text of a file: CSV (with a BOM, for Excel), plain text or a whole HTML page. */
+  getReviewSummary(options: ReviewSummaryOptions & { format: ReviewSummaryFormat }): string
 
   // ----- Find in the PDF -----
   // The found words are marked on the pages (and on the strip next to the scrollbar);
@@ -1325,6 +1385,10 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
    * Default true. false: none, and Ctrl+F stays the browser's own Find.
    */
   find?: boolean
+  /** Two arrows next to the Comments tabs, and N / Shift+N: the next or previous open comment. Default true. */
+  commentArrows?: boolean
+  /** A Summary button in the Comments panel: every comment and text change, to copy, print or save as CSV. Default true. */
+  summary?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1628,6 +1692,10 @@ export interface PdfCommentsProps extends BlockProps {
   defaultFilter?: CommentFilter
   /** A box at the bottom for a comment on the page being read (type 'page-comment'). Default false. */
   pageComments?: boolean
+  /** Two arrows next to the tabs, and N / Shift+N (in the panel and on the pages): the next or previous open comment. Default true. */
+  commentArrows?: boolean
+  /** A Summary button in the header that opens <PdfReviewSummary>. Default true. */
+  summary?: boolean
   /** After a card was clicked and its annotation selected. */
   onSelect?: (annotation: Annotation | null) => void
 }
@@ -1639,6 +1707,20 @@ export interface PdfCommentsSlots {
 
 /** Conversations: comment pins and every annotation with replies. Answer, edit your own replies, resolve. */
 export declare const PdfComments: ComponentType<PdfCommentsProps, PdfCommentsSlots>
+
+export interface PdfReviewSummaryProps extends BlockProps {
+  /** Shown (a window over the page). Use v-model:open. */
+  open?: boolean
+  /** What the summary is about. Default: the viewer's title, otherwise the PDF's file name. */
+  title?: string
+  /** Default true. false: only the comments. */
+  textChanges?: boolean
+  /** It closed (Esc, ×, a click outside, a row). */
+  'onUpdate:open'?: (open: boolean) => void
+}
+
+/** The review summary in a window: a row per comment and text change; Copy, Print and Save as CSV. A row goes to its mark. */
+export declare const PdfReviewSummary: ComponentType<PdfReviewSummaryProps, {}>
 
 // ===========================================================================
 // Plugin

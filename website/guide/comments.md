@@ -75,6 +75,57 @@ Some comments are about a whole page, not one spot on it. The box at the bottom 
 | --- | --- | --- |
 | `page-comments` | `true` in the full viewer, `false` in `<PdfComments>` | The box for a comment on the page being read |
 
+## Go through the open comments
+
+Two arrows at the end of the Open / Resolved / All row go to the next or the previous open comment:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" />                          <!-- the arrows are there -->
+<PdfAnnotatorViewer src="/my-file.pdf" :comment-arrows="false" />  <!-- none: N is a plain key -->
+```
+
+| | What happens |
+| --- | --- |
+| The down arrow, or **N** | The next open comment, in page order: it is selected, its card comes into view and the pages scroll to it. After the last one, the first. |
+| The up arrow, or **Shift + N** | The one before. Before the first one, the last. |
+| Where it starts | From the selected annotation. With nothing selected: from the top of the page being read. |
+| After **Resolve** | The comment stays on screen and selected, so the next arrow goes on from there. The Open tab counts one less. |
+| On the Resolved tab | The panel goes back to the Open tab |
+| The panel is closed | It opens |
+| Everything is resolved | The arrows are greyed out |
+| A read-only viewer | The arrows work: they only go to a comment |
+
+**N** works on the pages and in the Comments panel, but not while typing in a box. Screen readers hear where it went: "Open comment 2 of 4, page 3."
+
+## The review summary
+
+The **Summary** button at the top of the Comments panel shows every comment in a list you can copy, print or save:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" title="Q1 plan" />            <!-- the summary is named "Q1 plan" -->
+<PdfAnnotatorViewer src="/my-file.pdf" :summary="false" />           <!-- no Summary button -->
+```
+
+| Column | Shows |
+| --- | --- |
+| Page | The page number |
+| Who | Who wrote the comment, and the day |
+| Mark | What it is on, with its words: Highlight “Thursday at 10:30”, Replacement “recieve” → “receive” |
+| Comment | The comment and its answers |
+| State | Open or Resolved |
+
+The list is in page order, and it has the text changes too (replacements, insertions and strikeouts), even those without a comment. A text change without a comment has no state: "–".
+
+| Button | What it does |
+| --- | --- |
+| **Copy** | A table for an email, Word or Google Docs, and plain lines for a chat. It says "Copied". |
+| **Print** | Prints only the summary, not the viewer |
+| **Save as CSV** | A file for Excel or Google Sheets: "Q1 plan review.csv" |
+| A row | Closes the summary and goes to that mark |
+| Esc or × | Closes it |
+
+The title comes from the viewer's `title`. Without one, the summary is named after the PDF's file name.
+
 ## What people can do
 
 | Where | What |
@@ -142,6 +193,18 @@ await annotator.reopen(id)
 
 Each of these also fires `annotation-updated` first, so an app that saves on `annotation-updated` saves replies too.
 
+Go through the open comments, or get the summary, from your code:
+
+```js
+annotator.state.openComments                        // 4
+await annotator.nextOpenComment()                   // selects it and scrolls to it; null when none is open
+await annotator.previousOpenComment()
+const summary = annotator.getReviewSummary()        // { title, pageCount, counts, rows }
+const csv = annotator.getReviewSummary({ format: 'csv' })  // or 'text', or 'html'
+```
+
+See [Headless: comments](/guide/headless-comments#the-review-summary) for the rows.
+
 ## Save each reply on your server
 
 The `before-update` hook runs for replies too. `context.reply` tells you what is happening:
@@ -169,10 +232,19 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | --- | --- |
 | `default-filter` | `'open'` (default), `'resolved'` or `'all'` |
 | `page-comments` | `true`: the box for a [comment on the page](#a-comment-on-a-page) being read. Default `false` |
+| `comment-arrows` | The arrows and **N** / **Shift + N**, in the panel and on the pages. Default `true` |
+| `summary` | The **Summary** button. Default `true` |
 | `@select` | A conversation was clicked |
 | `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
 
-Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
+The summary is a building block too, for your own button:
+
+```vue
+<button @click="showSummary = true">Review summary</button>
+<PdfReviewSummary v-model:open="showSummary" title="Q1 plan" />
+```
+
+Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead, and **N** is a plain key. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
 
 ## Good to know
 
@@ -181,5 +253,8 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - There are no @mentions, emails or reactions.
 - Avatars show a person's initials, in a quiet colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
+- The summary lists what is in the annotations now. A comment that was deleted is not in it.
+- **Copy** puts a table on the clipboard on `https://` pages and on `localhost`. On other pages it copies only the plain lines. If the browser says no, the button says "Couldn't copy", and **Save as CSV** still works.
+- In the CSV file, a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so Excel shows it as text and does not run it as a formula.
 - Badges sit in the page's right margin. Two marks at the same height get their badges side by side. A PDF with text right up to the edge of the page can still have words under a badge.
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).

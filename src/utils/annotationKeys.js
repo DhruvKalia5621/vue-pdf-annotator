@@ -8,6 +8,8 @@
 //   Ctrl+Y, Ctrl+Shift+Z            redo
 //   Ctrl+F  (Cmd+F on Mac)          open the find bar (only where there is one:
 //                                   otherwise the browser's own Find stays)
+//   N, Shift+N                      the next / previous open comment (only where a
+//                                   comments panel with arrows is shown)
 // (While typing in a field, the field keeps its own undo.)
 //
 // A block that handled a key calls preventDefault(); an outer element with the
@@ -17,6 +19,19 @@
 /** Typing in a field (page number box, zoom dropdown, a text annotation...) must never delete annotations. */
 export function isTypingTarget(target) {
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable === true
+}
+
+/**
+ * N: the next open comment; Shift+N: the one before. Only where a comments panel with arrows is
+ * shown (<PdfComments>, the viewer's), and not while typing.
+ * @returns {boolean} true when the key was used.
+ */
+export function handleCommentKey(event, internal) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false
+  if ((event.key !== 'n' && event.key !== 'N') || !internal.hasCommentSteps?.value || isTypingTarget(event.target)) return false
+  event.preventDefault()
+  if (!event.repeat) internal.userStepComment(event.shiftKey ? -1 : 1)
+  return true
 }
 
 /**
@@ -33,6 +48,7 @@ export function handleAnnotationKey(event, internal) {
     return
   }
   if (isTypingTarget(event.target)) return
+  if (handleCommentKey(event, internal)) return
   if (isCommand) {
     const key = event.key.toLowerCase()
     const isUndo = key === 'z' && !event.shiftKey

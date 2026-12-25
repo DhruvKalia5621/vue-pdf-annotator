@@ -20,7 +20,17 @@
   All changes go through the instance (source 'user'): read-only, locks and
   before-hooks apply. Only the author of a reply can change or delete it.
 
-  Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all'), pageComments (default false)
+  Going through the open comments: two arrows at the end of the Open / Resolved /
+  All row, and N / Shift+N while it is shown (not while typing), go to the next
+  or previous open comment in the list's order: selected, its card in view, the
+  pages scrolled to it. From the selected annotation's place, or from the top of
+  the page being read. Screen readers hear "Open comment 2 of 4, page 3."
+
+  The Summary button (in the header) opens <PdfReviewSummary>: every comment and
+  text change, to copy, print or save as CSV.
+
+  Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all'), pageComments (default false),
+           commentArrows (default true: the arrows and N), summary (default true: the Summary button)
   Event:   select(annotation), after it was selected
   Slots:   #empty="{ filter, readOnly }"   shown when no conversation matches
 -->
@@ -29,11 +39,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
 import PdfReplyBox from './PdfReplyBox.vue'
 import PdfAvatar from './PdfAvatar.vue'
+import PdfReviewSummary from './PdfReviewSummary.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation, openingComment } from '../annotations/annotationModel.js'
 import { annotationSnippet } from '../utils/snippet.js'
 import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
+import { TEXT_CHANGE_TYPES, byPlace } from '../core/review.js'
+import { handleCommentKey } from '../utils/annotationKeys.js'
 
 const FILTERS = ['open', 'resolved', 'all']
 
@@ -45,6 +58,10 @@ const props = defineProps({
   // The box at the bottom for a comment on the page being read. Off here (the building block
   // stays as it was); the full viewer turns it on.
   pageComments: { type: Boolean, default: false },
+  // The arrows next to the tabs, and N / Shift+N: the next or previous open comment.
+  commentArrows: { type: Boolean, default: true },
+  // The Summary button in the header: the review summary (<PdfReviewSummary>).
+  summary: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['select'])
@@ -63,11 +80,7 @@ const filterLabels = { open: 'Open', resolved: 'Resolved', all: 'All' }
 /** The annotation the Reply button opened: shown even before it has a reply. */
 const draftFor = ref(null)
 
-// By page, then from the top. A page comment (no place) comes first on its page, oldest first.
-const topOf = (a) => a.geometry?.y ?? -1
-const leftOf = (a) => a.geometry?.x ?? -1
-const byPlace = (a, b) =>
-  a.pageNumber - b.pageNumber || topOf(a) - topOf(b) || leftOf(a) - leftOf(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt)
+// By page, then from the top (byPlace). A page comment (no place) comes first on its page, oldest first.
 const conversations = computed(() => annotations.value.filter(isConversation))
 const counts = computed(() => {
   const resolved = conversations.value.filter((annotation) => annotation.resolved).length
@@ -208,13 +221,73 @@ const forget = internal.addConversationPanel(async (id) => {
   replyBoxes.get(id)?.focus()
 })
 onBeforeUnmount(forget)
+
+// ---------------------------------------------------------------------------
+// Going through the open comments: the arrows, N and Shift+N
+// ---------------------------------------------------------------------------
+/** Read by screen readers: "Open comment 2 of 4, page 3." */
+const said = ref('')
+const step = (direction) => internal.userStepComment(direction)
+
+// While the arrows are shown, N goes to the next open comment (on the pages too).
+let forgetSteps = null
+watch(
+  () => props.commentArrows,
+  (on) => {
+    forgetSteps?.()
+    forgetSteps = on ? internal.registerCommentSteps() : null
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => forgetSteps?.())
+
+const forgetStepListener = internal.onCommentStep(async ({ id, number, total, pageNumber }) => {
+  if (!props.commentArrows) return
+  if (filter.value === 'resolved') filter.value = 'open' // it is open: show it among the open ones
+  said.value = ''
+  await nextTick()
+  said.value = `Open comment ${number} of ${total}, page ${pageNumber}.`
+  await nextTick() // the viewer may have just shown this panel
+  reveal(id) // also when it was selected already (the only open one)
+})
+onBeforeUnmount(forgetStepListener)
+
+/** N / Shift+N in the panel (only these keys: Delete on a card's button must not delete). */
+function onKeydown(event) {
+  if (props.commentArrows) handleCommentKey(event, internal)
+}
+
+// ---------------------------------------------------------------------------
+// The review summary
+// ---------------------------------------------------------------------------
+const summaryOpen = ref(false)
+const summaryButton = ref(null)
+const hasSomethingToList = computed(() => annotations.value.some((annotation) => isConversation(annotation) || TEXT_CHANGE_TYPES.includes(annotation.type)))
+/** Closed (Esc, ×, a row): the focus goes back to the button. */
+function onSummaryOpen(open) {
+  summaryOpen.value = open
+  if (!open) nextTick(() => summaryButton.value?.focus())
+}
+const documentTitle = computed(() => internal.documentTitle.value)
 </script>
 
 <template>
-  <aside class="pdfpv-annotations pdfpv-comments" v-bind="themeAttrs" aria-label="Comments">
+  <aside class="pdfpv-annotations pdfpv-comments" v-bind="themeAttrs" aria-label="Comments" @keydown="onKeydown">
     <div class="pdfpv-annotations__header">
       <!-- No number here: the Open / Resolved / All tabs below count -->
       <h3 class="pdfpv-annotations__title">Comments</h3>
+      <button
+        v-if="summary"
+        ref="summaryButton"
+        type="button"
+        class="pdfpv-comments__summary"
+        data-action="summary"
+        :title="hasSomethingToList ? 'Every comment and text change, to copy, print or save' : 'No comments and no text changes yet'"
+        :disabled="!hasSomethingToList"
+        @click="summaryOpen = true"
+      >
+        <PdfIcon name="list" :size="15" />Summary
+      </button>
     </div>
 
     <div class="pdfpv-comments__filters" role="group" aria-label="Show">
@@ -229,7 +302,33 @@ onBeforeUnmount(forget)
       >
         {{ filterLabels[option] }} <span>{{ counts[option] }}</span>
       </button>
+      <!-- The count is on the Open tab already: the arrows say nothing more -->
+      <div v-if="commentArrows" class="pdfpv-comments__steps">
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          data-comment-step="previous"
+          title="Previous open comment (Shift+N)"
+          aria-label="Previous open comment"
+          :disabled="!counts.open"
+          @click="step(-1)"
+        >
+          <PdfIcon name="chevron-up" :size="16" />
+        </button>
+        <button
+          type="button"
+          class="pdfpv-iconbtn"
+          data-comment-step="next"
+          title="Next open comment (N)"
+          aria-label="Next open comment"
+          :disabled="!counts.open"
+          @click="step(1)"
+        >
+          <PdfIcon name="chevron-down" :size="16" />
+        </button>
+      </div>
     </div>
+    <p class="pdfpv-sr-only" aria-live="polite">{{ said }}</p>
 
     <div class="pdfpv-annotations__body">
       <div v-if="!cards.length" class="pdfpv-empty">
@@ -457,5 +556,7 @@ onBeforeUnmount(forget)
     <div v-if="showPageBox" class="pdfpv-comments__new" data-page-comment-box>
       <PdfReplyBox :placeholder="pagePlaceholder" :label="pagePlaceholder.slice(0, -1)" action="Post" @save="postPageComment" />
     </div>
+
+    <PdfReviewSummary v-if="summary" :annotator="annotator" :theme="theme" :open="summaryOpen" :title="documentTitle" @update:open="onSummaryOpen" />
   </aside>
 </template>

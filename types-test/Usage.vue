@@ -13,6 +13,8 @@ import {
   PdfAnnotationList,
   PdfStyleBar,
   PdfFindBar,
+  PdfComments,
+  PdfReviewSummary,
   createPdfAnnotator,
   provideAnnotator,
   type Annotation,
@@ -25,6 +27,7 @@ const pages = ref<InstanceType<typeof PdfPages> | null>(null)
 const annotations = ref<Annotation[]>([])
 const layout = ref<LayoutMode>('continuous')
 const annotator = provideAnnotator(createPdfAnnotator({ src: '/sample.pdf' }))
+const showSummary = ref(false)
 
 function onCreated(annotation: Annotation, meta: EventMeta) {
   console.log(annotation.id, meta.source)
@@ -109,6 +112,12 @@ async function useRef() {
   </PdfAnnotatorViewer>
   <!-- @vue-expect-error find is true or false -->
   <PdfAnnotatorViewer find="yes" />
+  <PdfAnnotatorViewer title="Q1 plan" :comment-arrows="false" :summary="false" />
+  <PdfComments :comment-arrows="true" :summary="false" />
+  <PdfReviewSummary v-model:open="showSummary" title="Q1 plan" :text-changes="false" theme="dark" />
+  <PdfReviewSummary :open="showSummary" @update:open="(open) => (showSummary = open)" />
+  <!-- @vue-expect-error open is true or false -->
+  <PdfReviewSummary open="yes" />
   <PdfStyleBar :colors="['#e11d48', '#2563eb']" />
   <PdfAnnotatorViewer :show-style-bar="false" :colors="['red']" :tool-styles="{ text: { fontSize: 20 } }">
     <template #style-bar="{ annotator: p }"><button @click="p.setToolStyle('rectangle', null)">reset</button></template>

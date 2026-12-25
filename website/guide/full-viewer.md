@@ -67,6 +67,8 @@ import 'vue-pdf-annotator/style.css'
 | `page-comments` | `true` | A box under the comments for a comment on the page being read. See [Comments and replies](/guide/comments#a-comment-on-a-page). |
 | `scroll-marks` | `true` | A line next to the scrollbar for each annotation. `'comments'`: only annotations with a comment. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
 | `find` | `true` | A Find button and Ctrl+F, to find words in the PDF. See [Find in the PDF](#find-in-the-pdf). |
+| `comment-arrows` | `true` | Two arrows in the Comments panel, and N / Shift + N, to go to the next or previous open comment. See [Go through the open comments](/guide/comments#go-through-the-open-comments). |
+| `summary` | `true` | A Summary button in the Comments panel: every comment, to copy, print or save as CSV. See [The review summary](/guide/comments#the-review-summary). |
 
 **The look**
 
@@ -242,5 +244,7 @@ After one drawing, the viewer goes back to Select, with the new annotation selec
 | Esc | Cancels a drag, or deselects. With nothing selected: back to Select |
 | Ctrl + Z (Cmd + Z on a Mac) | Undo |
 | Ctrl + Y or Ctrl + Shift + Z | Redo |
+| N | The next open comment (not while typing) |
+| Shift + N | The previous open comment |
 
 Want to replace only one part? Go on to [Viewer + slots](/guide/slots).

@@ -103,6 +103,55 @@ for (const reply of comment.replies) {
 
 More in [Comments and replies](/guide/comments): what is saved, who may do what, and a hook that saves each reply on your server.
 
+## Go through the open comments
+
+An open comment is any annotation with a conversation that is not resolved. Your own buttons can go through them:
+
+```js
+next.onclick = () => annotator.nextOpenComment()
+back.onclick = () => annotator.previousOpenComment()
+annotator.on('state-change', () => (left.textContent = `${annotator.state.openComments} open`))
+```
+
+| | What it does |
+| --- | --- |
+| `nextOpenComment()` | Selects the next open comment in page order and scrolls the pages to it. After the last one, the first. Promise of a copy of it, or `null` when none is open. |
+| `previousOpenComment()` | The same, backwards |
+| `state.openComments` | How many are open |
+
+It starts from the selected annotation, or from the top of the page being read when nothing is selected. The **N** key does this only while a `<PdfComments>` is on the screen.
+
+## The review summary
+
+Every comment and text change, by page, with the counts:
+
+```js
+const { title, pageCount, counts, rows } = annotator.getReviewSummary()
+console.log(counts) // { comments: 6, open: 4, resolved: 2, textChanges: 3 }
+
+const csv = annotator.getReviewSummary({ format: 'csv' })    // for Excel
+const text = annotator.getReviewSummary({ format: 'text' })  // for an email or a chat
+const html = annotator.getReviewSummary({ format: 'html' })  // a whole page, to print
+```
+
+| A row has | Meaning |
+| --- | --- |
+| `id`, `type`, `pageNumber` | Which annotation |
+| `mark` | What it is, with its words: `'Replacement “recieve” → “receive”'`, `'Comment'` |
+| `author`, `createdAt` | Who wrote the comment, and when |
+| `comment` | The comment. `''` when there is none yet, `null` for a text change without a conversation. |
+| `answers` | `[{ author, text, createdAt }]`, after the comment |
+| `state` | `'open'`, `'resolved'`, or `null` for a text change without a conversation |
+| `resolvedBy`, `resolvedAt` | Who resolved it, and when (`null` while open) |
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `format` | none: the data | `'csv'`, `'text'` or `'html'`: a string instead |
+| `title` | the viewer's `title`, or the file name | What the summary is about |
+| `textChanges` | `true` | `false`: only the comments |
+
+Each row is a copy: change it as you like.
+
 ## Good to know
 
 - The box saves nothing when the note is empty. From your code an empty note is allowed, so check it yourself.
@@ -111,3 +160,5 @@ More in [Comments and replies](/guide/comments): what is saved, who may do what,
 - Every change of a note, a reply or `resolved` is one undo step.
 - Your code may answer and resolve even when the annotation is locked. The interface may not.
 - Code that reads `geometry` must skip page comments: theirs is `null`.
+- The CSV starts with a BOM and uses Windows line ends, so Excel opens it with the right letters. A cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so it is never run as a formula.
+- Dates in the CSV and the text are in the reader's own time zone: "2026-12-22 10:04".

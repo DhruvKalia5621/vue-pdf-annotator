@@ -107,7 +107,11 @@ function placeOf(a: Annotation) {
 }
 const pageViewer: PdfAnnotatorViewerProps = { pageComments: false }
 const pageBlock: PdfCommentsProps = { annotator, pageComments: true }
+const reviewBlock: PdfCommentsProps = { annotator, commentArrows: false, summary: false }
+// @ts-expect-error true or false
+const badArrows: PdfCommentsProps = { annotator, commentArrows: 'yes' }
+const reviewViewer: PdfAnnotatorViewerProps = { commentArrows: true, summary: false }
 // @ts-expect-error a page comment has no look, so no tool style
 annotator.setToolStyle('page-comment', {})
 declare const stored: PageCommentAnnotation
-console.log(onPage, placeOf, pageViewer, pageBlock, stored.pageNumber)
+console.log(onPage, placeOf, pageViewer, pageBlock, stored.pageNumber, reviewBlock, badArrows, reviewViewer)

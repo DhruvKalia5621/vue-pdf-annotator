@@ -42,6 +42,7 @@ import { EVENTS } from './events.js'
 import { PdfAnnotatorError } from './errors.js'
 import { createThumbnailService } from './thumbnails.js'
 import { createFindService } from './find.js'
+import { byPlace, reviewSummary, stepOpenComment, summaryToCsv, summaryToHtml, summaryToText, titleFromSrc } from './review.js'
 import { normalizeSource } from '../pdf/pdfSource.js'
 import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
 import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
@@ -1306,6 +1307,58 @@ export function createPdfAnnotator(options = {}) {
     }
 
     // ===================================================================
+    // THE END OF A REVIEW: going through the open comments, the summary (see review.js)
+    // ===================================================================
+
+    /** How many comments are open (any annotation with a conversation, not resolved). */
+    const openComments = computed(() => store.annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).length)
+    /** The title the summary is named after: the viewer's `title` prop; otherwise the PDF's file name. */
+    const documentTitle = shallowRef('')
+    /** Told when the user goes to another open comment: a comments panel says where, and shows Open. */
+    const commentStepListeners = new Set()
+    /** The comments panels with arrows (<PdfComments>): without one, N stays a plain key. */
+    const commentSteppers = new Set()
+    const hasCommentSteps = shallowRef(false)
+
+    /**
+     * Go to the next (1) or previous (-1) open comment: from the selected annotation's place, or
+     * from the top of the page being read. Selects it, shows the viewer's Comments tab, and brings
+     * it into view in `inView`.
+     * @returns {Promise<object|null>} A copy of it, or null when none is open.
+     */
+    async function stepComment(direction, inView = view) {
+      const target = stepOpenComment(store.annotations.value, { selectedId: store.selectedId.value, currentPage: pagination.currentPage.value }, direction < 0 ? -1 : 1)
+      if (!target) return null
+      const open = store.annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).sort(byPlace)
+      const step = { id: target.id, number: open.indexOf(target) + 1, total: open.length, pageNumber: target.pageNumber }
+      for (const listener of [...conversationOpeners]) listener(target.id) // the viewer shows its Comments tab
+      for (const listener of [...commentStepListeners]) listener(step)
+      await scrollToAnnotation(target.id, {}, inView)
+      return copyOrNull(findAnnotation(target.id))
+    }
+
+    const SUMMARY_FORMATS = { csv: summaryToCsv, text: summaryToText, html: summaryToHtml }
+
+    /**
+     * The review: one row for each comment and each text change, by page, and the counts.
+     * getReviewSummary({ format: 'csv' | 'text' | 'html' }) gives it as a string instead.
+     * @param {{ format?: string, textChanges?: boolean, title?: string }} [options]
+     */
+    function getReviewSummary(options) {
+      const { format, textChanges, title } = options && typeof options === 'object' ? options : {}
+      const summary = reviewSummary(destroyed ? [] : store.annotations.value, {
+        title: typeof title === 'string' ? title : documentTitle.value || titleFromSrc(currentSrc.value),
+        pageCount: destroyed ? 0 : doc.totalPages.value,
+        textChanges: textChanges !== false,
+      })
+      if (format === undefined || format === null) return summary
+      if (Object.hasOwn(SUMMARY_FORMATS, format)) return SUMMARY_FORMATS[format](summary)
+      const got = typeof format === 'string' ? `'${format}'` : String(format)
+      console.warn(`[vue-pdf-annotator] getReviewSummary(): format must be 'csv', 'text' or 'html', but got ${got}. The data is returned instead.`)
+      return summary
+    }
+
+    // ===================================================================
     // Read-only views of the state
     // ===================================================================
 
@@ -1346,6 +1399,7 @@ export function createPdfAnnotator(options = {}) {
         canRedo: history.canRedo,
         toolStyles,
         find: finder.state,
+        openComments,
       }),
     )
 
@@ -1381,6 +1435,7 @@ export function createPdfAnnotator(options = {}) {
         canRedo: history.canRedo.value,
         toolStyles: JSON.parse(JSON.stringify(toolStyles.value)),
         find: finder.snapshot(),
+        openComments: openComments.value,
       }
     }
 
@@ -1607,6 +1662,28 @@ export function createPdfAnnotator(options = {}) {
       userOpenFind: () => (destroyed ? undefined : act('user', openFind)),
       userCloseFind: () => (destroyed ? undefined : act('user', () => finder.closeBar())),
 
+      // ----- Going through the open comments, the summary (see review.js) -----
+      openComments,
+      documentTitle,
+      hasCommentSteps,
+      /** A comments panel with arrows is shown (N goes to the next open comment now). @returns {() => void} It went away. */
+      registerCommentSteps() {
+        const token = {}
+        commentSteppers.add(token)
+        hasCommentSteps.value = true
+        return () => {
+          commentSteppers.delete(token)
+          hasCommentSteps.value = commentSteppers.size > 0
+        }
+      },
+      /** Told { id, number, total, pageNumber } when the user goes to another open comment. @returns {() => void} */
+      onCommentStep(listener) {
+        commentStepListeners.add(listener)
+        return () => commentStepListeners.delete(listener)
+      },
+      /** The arrows, N and Shift+N: the next (1) or previous (-1) open comment. */
+      userStepComment: (direction) => (destroyed ? undefined : act('user', () => stepComment(direction))),
+
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
       hasConversationPanel,
@@ -1764,6 +1841,14 @@ export function createPdfAnnotator(options = {}) {
       // After destroy() it tracks nothing but still returns a stop function (safe to call).
       trackAnnotationRect: (target, callback) => (destroyed ? () => {} : trackAnnotationRect(target, callback)),
       scrollToAnnotation: method(scrollToAnnotation),
+
+      // The end of a review (see src/core/review.js)
+      /** Go to the next open comment and select it. Promise of a copy of it, or null when none is open. */
+      nextOpenComment: method(() => stepComment(1)),
+      /** The same, backwards. */
+      previousOpenComment: method(() => stepComment(-1)),
+      /** Every comment and text change, by page, with the counts; or as 'csv', 'text' or 'html'. */
+      getReviewSummary,
 
       // Find in the PDF (the built-in bar and the marks on the pages use the same; see src/core/find.js)
       /** Find words: Promise of every match (copies). The marks show on the pages; the first match is brought into view. */

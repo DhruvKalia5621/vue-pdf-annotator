@@ -64,6 +64,11 @@ const ICONS = {
   'arrow-start': '<path d="M20 12H5M10 7l-5 5 5 5"/>',
   'arrow-end': '<path d="M4 12h15M14 7l5 5-5 5"/>',
   reset: '<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>',
+  // The review summary: the button, Copy, Print, Save as CSV
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     'layout-single': '<rect x="7" y="3" width="10" height="18" rx="2"/>',
   'layout-continuous':
     '<rect x="7" y="2" width="10" height="9" rx="1.5"/><rect x="7" y="13" width="10" height="9" rx="1.5"/>',

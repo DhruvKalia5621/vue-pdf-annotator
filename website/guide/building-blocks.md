@@ -50,7 +50,8 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
 | `<PdfOutline>` | The table of contents of the PDF | `@select` |
 | `<PdfAnnotationList>` | All annotations, page by page | `@select` |
-| `<PdfComments>` | The conversations: replies, resolve, a filter. See [Comments and replies](/guide/comments). | `default-filter`, `page-comments`, `@select` |
+| `<PdfComments>` | The conversations: replies, resolve, a filter, the arrows to the next open comment and a Summary button. See [Comments and replies](/guide/comments). | `default-filter`, `page-comments`, `comment-arrows`, `summary`, `@select` |
+| `<PdfReviewSummary>` | Every comment and text change in a window, to copy, print or save as CSV. See [The review summary](/guide/comments#the-review-summary). | `v-model:open`, `title`, `text-changes` |
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 

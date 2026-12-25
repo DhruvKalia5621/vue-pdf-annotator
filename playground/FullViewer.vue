@@ -67,6 +67,9 @@ const selectionMenu = ref(true)
 const scrollMarks = ref(true)
 // Find in the PDF: the Find button and Ctrl+F. Off: Ctrl+F is the browser's own.
 const find = ref(true)
+// The arrows to the next open comment (and N), and the Summary button, in the Comments panel.
+const commentArrows = ref(true)
+const summary = ref(true)
 
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
@@ -167,6 +170,8 @@ const toggles = [
 	{ label: 'Selection menu', hint: 'The show-selection-menu prop. Off: the bar over the pages styles the selected annotation', on: () => selectionMenu.value, flip: () => (selectionMenu.value = !selectionMenu.value) },
 	{ label: 'Scroll marks', hint: 'The scroll-marks prop: one line per mark next to the scrollbar. Off: none', on: () => scrollMarks.value, flip: () => (scrollMarks.value = !scrollMarks.value) },
 	{ label: 'Find', hint: 'The find prop: the Find button and Ctrl+F. Off: Ctrl+F is the browser\'s own', on: () => find.value, flip: () => (find.value = !find.value) },
+	{ label: 'Comment arrows', hint: 'The comment-arrows prop: the arrows next to Open / Resolved / All, and N / Shift+N', on: () => commentArrows.value, flip: () => (commentArrows.value = !commentArrows.value) },
+	{ label: 'Summary', hint: 'The summary prop: the Summary button in the Comments panel', on: () => summary.value, flip: () => (summary.value = !summary.value) },
 	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
@@ -264,7 +269,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<div class="demo__viewer">
 				<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
 					:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
-					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" title="Sample Proof">
+					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" :comment-arrows="commentArrows" :summary="summary" title="Sample Proof">
 					<!-- The developer's own buttons in the header -->
 					<template #header-actions>
 						<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>
@@ -324,6 +329,10 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 					<button class="demo__action demo__code" @click="api((p) => p.setTool('ellipse'))()">setTool('ellipse')</button>
 					<button class="demo__action demo__code"
 						@click="api(async (p) => addLog('find(\'page\')', (await p.find('page')).length + ' found'))()">find('page')</button>
+					<button class="demo__action demo__code"
+						@click="api(async (p) => addLog('nextOpenComment()', (await p.nextOpenComment())?.id ?? 'none open'))()">nextOpenComment()</button>
+					<button class="demo__action demo__code"
+						@click="api((p) => addLog('getReviewSummary()', p.getReviewSummary().counts))()">getReviewSummary()</button>
 					<button class="demo__action demo__code"
 						@click="api((p) => addLog('getState()', { page: p.getState().currentPage, zoom: p.getState().scale, annotations: p.getState().annotations.length }))()">getState()</button>
 				</div>
