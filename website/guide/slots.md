@@ -73,6 +73,7 @@ The annotation list is not in the right panel by default. `#annotation-item` and
 | `#selection-popover` | That whole menu | The same |
 | `#text-selection-menu` | The buttons over selected text | `text`, `pages`, `highlight()`, `underline()`, `strikeout()`, `replace()`, `close()` |
 | `#text-insert-menu` | The button after a click between two words | `pageNumber`, `before`, `after`, `insert()`, `close()` |
+| `#scroll-mark` | One line next to the scrollbar. See [Marks on the scrollbar](/guide/full-viewer#marks-on-the-scrollbar) | `marks`, `color`, `resolved`, `selected` |
 
 ## Examples
 

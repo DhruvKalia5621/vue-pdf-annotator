@@ -1,6 +1,6 @@
 // types-test/mount.ts
 // mountPages(), as a developer would write it. Only TYPE-CHECKED, never run.
-import { mountPages, renderPage, createPdfAnnotator, type MountedPages, type MountPagesParts, type RenderedPage } from 'vue-pdf-annotator'
+import { mountPages, renderPage, createPdfAnnotator, type MarkPosition, type MountedPages, type MountPagesParts, type RenderedPage } from 'vue-pdf-annotator'
 import { defineAsyncComponent, defineComponent, h } from 'vue'
 import Box from './Usage.vue'
 
@@ -62,3 +62,30 @@ view.update({ pageNumber: '3' })
 view.update({ fit: 'height' })
 // @ts-expect-error mountPages() has no page of its own
 pages.update({ pageNumber: 2 })
+
+// ----- The strip of marks next to the scrollbar -----
+pages.update({ scrollMarks: true })
+pages.update({ scrollMarks: 'comments' })
+mountPages(annotator, {
+  container,
+  scrollMarks: true,
+  parts: {
+    scrollMark: (box, { marks, color, resolved, selected }) => {
+      const dot = document.createElement('i')
+      dot.style.background = resolved ? 'grey' : color ?? 'black'
+      dot.title = `${marks.length} on page ${marks[0].pageNumber}${selected ? ', selected' : ''}`
+      box.append(dot)
+    },
+  },
+})
+const marks: MarkPosition[] = annotator.getMarkPositions({ only: 'comments' })
+for (const mark of annotator.getMarkPositions()) console.log(mark.id, mark.position.toFixed(2), mark.annotation.type, mark.hasComment)
+console.log(marks.length)
+// @ts-expect-error scrollMarks is true, false or 'comments'
+pages.update({ scrollMarks: 'all' })
+// @ts-expect-error only is 'all' or 'comments'
+annotator.getMarkPositions({ only: 'pins' })
+// @ts-expect-error one page has no scrollbar to mark
+renderPage(annotator, { container, scrollMarks: true })
+// @ts-expect-error … and no scrollMark part
+view.update({ parts: { scrollMark: 'x' } })

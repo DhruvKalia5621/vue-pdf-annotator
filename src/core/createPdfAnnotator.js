@@ -31,7 +31,9 @@ import { useLayoutMode } from '../composables/useLayoutMode.js'
 import { usePagination } from '../composables/usePagination.js'
 import { useZoom } from '../composables/useZoom.js'
 import { useAnnotationStore } from '../annotations/annotationStore.js'
-import { ANNOTATION_TYPES, PLACELESS_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
+import { ANNOTATION_TYPES, PLACELESS_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, isConversation, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
+import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
+import { clamp } from '../utils/clamp.js'
 import { TOOLS } from '../tools.js'
 import { DEFAULT_LAYOUT } from '../layouts.js'
 import { PIN_SIZE, ZOOM_DEFAULT } from '../constants.js'
@@ -845,6 +847,59 @@ export function createPdfAnnotator(options = {}) {
     }
 
     /**
+     * Where each mark is in the whole PDF, from 0 (top of page 1) to 1 (end of the last page),
+     * for a strip of marks next to a scrollbar. With scrolling pages on screen (a continuous
+     * layout) it is measured from them, so a mark on screen sits next to the scrollbar thumb;
+     * otherwise each page counts as an equal part. Sorted from top to bottom.
+     * @param {'all' | 'comments'} only - 'comments': only marks with a conversation
+     * @param {object} [inView] - the view to measure in (default: the attached one)
+     * @returns {Array<{ id, annotation, pageNumber, position, color, resolved, hasComment }>} with the store's own annotation objects
+     */
+    function markPositions(only = 'all', inView = view) {
+      const total = doc.totalPages.value
+      if (!total) return []
+      const area = layout.isPaged.value ? null : inView?.getScrollElement?.()
+      const height = area?.scrollHeight || 0
+      // A page's top and height in the scrolled content (read once per page).
+      const contentTop = height ? area.getBoundingClientRect().top - area.scrollTop : 0
+      const boxes = new Map()
+      const pageBox = (pageNumber) => {
+        if (!boxes.has(pageNumber)) {
+          const box = inView.getPageLayer?.(pageNumber)?.getBoundingClientRect()
+          boxes.set(pageNumber, box ? { top: box.top - contentTop, height: box.height } : null)
+        }
+        return boxes.get(pageNumber)
+      }
+      const list = []
+      for (const annotation of store.annotations.value) {
+        const hasComment = isConversation(annotation)
+        if (only === 'comments' && !hasComment) continue
+        const pageNumber = clamp(Math.round(annotation.pageNumber) || 1, 1, total)
+        const g = annotation.geometry
+        // The middle of the mark; a pin's tip; a page comment: the top of its page.
+        const within = !g ? 0 : annotation.type === 'comment' ? g.y : g.y + g.height / 2
+        const box = height ? pageBox(pageNumber) : null
+        const position = box ? (box.top + within * box.height) / height : (pageNumber - 1 + within) / total
+        const color =
+          annotation.type === 'page-comment'
+            ? toolStyles.value.comment?.fillColor ?? null
+            : annotation.appearance?.[MAIN_COLOR_KEY[annotation.type]] ?? null
+        list.push({ id: annotation.id, annotation, pageNumber, position: clamp(position, 0, 1), color, resolved: Boolean(annotation.resolved), hasComment })
+      }
+      return list.sort((a, b) => a.position - b.position)
+    }
+
+    /** The public one: checks `only`, and hands out copies of the annotations. */
+    function getMarkPositions(options) {
+      let only = options?.only ?? 'all'
+      if (only !== 'all' && only !== 'comments') {
+        console.warn(`[vue-pdf-annotator] getMarkPositions(): only must be 'all' or 'comments', but got ${JSON.stringify(only) ?? String(only)}. It counts every mark.`)
+        only = 'all'
+      }
+      return markPositions(only).map((mark) => ({ ...mark, annotation: cloneAnnotation(mark.annotation) }))
+    }
+
+    /**
      * The screen rect of an annotation-like { type, pageNumber, geometry } (also an unsaved comment draft). A page comment has none.
      * `inView`: where to look; by default the attached view (the scrolling pages). A renderPage() box passes its own.
      */
@@ -955,15 +1010,18 @@ export function createPdfAnnotator(options = {}) {
     /**
      * Bring an annotation into view: go to its page, then center it in the
      * visible area. Selects it too, unless `{ select: false }`.
+     * @param {object} [inView] - private: the view to scroll (default: the attached one). Another
+     *        scrolling view is scrolled by itself, without changing the current page.
      * @returns {Promise<boolean>} true when it is on screen; false for an
      *          unknown id or when nothing renders the instance.
      */
-    async function scrollToAnnotation(id, options = {}) {
+    async function scrollToAnnotation(id, options = {}, inView = view) {
       const annotation = findAnnotation(id)
       if (!annotation) return false
       if (options?.select !== false) store.selectAnnotation(id)
-      if (!view) return false
-      goToPage(annotation.pageNumber)
+      if (!inView) return false
+      // A paged layout shows the current page's row in every view, so the page must change.
+      if (inView === view || layout.isPaged.value) goToPage(annotation.pageNumber)
       // A page comment has no place on its page: the top of the page is where it is.
       if (PLACELESS_TYPES.includes(annotation.type)) return true
       // Wait until the page is shown at its place (a paged layout renders the new row first).
@@ -971,13 +1029,13 @@ export function createPdfAnnotator(options = {}) {
       for (let frame = 0; frame < 6 && !rect; frame++) {
         await nextTick()
         await new Promise((resolve) => requestAnimationFrame(resolve))
-        if (destroyed || !view) return false
-        rect = getAnnotationRect(id)
+        if (destroyed) return false // (a view that went away finds no rect: the loop ends)
+        rect = rectOf(findAnnotation(id), inView)
       }
-      const area = view.getScrollElement?.()
+      const area = inView.getScrollElement?.()
       if (!rect || !area) return false
       const center = () => {
-        const target = getAnnotationRect(id)
+        const target = rectOf(findAnnotation(id), inView)
         if (!target) return
         const box = area.getBoundingClientRect()
         area.scrollTop += target.top + target.height / 2 - (box.top + box.height / 2)
@@ -996,7 +1054,7 @@ export function createPdfAnnotator(options = {}) {
       const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
       inputs.forEach((name) => area.addEventListener(name, interrupt, { passive: true }))
       try {
-        if (await pageHasRealSize(annotation.pageNumber)) {
+        if (await pageHasRealSize(annotation.pageNumber, inView)) {
           if (!destroyed && !interrupted && myScroll === annotationScroll) center()
         }
       } finally {
@@ -1006,12 +1064,12 @@ export function createPdfAnnotator(options = {}) {
     }
 
     /** Wait until a shown page has its real size on screen. @returns {Promise<boolean>} false when it does not get it. */
-    async function pageHasRealSize(pageNumber) {
+    async function pageHasRealSize(pageNumber, inView = view) {
       const pdf = doc.pdfDocument.value
       try {
         const size = (await pdf.getPage(pageNumber)).getViewport({ scale: 1 })
         for (let frame = 0; frame < 20; frame++) {
-          const layer = !destroyed && doc.pdfDocument.value === pdf ? view?.getPageLayer?.(pageNumber) : null
+          const layer = !destroyed && doc.pdfDocument.value === pdf ? inView?.getPageLayer?.(pageNumber) : null
           if (!layer) return false
           const box = layer.getBoundingClientRect()
           const isReal = Math.abs(box.width - size.width * zoom.scale.value) < 2 && Math.abs(box.height - size.height * zoom.scale.value) < 2
@@ -1406,6 +1464,12 @@ export function createPdfAnnotator(options = {}) {
         return menuCandidates.keys().next().value ?? null
       },
 
+      // ----- The strip of marks next to a scrollbar (PdfScrollMarks) -----
+      /** Where the marks are, measured in `inView`: see markPositions(). Reads the store's own annotations. */
+      markPositions,
+      /** The user clicked a mark's line: scroll `inView` to it, select it (its menu opens). */
+      userScrollTo: (id, inView) => act('user', () => scrollToAnnotation(id, {}, inView)),
+
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
       hasConversationPanel,
@@ -1558,6 +1622,8 @@ export function createPdfAnnotator(options = {}) {
 
       // Where annotations are on screen (to place your own UI next to them)
       getAnnotationRect,
+      /** Where each mark is in the whole PDF (0 to 1), for a strip of marks next to a scrollbar. */
+      getMarkPositions: (options) => (destroyed ? [] : getMarkPositions(options)),
       // After destroy() it tracks nothing but still returns a stop function (safe to call).
       trackAnnotationRect: (target, callback) => (destroyed ? () => {} : trackAnnotationRect(target, callback)),
       scrollToAnnotation: method(scrollToAnnotation),

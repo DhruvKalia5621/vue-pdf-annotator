@@ -49,6 +49,7 @@ async function useRef() {
     load-on-demand
     :tools="['select', 'rectangle', 'text-select', 'comment']"
     title="Brochure"
+    scroll-marks="comments"
     theme="dark"
     :user="{ id: 7, name: 'Ana' }"
     :hooks="{ beforeDelete: (a) => !a.readOnly }"
@@ -60,6 +61,9 @@ async function useRef() {
     @error="(e) => console.log(e.code, e.status)"
   >
     <template #header-actions><button>Save</button></template>
+    <template #scroll-mark="{ marks, color, resolved, selected }">
+      <i :class="{ on: selected, done: resolved }" :style="{ background: color ?? 'grey' }" :title="`${marks.length}: ${marks[0].annotation.type}`" />
+    </template>
     <template #toolbar="{ annotator: p, state }">
       <button @click="p.zoomIn()">{{ state.scale }}</button>
     </template>

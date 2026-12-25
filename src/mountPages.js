@@ -40,9 +40,10 @@ export const PART_SLOTS = {
   selectionPopover: 'selection-popover',
   textSelectionMenu: 'text-selection-menu',
   textInsertMenu: 'text-insert-menu',
+  scrollMark: 'scroll-mark',
 }
 /** The options update() can change. */
-const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'parts']
+const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'scrollMarks', 'parts']
 
 const PROBE_HEIGHT = 10000 // px: higher than any screen
 const STYLE_CHECK_DELAY = 500 // ms: a stylesheet may still be loading
@@ -67,6 +68,8 @@ const FITS = ['page', 'width']
  *   'required': without one, the drawing is taken back
  * @param {boolean} [options.commentBadges] - false: no comment badges on the annotations
  * @param {boolean} [options.keepTool] - false: after each drawing, back to Select with it selected (default true: tools stay)
+ * @param {boolean | 'comments'} [options.scrollMarks] - true: a strip next to the scrollbar with one line per mark;
+ *   'comments': only the marks with a comment (default false)
  * @param {object} [options.parts] - your own texts, menus and messages (see above)
  * @returns {{ update(options: object): void, unmount(): void }}
  */
@@ -210,11 +213,21 @@ function checkFit(fit, prefix) {
 }
 
 function checkLook({ parts, ...look }, prefix) {
-  const known = prefix === ONE_PAGE.prefix ? ['pageNumber', 'fit', ...LOOK_OPTIONS] : LOOK_OPTIONS
+  const single = prefix === ONE_PAGE.prefix
+  const known = single ? ['pageNumber', 'fit', ...LOOK_OPTIONS] : LOOK_OPTIONS
   for (const name of Object.keys(look)) {
     if (!LOOK_OPTIONS.includes(name)) console.warn(`${prefix}: unknown option "${name}". It knows container, ${known.join(', ')}.`)
   }
+  if (look.scrollMarks !== undefined && look.scrollMarks !== null) {
+    if (single) console.warn(`${prefix} shows one page, with no scrollbar to mark: scrollMarks does nothing here.`)
+    else if (!isScrollMarks(look.scrollMarks)) {
+      console.warn(`${prefix}: scrollMarks must be true, false or 'comments', but got ${JSON.stringify(look.scrollMarks) ?? describe(look.scrollMarks)}. It shows no strip.`)
+    }
+  }
   for (const [name, part] of Object.entries(parts ?? {})) {
+    if (single && name === 'scrollMark' && part !== null && part !== undefined) {
+      console.warn(`${prefix} shows one page, with no scrollbar to mark: parts.scrollMark does nothing here.`)
+    }
     if (!Object.hasOwn(PART_SLOTS, name)) {
       console.warn(`${prefix}: unknown part "${name}". It knows ${Object.keys(PART_SLOTS).join(', ')}.`)
     } else if (!isPart(part)) {
@@ -225,6 +238,8 @@ function checkLook({ parts, ...look }, prefix) {
     }
   }
 }
+
+const isScrollMarks = (value) => typeof value === 'boolean' || value === 'comments'
 
 const isPart = (part) =>
   part === null || part === undefined || typeof part === 'string' || typeof part === 'function' ||
@@ -243,12 +258,12 @@ function mergeLook(before, { parts, ...look }) {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, parts }, prefix) {
+function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks, parts }, prefix) {
   const slots = {}
   for (const [name, part] of Object.entries(parts)) slots[PART_SLOTS[name]] = (data) => renderPart(name, part, data, prefix)
   // <PdfPages> looks once at WHICH slots it has, so another set of parts needs a new one (the annotator keeps page and zoom).
   const key = Object.keys(parts).sort().join()
-  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool }
+  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks: isScrollMarks(scrollMarks) ? scrollMarks : undefined }
   for (const name of Object.keys(props)) if (props[name] == null) props[name] = undefined // left out: the block's default
   return h(PdfPages, props, slots)
 }

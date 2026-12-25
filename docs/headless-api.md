@@ -358,6 +358,7 @@ annotator.on('error', async ({ code }) => {
 | `setToolStyle(type, style \| null)` · `getToolStyle(type)` | The look of new annotations. See [Styles](#styles-and-the-style-bar). |
 | `getAnnotationRect(id)` · `trackAnnotationRect(target, callback)` | Where an annotation is on screen. See [Selection menu](#the-selection-menu). For a comment, this is its pin. |
 | `scrollToAnnotation(id, { select? })` | Goes to its page, centers it, selects it (unless `select: false`). `Promise<boolean>`. See [Comments](#comments). |
+| `getMarkPositions({ only? })` | Where each annotation is in the whole PDF, `0` to `1`, sorted. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
 | `renderThumbnail(options)` · `createThumbnailUrl(options)` | See [Thumbnails](#thumbnails) |
 | `destroy()` · `isDestroyed()` | See life-cycle |
 
@@ -815,6 +816,47 @@ annotator.scrollToAnnotation(comment.id) // goes to its page, centers it, select
 
 ---
 
+## Marks on the scrollbar
+
+A thin strip next to the scrollbar of the pages: one line per annotation, at its place in the whole PDF and in its main colour.
+
+| Where | Prop / option | Default |
+| --- | --- | --- |
+| `<PdfAnnotatorViewer>` | `scroll-marks` | `true` |
+| `<PdfPages>` | `scroll-marks` | `false` |
+| `mountPages()` | `scrollMarks` (also in `update()`) | `false` |
+| `renderPage()` | none: one page has no long scrollbar; the option and `parts.scrollMark` warn | |
+
+`true`: every annotation. `'comments'`: only those with a comment (pins, page comments, annotations with replies). `false`: no strip, and no room kept for it. `mountPages()` warns about any other value.
+
+- **Places.** In a scrolling layout they are measured from the pages, so a mark on screen sits next to the scrollbar thumb. In a paged layout (one or two pages at a time) each page is an equal part. The middle of the annotation counts; a pin's tip; a page comment sits at the top of its page.
+- **Lines.** Closer than 5 px: one thicker line, with the first annotation's colour. Grey when all of its annotations are resolved. A ring for the selected one. A page comment has the colour of new comment pins.
+- **Pointing** shows a box: the page, the type and author, the first words of its comment, "Resolved". For a shared line: the annotations (up to 4, then "and 2 more").
+- **A click** scrolls the pages next to that strip to the (first) annotation, selects it and opens its menu (`source: 'user'`). With two views of one annotator, the other view does not move. In a paged layout the current page changes.
+- **No strip** while the whole PDF fits without scrolling.
+- **Fit width.** With the strip on, the pages leave 10 px for it, so no page sits under it. A page zoomed in wider than the view can pass under it; only the lines take clicks.
+- **For the mouse:** hidden from screen readers, not in the Tab order. The comments panel and the annotation list do the same job for the keyboard.
+
+**Your own look:** the slot `#scroll-mark="{ marks, color, resolved, selected }"` (viewer and `<PdfPages>`), or `parts.scrollMark` in `mountPages()`. It replaces the look of one line; the line stays a button, so a click still goes there. `marks` are `MarkPosition`s, top first.
+
+**Your own strip:** `annotator.getMarkPositions({ only: 'all' | 'comments' })` returns `MarkPosition[]`, sorted from top to bottom:
+
+```ts
+interface MarkPosition {
+  id: string
+  annotation: Annotation   // a copy
+  pageNumber: number
+  position: number         // 0 = the top of page 1, 1 = the end of the last page
+  color: string | null     // its main colour
+  resolved: boolean
+  hasComment: boolean
+}
+```
+
+Measured from the scrolling pages made last when they are on screen in a scrolling layout; otherwise each page is an equal part. `[]` while no PDF is open, and after `destroy()`. Another `only` warns and counts every annotation.
+
+---
+
 ## Thumbnails
 
 Images of pages, for your own page picker, annotation list, report or email. Annotations are **not** drawn on them. They are for **small previews**, not for the page people read: text in an image can't be selected and large images get blurry. For that, use `<PdfPages>` or [`mountPages()`](#mountpages-the-pages-without-a-vue-template).
@@ -960,7 +1002,7 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 
 | Component | What it is |
 | --- | --- |
-| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (`true`, `false` or `'required'`; default `false`), `comment-badges` (default `true`) and `keep-tool` (default `true`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`. Exposes `scrollToPage(n)`. |
+| `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (`true`, `false` or `'required'`; default `false`), `comment-badges` (default `true`), `keep-tool` (default `true`) and [`scroll-marks`](#marks-on-the-scrollbar) (default `false`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`, `#scroll-mark`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
 | `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons. |
@@ -1006,11 +1048,12 @@ pages.unmount()
 | `commentAfterDraw` | `false` | `true`: right after a shape is drawn (or words are marked), the box for a comment on it opens. `'required'`: Esc or a click elsewhere takes the shape back |
 | `keepTool` | `true` | `false`: after each drawing, back to Select with the drawing selected |
 | `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
+| `scrollMarks` | `false` | `true`: a line next to the scrollbar for each annotation; `'comments'`: only those with a comment. See [Marks on the scrollbar](#marks-on-the-scrollbar) |
 | `parts` | | Your own menus and messages, see below |
 
 | Handle | |
 | --- | --- |
-| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool` or `parts`. What you leave out stays; parts are changed one by one |
+| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool`, `scrollMarks` or `parts`. What you leave out stays; parts are changed one by one |
 | `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
 
 - **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.
@@ -1018,7 +1061,7 @@ pages.unmount()
 - **Twice in one element:** the new pages replace the old ones. The old handle then does nothing.
 - **`vue` must be installed**, also in an app that does not use it: a small Vue app runs in your element. Tested in plain JavaScript and React 19, not yet in other frameworks.
 
-**`parts`** are the slots of `<PdfPages>`, with the same data: `loading`, `empty`, `error`, `passwordPrompt`, `selectionMenu`, `selectionPopover`, `textSelectionMenu`, `textInsertMenu`. Each is one of:
+**`parts`** are the slots of `<PdfPages>`, with the same data: `loading`, `empty`, `error`, `passwordPrompt`, `selectionMenu`, `selectionPopover`, `textSelectionMenu`, `textInsertMenu`, `scrollMark`. Each is one of:
 
 | You give | What happens |
 | --- | --- |
@@ -1065,7 +1108,7 @@ page.unmount()
 | `container` | | The element. Required, as in `mountPages()` |
 | `pageNumber` | `1` | The page to show. Not a number: a `TypeError`. A page that doesn't exist: the nearest one, and a warning |
 | `fit` | `'page'` | `'page'`: the whole page inside the element. `'width'`: as wide as the element, scrolling down. A number: that scale (`1` = 100 %). Anything else: a warning, and `'page'` |
-| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | As in `mountPages()` |
+| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | As in `mountPages()`. Not `scrollMarks` or `parts.scrollMark`: one page has no long scrollbar (a warning) |
 
 `update(options)` changes all of them except `container`; `unmount()` is the same as in `mountPages()`.
 
@@ -1124,6 +1167,7 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#selection-popover` | the whole menu next to the selected annotation (we only place it) | see [Selection menu](#the-selection-menu) |
 | `#text-selection-menu` | the buttons of the menu over selected text (Select text tool; our box stays) | `{ text, pages, highlight(), underline(), strikeout(), replace(text?), close() }` |
 | `#text-insert-menu` | the button after a click between words (Select text tool; our box stays) | `{ pageNumber, before, after, insert(text?), close() }` |
+| `#scroll-mark` | one line of the strip next to the scrollbar (a click still goes there) | `{ marks, color, resolved, selected }`, see [Marks on the scrollbar](#marks-on-the-scrollbar) |
 
 - `annotator` is the instance and `state` is `annotator.state`, so your content can show anything and call any method.
 - `annotation` in `#annotation-item` is read-only. Use `select()` and `remove()`, or the instance's methods. `remove()` follows the same rules as the trash button (lock rules and before-hooks apply).

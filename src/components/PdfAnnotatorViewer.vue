@@ -34,6 +34,7 @@
     #password-prompt="{ incorrect, submit, cancel }"  your own box for a protected PDF's password
     #error="{ message, passwordCancelled, retryPassword }"  when it failed
     #empty                                when no PDF is given
+    #scroll-mark="{ marks, color, resolved, selected }"  one line of the strip next to the scrollbar
   `annotator` is the instance (same as the template ref's `instance`),
   `state` is annotator.state.
 
@@ -134,6 +135,9 @@ const props = defineProps({
   keepTool: { type: Boolean, default: false },
   // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
+  // A strip next to the scrollbar with one line per mark in the whole PDF; a click goes there.
+  // false: none. 'comments': only the marks with a comment.
+  scrollMarks: { type: [Boolean, String], default: true, validator: (value) => typeof value === 'boolean' || value === 'comments' },
   // A box at the bottom of the Comments panel: "Comment on page 3…", a comment about the page
   // being read, with no place on it (type 'page-comment').
   pageComments: { type: Boolean, default: true },
@@ -391,6 +395,7 @@ defineExpose({
           :comment-after-draw="commentAfterDraw"
           :keep-tool="keepTool"
           :comment-badges="commentBadges"
+          :scroll-marks="scrollMarks"
           v-bind="colors?.length ? { colors } : {}"
         >
           <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->
@@ -402,6 +407,7 @@ defineExpose({
           <template v-if="$slots['selection-popover']" #selection-popover="menu"><slot name="selection-popover" v-bind="menu" /></template>
           <template v-if="$slots['text-selection-menu']" #text-selection-menu="menu"><slot name="text-selection-menu" v-bind="menu" /></template>
           <template v-if="$slots['text-insert-menu']" #text-insert-menu="menu"><slot name="text-insert-menu" v-bind="menu" /></template>
+          <template v-if="$slots['scroll-mark']" #scroll-mark="line"><slot name="scroll-mark" v-bind="line" /></template>
         </PdfPages>
       </div>
 

@@ -35,6 +35,9 @@
                               button: Insert text). With your own
                               #text-selection-menu and without this slot, a click
                               between words offers nothing.
+    #scroll-mark="{ marks, color, resolved, selected }"
+                              your own look for one line of the strip next to the
+                              scrollbar (scroll-marks); a click on it still goes there
 
   Replace / Insert text: the new words are typed in the same small box as a
   comment's note; nothing is created until it is saved.
@@ -55,6 +58,10 @@
   freehand pen, Select text, and a tool kept with setTool(id, { keep: true })
   (the toolbar: a double-click). Esc with nothing selected also goes back to Select.
 
+  scroll-marks: a thin strip next to the scrollbar with one line per mark, at
+  its place in the whole PDF (PdfScrollMarks). true, or 'comments' for only the
+  marks with a comment. Off by default; the full viewer turns it on.
+
   Several <PdfPages> may show the same instance; goToPage() scrolls the one
   created last. The selection menu shows in one of them: the one pressed in
   last, if it shows the annotation.
@@ -67,6 +74,7 @@
 import { computed, inject, onBeforeUnmount, provide, reactive, readonly, ref, shallowRef, useSlots, watch } from 'vue'
 import PdfScrollView from './PdfScrollView.vue'
 import PdfSinglePageView from './PdfSinglePageView.vue'
+import PdfScrollMarks from './PdfScrollMarks.vue'
 import PdfSelectionMenu from './PdfSelectionMenu.vue'
 import PdfCommentEditor from './PdfCommentEditor.vue'
 import PdfTextSelectionMenu from './PdfTextSelectionMenu.vue'
@@ -100,6 +108,8 @@ const props = defineProps({
   keepTool: { type: Boolean, default: true },
   // A small badge with the number of comments on every annotation that has some.
   commentBadges: { type: Boolean, default: true },
+  // A strip next to the scrollbar with one line per mark: true, or 'comments' for only the marks with a comment.
+  scrollMarks: { type: [Boolean, String], default: false, validator: (value) => typeof value === 'boolean' || value === 'comments' },
 })
 
 // What comment-after-draw asks about: drawn shapes and marked words (a text box is typed
@@ -149,6 +159,12 @@ if (single) {
     { immediate: true },
   )
 }
+/** The strip of marks next to the scrollbar: 'all', 'comments' or null (none; never for one page). */
+const scrollMarksMode = computed(() => {
+  if (single) return null
+  if (props.scrollMarks === true) return 'all'
+  return props.scrollMarks === 'comments' ? 'comments' : null
+})
 // Several views may show this instance: this one's name, for the selection menu (see showMenu).
 const viewToken = Symbol('pdfpv-view')
 
@@ -794,6 +810,7 @@ defineExpose({
       :current-page="state.currentPage"
       :columns="state.columns"
       :paged="state.isPaged"
+      :class="{ 'has-scrollmarks': scrollMarksMode }"
       @page-visible="internal.setVisiblePage"
       @resize="internal.setViewportSize"
       @render-error="internal.reportRenderError"
@@ -803,6 +820,16 @@ defineExpose({
     <div v-else class="pdfpv__status">
       <slot name="empty">No PDF selected.</slot>
     </div>
+
+    <!-- Next to the scrollbar: one line per mark in the whole PDF -->
+    <PdfScrollMarks
+      v-if="scrollMarksMode && pdfDocument && scrollView && !state.passwordPrompt && !state.errorMessage"
+      :annotator="annotator"
+      :view="scrollView"
+      :only="scrollMarksMode"
+    >
+      <template v-if="slots['scroll-mark']" #mark="data"><slot name="scroll-mark" v-bind="data" /></template>
+    </PdfScrollMarks>
 
     <!-- The floating box next to the selected annotation: the menu, or the note of a comment being typed -->
     <div

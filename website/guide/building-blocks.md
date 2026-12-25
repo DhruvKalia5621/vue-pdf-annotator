@@ -43,7 +43,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 
 | Component | What it shows | Its own props and events |
 | --- | --- | --- |
-| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool` |
+| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool`, [`scroll-marks`](/guide/full-viewer#marks-on-the-scrollbar) (off by default) |
 | `<PdfToolbar>` | Pages, zoom, layout, undo and tools | |
 | `<PdfStyleBar>` | Colours, widths and fonts | `colors`, `floating`, `follow-selection` |
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |

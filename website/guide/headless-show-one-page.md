@@ -44,7 +44,7 @@ Choose a page, or tick **Two pages** to see two pages side by side. Draw on one:
 | `container` | | The element for the page. Always needed |
 | `pageNumber` | `1` | The page to show |
 | `fit` | `'page'` | How big the page is, see below |
-| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | The same as in [`mountPages()`](/guide/headless-show-pages#options) |
+| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | The same as in [`mountPages()`](/guide/headless-show-pages#options), except `scrollMarks` |
 
 How big the page is, with `fit`:
 
@@ -108,5 +108,6 @@ Is the PDF itself the problem? Then the message is shown in your element. See [O
 - **A comment being typed** is saved when you show another page.
 - **`scrollToAnnotation()` and `getAnnotationRect()`** work with the scrolling pages of `mountPages()` and `<PdfPages>`. With only `renderPage()`, they return `false` and `null`. To go to a mark, show its page: `page.update({ pageNumber: annotation.pageNumber })`.
 - **Turned pages** fit in by their turned size.
+- **No marks on the scrollbar:** one page has no long scrollbar to mark. `scrollMarks` and `parts.scrollMark` give a warning here.
 - **Twice in the same element:** the new page replaces the old one.
 - In React and other frameworks, use it like [`mountPages()`](/guide/headless-show-pages#in-react). We tested `renderPage()` in plain JavaScript only.

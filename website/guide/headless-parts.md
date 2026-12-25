@@ -40,6 +40,7 @@ mountPages(annotator, {
 | `selectionPopover` | The same, but the whole box is yours | The same |
 | `textSelectionMenu` | Words are selected | `text`, `highlight()`, `underline()` and [more](/guide/slots-text-menus#after-selecting-words) |
 | `textInsertMenu` | A click between two words | `before`, `after`, `insert()` and [more](/guide/slots-text-menus#after-a-click-between-words) |
+| `scrollMark` | Each line next to the scrollbar (with `scrollMarks`). A click on it still goes there | `marks`, `color`, `resolved`, `selected` |
 
 These are the [slots](/guide/slots) of the full viewer, with the same data.
 

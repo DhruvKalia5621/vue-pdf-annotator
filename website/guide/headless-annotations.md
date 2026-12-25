@@ -110,6 +110,28 @@ const stop = annotator.trackAnnotationRect(
 
 It follows the annotation while the user scrolls. Often a [part](/guide/headless-parts) is easier.
 
+### Where they are in the whole PDF
+
+For your own strip next to a scrollbar, or a list sorted from top to bottom:
+
+```js
+for (const mark of annotator.getMarkPositions()) {
+  const line = document.createElement('button')
+  line.style.cssText = `position: absolute; top: ${mark.position * 100}%; width: 8px; height: 3px; background: ${mark.color}`
+  line.onclick = () => annotator.scrollToAnnotation(mark.id)
+  myStrip.append(line)
+}
+```
+
+| Each mark has | What it is |
+| --- | --- |
+| `position` | From `0` (the top of page 1) to `1` (the end of the last page) |
+| `id`, `annotation`, `pageNumber` | Which annotation it is |
+| `color` | Its main colour |
+| `resolved`, `hasComment` | Whether its comments are resolved, and whether it has any |
+
+With the scrolling pages on the screen (in a layout that scrolls), the places are measured from them, so they match the scrollbar. Without them, each page counts as an equal part. `getMarkPositions({ only: 'comments' })` gives only annotations with a comment. With `mountPages()` you can also just turn on [`scrollMarks`](/guide/headless-show-pages#options).
+
 ## Lock
 
 ```js

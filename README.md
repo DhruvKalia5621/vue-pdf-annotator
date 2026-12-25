@@ -59,6 +59,7 @@ All four share one core and save annotations in the same format, so you can chan
 - **Correct text:** say what to replace, or what to insert between two words
 - **Draw and write:** rectangles, ellipses, arrows, freehand lines, text boxes, comments
 - **Comments with replies:** answer on any annotation, edit your own replies, mark as resolved. Show only the comments if you like.
+- **Marks on the scrollbar:** a line next to the scrollbar for each annotation, so you see where they are in a long PDF. A click goes there.
 - **Undo and redo**, read-only mode, events, and hooks that run before a change
 - **Protected PDFs**, and large PDFs downloaded in parts
 - **Three themes and four page layouts**

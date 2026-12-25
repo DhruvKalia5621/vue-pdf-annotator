@@ -1427,6 +1427,122 @@
 .pdfpv-scroll.is-paged .pdfpv-row {
   margin-block: auto;
 }
+/* Room for the strip of marks (scroll-marks): at "fit width" no page sits under it */
+.pdfpv-scroll.has-scrollmarks {
+  padding-right: 26px; /* 16px + the strip's 10px */
+}
+
+/* The strip of marks next to the scrollbar (PdfScrollMarks): one line per mark in the whole PDF */
+.pdfpv-scrollmarks {
+  position: absolute;
+  z-index: 22; /* over the pages and the floating style bar, under the menus */
+  width: 10px;
+  pointer-events: none; /* a page under it (zoomed in) stays usable: only the lines take the pointer */
+}
+.pdfpv-scrollmarks__mark {
+  position: absolute;
+  right: 1px;
+  left: 1px;
+  height: 4px;
+  margin-top: -2px; /* `top` is its middle */
+  padding: 0;
+  background: var(--pdfpv-mark-color, var(--pdfpv-muted));
+  border: 0;
+  border-radius: 1px;
+  /* A thin edge, so light colours (yellow, white) still show on the desk */
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pdfpv-scrollmarks__mark::before {
+  /* Easier to hit than it looks (underneath, so an element of #scroll-mark still gets its clicks) */
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -2px;
+}
+.pdfpv-scrollmarks__mark.is-group {
+  height: 7px;
+  margin-top: -3.5px;
+}
+.pdfpv-scrollmarks__mark.is-resolved {
+  background: var(--pdfpv-muted);
+  opacity: 0.45;
+}
+.pdfpv-scrollmarks__mark:hover,
+.pdfpv-scrollmarks__mark.is-selected {
+  right: -1px;
+  left: -2px;
+}
+.pdfpv-scrollmarks__mark.is-selected {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--pdfpv-bg), 0 0 0 3.5px var(--pdfpv-accent);
+}
+.pdfpv-scrollmarks__mark:focus-visible {
+  outline: 2px solid var(--pdfpv-accent);
+  outline-offset: 2px;
+}
+/* #scroll-mark: your own look, in the middle of the line's place */
+.pdfpv-scrollmarks__mark.is-custom,
+.pdfpv-scrollmarks__mark.is-custom.is-selected {
+  display: grid;
+  place-items: center;
+  height: auto;
+  min-height: 4px;
+  margin-top: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  transform: translateY(-50%);
+}
+.pdfpv-scrollmarks__tip {
+  position: absolute;
+  right: calc(100% + 8px);
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 6px;
+  box-shadow: var(--pdfpv-shadow);
+  pointer-events: none;
+}
+.pdfpv-scrollmarks__tip b {
+  font-weight: 600;
+}
+.pdfpv-scrollmarks__who {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-scrollmarks__say {
+  margin-top: 2px;
+}
+.pdfpv-scrollmarks__tip ul {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 2px 0 0;
+  list-style: none;
+}
+.pdfpv-scrollmarks__tip li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pdfpv-scrollmarks__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
 .pdfpv-page {
   position: relative;
   flex: none; /* never let flexbox squash a page */

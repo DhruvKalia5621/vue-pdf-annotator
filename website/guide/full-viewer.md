@@ -65,6 +65,7 @@ import 'vue-pdf-annotator/style.css'
 | `keep-tool` | `false` | `true`: a tool stays on after drawing, so the user can draw several in a row. See [One drawing at a time](#one-drawing-at-a-time). |
 | `comment-badges` | `true` | A badge with the number of comments on annotations that have some |
 | `page-comments` | `true` | A box under the comments for a comment on the page being read. See [Comments and replies](/guide/comments#a-comment-on-a-page). |
+| `scroll-marks` | `true` | A line next to the scrollbar for each annotation. `'comments'`: only annotations with a comment. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
 
 **The look**
 
@@ -152,6 +153,37 @@ A selected annotation gets a small menu: **Color**, **Comment** or **Reply**, an
 With `:show-selection-menu="false"`, or your own menu in [a slot](/guide/slots-annotation-menus), the style bar changes the selected annotation instead.
 
 The two menus work with the keyboard too: Enter, Space or the arrow keys open them, the arrows choose, and Esc closes them.
+
+## Marks on the scrollbar
+
+A thin strip next to the scrollbar has a line for each annotation, at its place in the whole PDF and in its colour.
+
+| What the user does | What happens |
+| --- | --- |
+| Points at a line | A small box shows the page, who made it and the first words of its comment |
+| Clicks a line | The pages go there, the annotation is selected and its menu opens |
+
+| You see | It means |
+| --- | --- |
+| A thicker line | Several annotations close together. A click goes to the first |
+| A grey line | Its comments are resolved |
+| A line with a ring | The selected annotation |
+| A line at the top of a page | A comment on the whole page |
+| No strip | The whole PDF fits without scrolling |
+
+`scroll-marks="comments"` shows only the annotations with a comment, and `:scroll-marks="false"` none. Your own look for each line:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf">
+  <template #scroll-mark="{ marks, color, resolved }">
+    <span class="my-mark" :style="{ background: resolved ? 'grey' : color }">{{ marks.length }}</span>
+  </template>
+</PdfAnnotatorViewer>
+```
+
+A click on it still goes there. `marks` holds the annotations of that line (each with `annotation`, `pageNumber` and `position`), and `selected` is `true` when one of them is selected.
+
+The strip is for the mouse. Keyboard and screen reader users find the same annotations in the comments panel and the annotation list.
 
 ## One drawing at a time
 

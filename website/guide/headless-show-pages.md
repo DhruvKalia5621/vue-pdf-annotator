@@ -30,6 +30,7 @@ They are the same pages as in our full viewer: sharp at every zoom, with scrolli
 | `commentAfterDraw` | `false` | `true`: ask for a comment right after each shape. `'required'`: skipping the comment takes the shape back. See [Comments and replies](/guide/comments#a-comment-on-a-shape) |
 | `keepTool` | `true` | `false`: after each drawing, back to Select with the drawing selected, as in the full viewer |
 | `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
+| `scrollMarks` | `false` | `true`: [a line next to the scrollbar](/guide/full-viewer#marks-on-the-scrollbar) for each annotation; a click goes there. `'comments'`: only annotations with a comment |
 | `parts` | ours | [Your own menus and messages](/guide/headless-parts) |
 
 The PDF, the user, the tools and the zoom belong to the [annotator](/guide/headless-create), not to the pages.

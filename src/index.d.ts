@@ -932,6 +932,14 @@ export interface PdfAnnotator {
    * @returns true when it is on screen; false for an unknown id or when nothing renders the instance.
    */
   scrollToAnnotation(id: string, options?: { select?: boolean }): Promise<boolean>
+  /**
+   * Where each mark is in the whole PDF, from 0 (top of page 1) to 1 (end of the last
+   * page), sorted from top to bottom: for your own strip of marks next to a scrollbar.
+   * Measured from the scrolling pages when they are on screen in a continuous layout;
+   * otherwise each page counts as an equal part. [] while no PDF is open.
+   * `only: 'comments'`: only marks with a comment.
+   */
+  getMarkPositions(options?: { only?: 'all' | 'comments' }): MarkPosition[]
 
   // ----- Tool styles: the look of NEW annotations (not part of undo) -----
   /**
@@ -1096,6 +1104,37 @@ export interface TextSelectionMenuSlotProps {
   close: () => void
 }
 
+/** Where a mark is in the whole PDF: getMarkPositions() and the #scroll-mark slot. */
+export interface MarkPosition {
+  id: string
+  /** A copy from getMarkPositions(); read-only in the #scroll-mark slot. */
+  annotation: Annotation
+  pageNumber: number
+  /** 0 = the top of page 1, 1 = the end of the last page. */
+  position: number
+  /** Its main colour (the one the menu's Color changes). A page comment: the colour of new comment pins. */
+  color: string | null
+  /** Its comments are resolved. */
+  resolved: boolean
+  /** It has a comment: a comment pin, a page comment, or a mark with replies. */
+  hasComment: boolean
+}
+
+/** The strip next to the scrollbar with one line per mark. 'comments': only marks with a comment. */
+export type ScrollMarks = boolean | 'comments'
+
+/** What the #scroll-mark slot receives: one line of the strip next to the scrollbar. */
+export interface ScrollMarkSlotProps {
+  /** The marks of this line, top first (several when they are close together). A click goes to the first. */
+  marks: MarkPosition[]
+  /** The first mark's colour. */
+  color: string | null
+  /** Every mark of the line is resolved (ours is grey then). */
+  resolved: boolean
+  /** The selected annotation is one of them. */
+  selected: boolean
+}
+
 /** What the #text-insert-menu slot receives (Select text tool, after a click between words). */
 export interface TextInsertMenuSlotProps {
   pageNumber: number
@@ -1188,6 +1227,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   pageComments?: boolean
   /** A badge with the number of comments on annotations that have some. Default true. */
   commentBadges?: boolean
+  /** A strip next to the scrollbar with one line per mark; a click goes there. Default true. 'comments': only marks with a comment. */
+  scrollMarks?: ScrollMarks
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1222,6 +1263,8 @@ export interface PdfAnnotatorViewerSlots {
   /** The buttons of the menu over text picked with the Select text tool (our box stays). */
   'text-selection-menu'?: SlotFn<TextSelectionMenuSlotProps>
   'text-insert-menu'?: SlotFn<TextInsertMenuSlotProps>
+  /** Your own look for one line of the strip next to the scrollbar (a click on it still goes there). */
+  'scroll-mark'?: SlotFn<ScrollMarkSlotProps>
 }
 
 /** What a template ref to <PdfAnnotatorViewer> exposes. */
@@ -1258,6 +1301,8 @@ export interface PdfPagesProps extends BlockProps {
   commentBadges?: boolean
   /** Default true: tools stay. false: after each drawing, back to Select with the new annotation selected. */
   keepTool?: boolean
+  /** A strip next to the scrollbar with one line per mark; a click goes there. Default false. 'comments': only marks with a comment. */
+  scrollMarks?: ScrollMarks
 }
 
 export interface PdfPagesSlots {
@@ -1271,6 +1316,8 @@ export interface PdfPagesSlots {
   /** The buttons of the menu over text picked with the Select text tool (our box stays). */
   'text-selection-menu'?: SlotFn<TextSelectionMenuSlotProps>
   'text-insert-menu'?: SlotFn<TextInsertMenuSlotProps>
+  /** Your own look for one line of the strip next to the scrollbar (scrollMarks). */
+  'scroll-mark'?: SlotFn<ScrollMarkSlotProps>
 }
 
 /** The pages: rendering, drawing, selecting, keys, loading / error / empty states. */
@@ -1320,6 +1367,8 @@ export interface MountPagesParts {
   textSelectionMenu?: MountPart<TextSelectionMenuSlotProps> | null
   /** The buttons after a click between two words (our box stays). */
   textInsertMenu?: MountPart<TextInsertMenuSlotProps> | null
+  /** Your own look for one line of the strip next to the scrollbar (scrollMarks). */
+  scrollMark?: MountPart<ScrollMarkSlotProps> | null
 }
 
 /** What update() can change. */
@@ -1336,6 +1385,8 @@ export interface MountPagesLook {
   commentBadges?: boolean
   /** Default true: tools stay. false: after each drawing, back to Select with the new annotation selected. */
   keepTool?: boolean
+  /** A strip next to the scrollbar with one line per mark; a click goes there. Default false. 'comments': only marks with a comment. */
+  scrollMarks?: ScrollMarks
   parts?: MountPagesParts
 }
 
@@ -1363,7 +1414,9 @@ export declare function mountPages(annotator: PdfAnnotator, options: MountPagesO
 export type RenderPageFit = 'page' | 'width' | number
 
 /** What update() can change. */
-export interface RenderPageLook extends MountPagesLook {
+/** One page has no scrollbar to mark: no scrollMarks, and no scrollMark part. */
+export interface RenderPageLook extends Omit<MountPagesLook, 'scrollMarks' | 'parts'> {
+  parts?: Omit<MountPagesParts, 'scrollMark'>
   /**
    * The page, starting at 1. Default 1. Outside the document: the nearest page, with a
    * warning. Not a number: a TypeError.
