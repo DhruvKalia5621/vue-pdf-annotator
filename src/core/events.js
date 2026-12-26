@@ -39,6 +39,8 @@
 //   find-change           { open, query, total,        Find in the PDF changed: the bar opened or closed, a
 //                           current, searching, result }  search started, counted more, ended, or another match
 //                                                      became the current one (`result`: a copy of it, or null)
+//   replay-change         { on, step, total,           a replay started or ended, showed another step, played,
+//                           playing, speed }           paused or changed speed (one event for each change)
 //
 // A reply change is also an annotation change: `annotation-updated` fires first,
 // then the reply event (the `annotation` in both is the result). Undo / redo of a
@@ -72,6 +74,7 @@ export const EVENTS = Object.freeze([
   'annotation-resolved',
   'annotation-reopened',
   'find-change',
+  'replay-change',
 ])
 
 /**

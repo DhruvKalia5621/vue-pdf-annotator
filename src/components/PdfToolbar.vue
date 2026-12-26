@@ -2,7 +2,10 @@
   src/components/PdfToolbar.vue
   BUILDING BLOCK: the control bar for an annotator instance: page navigation,
   zoom, page layout, undo / redo and annotation tools. A Find button too, while
-  a find bar is on screen (the viewer's, or a <PdfFindBar>) to open.
+  a find bar is on screen (the viewer's, or a <PdfFindBar>) to open, and a
+  Replay button right before it, while a replay bar is (the viewer's, or a
+  <PdfReplayBar>). During a replay the tools and undo / redo are off, and the
+  page arrows pause playing.
 
     <PdfToolbar :annotator="annotator" />
 
@@ -43,16 +46,23 @@ const layoutValue = computed(() => state.layoutMode)
 // The instance decides which tools are offered, and in which order (the `tools` option / setTools()).
 const tools = computed(() => state.tools.map((id) => TOOLS.find((tool) => tool.id === id)).filter(Boolean))
 const activeTool = computed(() => state.activeTool)
-const readOnly = computed(() => state.readOnly)
+// Read-only, or a replay is on: the tools that draw are off
+const readOnly = computed(() => internal.viewOnly.value)
+const replaying = computed(() => state.replay.on)
 // Everything is disabled while loading or without a document.
 const disabled = computed(() => state.isLoading || !internal.pdfDocument.value)
 
 /** Run an instance method as a USER action (meta.source === 'user'). */
 const asUser = (fn) => (...args) => internal.act('user', () => fn(...args))
+/** Going to another page yourself pauses a playing replay, like scrolling. */
+const moving = (fn) => (...args) => {
+  internal.userMovedDuringReplay()
+  return fn(...args)
+}
 const actions = {
-  prev: asUser(annotator.prevPage),
-  next: asUser(annotator.nextPage),
-  goToPage: asUser(annotator.goToPage),
+  prev: moving(asUser(annotator.prevPage)),
+  next: moving(asUser(annotator.nextPage)),
+  goToPage: moving(asUser(annotator.goToPage)),
   zoomIn: asUser(annotator.zoomIn),
   zoomOut: asUser(annotator.zoomOut),
   setZoom: asUser(annotator.setZoom),
@@ -62,12 +72,16 @@ const actions = {
   undo: () => internal.userUndo(),
   redo: () => internal.userRedo(),
 }
-const canUndo = computed(() => state.canUndo && !state.readOnly)
-const canRedo = computed(() => state.canRedo && !state.readOnly)
+const canUndo = computed(() => state.canUndo && !readOnly.value)
+const canRedo = computed(() => state.canRedo && !readOnly.value)
 
 // Find: the button opens (or closes) the find bar, so it shows only where there is one.
 const hasFindBar = internal.hasFindBar
 const toggleFind = () => (state.find.open ? internal.userCloseFind() : internal.userOpenFind())
+
+// Replay: the button starts (or ends) it, so it shows only where there is a replay bar.
+const hasReplayBar = internal.hasReplayBar
+const nothingToReplay = computed(() => !state.replay.total)
 
 // What the user is typing in the page box. Kept separate from the current
 // page, so half-typed text never changes the real page.
@@ -93,6 +107,7 @@ function isToolDisabled(tool) {
 /** Tooltip text that explains WHY a tool is disabled. */
 function toolTitle(tool) {
   if (!tool.available) return `${tool.label} (coming soon)`
+  if (replaying.value && tool.annotationType) return `${tool.label} (not during a replay)`
   if (readOnly.value && tool.annotationType) return `${tool.label} (viewer is read-only)`
   if (tool.id === activeTool.value && state.toolKept) return `${tool.label} (kept: Esc to stop)`
   return tool.id === 'select' ? tool.label : `${tool.label} (double-click to keep it)`
@@ -199,8 +214,21 @@ const keepTool = (tool) => tool.id !== 'select' && actions.setTool(tool.id, { ke
       </div>
     </div>
 
-    <!-- Right: Find, the page layout (one button with a list: see src/layouts.js), undo and redo -->
+    <!-- Right: Replay, Find, the page layout (one button with a list: see src/layouts.js), undo and redo -->
     <div class="pdfpv-toolbar__area pdfpv-toolbar__area--end">
+      <button
+        v-if="hasReplayBar"
+        type="button"
+        class="pdfpv-iconbtn pdfpv-toolbar__replay"
+        :title="nothingToReplay ? 'Nothing to replay yet' : replaying ? 'End the replay' : 'Replay the review'"
+        aria-label="Replay"
+        data-action="replay"
+        :aria-pressed="replaying"
+        :disabled="nothingToReplay && !replaying"
+        @click="internal.userToggleReplay()"
+      >
+        <PdfIcon name="history" />
+      </button>
       <button
         v-if="hasFindBar"
         type="button"

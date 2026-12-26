@@ -44,7 +44,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | Component | What it shows | Its own props and events |
 | --- | --- | --- |
 | `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool`, [`scroll-marks`](/guide/full-viewer#marks-on-the-scrollbar) (off by default) |
-| `<PdfToolbar>` | Pages, zoom, layout, undo and tools. A Find button while there is a `<PdfFindBar>` | |
+| `<PdfToolbar>` | Pages, zoom, layout, undo and tools. A Find button while there is a `<PdfFindBar>`, and a Replay button while there is a `<PdfReplayBar>` | |
 | `<PdfFindBar>` | Find in the PDF: the words, "2 of 9", the arrows and the options. See [Find in the PDF](/guide/full-viewer#find-in-the-pdf). | |
 | `<PdfStyleBar>` | Colours, widths and fonts | `colors`, `floating`, `follow-selection` |
 | `<PdfThumbnails>` | Small pictures of the pages | `width`, `@select` |
@@ -53,12 +53,15 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | `<PdfComments>` | The conversations: replies, resolve, a filter, the arrows to the next open comment, a People button and a Summary button. See [Comments and replies](/guide/comments). | `default-filter`, `page-comments`, `comment-arrows`, `summary`, `person-filter`, `@select` |
 | `<PdfReviewSummary>` | Every comment and text change in a window, to copy, print or save as CSV. See [The review summary](/guide/comments#the-review-summary). | `v-model:open`, `title`, `text-changes` |
 | `<PdfActivity>` | What happened in the review, day by day, with who and when. See [What happened, and when](/guide/comments#what-happened-and-when). | `@select` |
+| `<PdfReplayBar>` | The bar of a replay: who did what and when, Play, the steps, a slider with the days, the speed and Close. See [Replay a review](/guide/comments#replay-a-review). | |
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 
 `<PdfStyleBar>` is always there, with a short hint when there is nothing to style. With `floating` it is the small bar of the full viewer instead: it shows only while there is something to style. Put it in a box over your pages with `position: absolute`. With `:follow-selection="false"` it leaves the selected annotation alone and changes only what is drawn next. The full viewer turns it off while the selected annotation has a comment, as its menu changes it then.
 
 `<PdfFindBar>` shows only while Find is open: the toolbar's Find button, Ctrl+F in the pages, or `annotator.openFind()`. Put it where you like, for example between the toolbar and the pages. Without it, there is no Find button and Ctrl+F stays the browser's own.
+
+`<PdfReplayBar>` shows only while a replay is on: the toolbar's Replay button, or `annotator.startReplay()`. Put it where you like, for example under the pages. Without it, there is no Replay button. During a replay, `<PdfActivity>` is the story of the review.
 
 ::: tip Give them a height
 `<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>`, `<PdfComments>` and `<PdfActivity>` fill their box and scroll inside it. Give them, or the element around them, a height.

@@ -131,6 +131,8 @@ const slots = useSlots()
 const annotator = useAnnotator(props.annotator, '<PdfPages>')
 const internal = annotator[INTERNAL]
 const state = annotator.state
+/** Read-only, or a replay is on: the user can only look. */
+const viewOnly = internal.viewOnly
 
 // A protected PDF: what the password box (ours or #password-prompt) gets.
 const passwordProps = computed(() => ({
@@ -217,7 +219,7 @@ const noteDrafts = computed(() => {
 
 /** The Comment tool clicked an empty spot: a pin there, and the box for its note. */
 function startComment(pageNumber, point) {
-  if (state.readOnly) return
+  if (viewOnly.value) return
   internal.userSelect(null)
   const geometry = { x: point.x, y: point.y, width: 0, height: 0 }
   note.value = { mode: 'new', type: 'comment', parts: [{ type: 'comment', pageNumber, geometry }] }
@@ -250,7 +252,7 @@ function createParts(parts, text) {
 
 /** With text: create it now. Without: open the box and wait for what the user does. */
 function createOrAsk(type, parts, text) {
-  if (state.readOnly) return Promise.resolve([])
+  if (viewOnly.value) return Promise.resolve([])
   const clean = typeof text === 'string' ? text.trim() : ''
   if (clean) {
     focusPages()
@@ -373,7 +375,7 @@ watch(
   (gone) => gone && (note.value = null),
 )
 watch(
-  () => [state.readOnly, pdfDocument.value],
+  () => [viewOnly.value, pdfDocument.value],
   () => (note.value = null),
 )
 
@@ -418,7 +420,7 @@ const textSelection = shallowRef(null)
 /** The text layer picked some words. */
 function offerTextSelection(pages) {
   const usable = Array.isArray(pages) ? pages.filter((page) => page?.rects?.length) : []
-  if (!usable.length || state.readOnly) {
+  if (!usable.length || viewOnly.value) {
     textSelection.value = null
     return
   }
@@ -430,7 +432,7 @@ function offerTextSelection(pages) {
 /** The text layer: a click between words. */
 function offerInsertion(insertion) {
   // Your own menu for selected words, and none for this: your menu decides what is offered.
-  if (state.readOnly || (slots['text-selection-menu'] && !slots['text-insert-menu'])) return
+  if (viewOnly.value || (slots['text-selection-menu'] && !slots['text-insert-menu'])) return
   internal.userSelect(null)
   textSelection.value = { pages: [], text: '', insertion }
 }
@@ -450,7 +452,7 @@ function pickFoundWord(pageNumber, point) {
   if (!hit) return false
   internal.userPickFindResult(hit.index)
   const result = internal.findResults.value[hit.index]
-  if (result && !state.readOnly) {
+  if (result && !viewOnly.value) {
     offerTextSelection([{ pageNumber, rects: result.rects.map((rect) => ({ ...rect })), quote: result.text, rotation: result.rotation }])
   }
   return true
@@ -505,7 +507,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onTextSelectionOutside, true)
 })
 watch(
-  () => [state.activeTool, state.readOnly, pdfDocument.value],
+  () => [state.activeTool, viewOnly.value, pdfDocument.value],
   closeTextSelection,
 )
 
@@ -524,6 +526,8 @@ provide(ANNOTATIONS_KEY, {
   startComment,
   editNote,
   annotationsByPage: internal.annotationsByPage,
+  // During a replay: the mark of the step shown (PdfAnnotationLayer rings it)
+  replayMark: internal.replayMark,
   drawingType: internal.drawingType,
   selectedId: internal.selectedId,
   isLocked: annotator.isAnnotationLocked,
@@ -565,7 +569,8 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
 // preventDefault() on pointerdown, which stops the browser from moving focus
 // by itself, hence this. Focus already inside (a text being edited) is kept.
 const rootRef = ref(null)
-function onPointerDown() {
+function onPointerDown(event) {
+  if (event?.target?.classList?.contains('pdfpv-scroll')) internal.userMovedDuringReplay() // its scrollbar
   internal.useView(viewToken) // the selection menu shows in this view now (when it shows the annotation)
   const root = rootRef.value
   if (root && !root.contains(document.activeElement)) root.focus({ preventScroll: true })
@@ -639,7 +644,7 @@ const canShowMenu = computed(
     Boolean(placementInput.value) &&
     busyPages.size === 0 &&
     // Read-only: only your slots, and what has a text to read (a note, the new words).
-    (hasCustomMenu.value || !state.readOnly || NOTE_TYPES.includes(state.selectedAnnotation.type)),
+    (hasCustomMenu.value || !viewOnly.value || NOTE_TYPES.includes(state.selectedAnnotation.type)),
 )
 watch(canShowMenu, (possible) => internal.offerMenu(viewToken, possible), { immediate: true })
 /** It shows in ONE view: the one pressed in last, if it can; else the first that can. */
@@ -737,7 +742,7 @@ const menuProps = computed(() => {
   return {
     annotation: readonly(annotation),
     locked: annotator.isAnnotationLocked(annotation),
-    readOnly: state.readOnly,
+    readOnly: viewOnly.value,
     placement: menuPlacement.value?.placement ?? 'below',
     // Saving ends the preview (once saved, so the look never jumps back in between).
     update: (patch) => {
@@ -777,10 +782,13 @@ defineExpose({
   <div
     ref="rootRef"
     class="pdfpv-pages"
+    :class="{ 'is-replaying': state.replay.on }"
     v-bind="themeAttrs"
     tabindex="-1"
     @keydown="onKeydown"
     @pointerdown.capture="onPointerDown"
+    @wheel.passive="internal.userMovedDuringReplay()"
+    @touchmove.passive="internal.userMovedDuringReplay()"
   >
     <div v-if="state.passwordPrompt" class="pdfpv__status">
       <slot name="password-prompt" v-bind="passwordProps">

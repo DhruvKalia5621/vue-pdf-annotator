@@ -185,6 +185,47 @@ The **Activity** tab lists every step of the review, day by day, with its time:
 
 The tab is only there when `panel-tabs` has `'activity'`. It has no count.
 
+## Replay a review
+
+The **Replay** button in the toolbar, right before Find, plays the review back step by step: the pages show the marks as they were after each step.
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" :user="{ id: '7', name: 'Ana' }" />
+```
+
+A bar opens at the bottom of the pages, at step 1, paused.
+
+| On the bar | What it does |
+| --- | --- |
+| The top line | Who did what, what was said, and when: **Sam** drew an ellipse on page 4 “Could the four ways be a picture?” |
+| Play or Pause (Space) | About one step a second. It stops at the last step. |
+| ‹ and › (← and →) | The step before, the next step |
+| The slider | A tick for each step, and the names of the days under it. Drag it, or use its arrow keys. |
+| "6 of 19" | The step shown |
+| 1× | The speed: 1×, 2× or 4× |
+| × (Esc) | Back to now |
+
+| While it is on | What happens |
+| --- | --- |
+| The pages | Only the marks made by then, and only the replies written by then. A teal ring shows the newest mark. The strip next to the scrollbar shows the same marks. |
+| Following | The pages go to each new mark. Scrolling yourself pauses it. |
+| The right panel | The story of the review: the step shown in teal, later steps pale. A click on a step goes there. A closed panel opens for the replay, and closes again after. |
+| Looking only | Nothing can be drawn, selected, answered or undone. After the replay, the tool you had comes back. |
+| Your annotations | Nothing changes: no events about annotations, no undo steps, nothing new to save |
+| Nothing to replay | The button is greyed out: "Nothing to replay yet" |
+
+`:replay="false"` takes the button away. Your own bar, shown while a replay is on:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf">
+  <template #replay-bar="{ annotator, state }">
+    <button @click="annotator.playReplay()">Play</button>
+    {{ state.replay.step }} of {{ state.replay.total }}
+    <button @click="annotator.stopReplay()">Close</button>
+  </template>
+</PdfAnnotatorViewer>
+```
+
 ## What people can do
 
 | Where | What |
@@ -266,6 +307,19 @@ const steps = annotator.getActivity()               // what happened, oldest fir
 
 See [Headless: comments](/guide/headless-comments#the-review-summary) for the rows, and [the steps](/guide/headless-comments#what-happened-and-when).
 
+Replay the review from your code:
+
+```js
+await annotator.startReplay()             // step 1, paused
+await annotator.replayTo(6)               // step 6
+await annotator.playReplay({ speed: 2 })  // 1, 2 or 4
+annotator.pauseReplay()
+annotator.stopReplay()                    // back to now
+annotator.state.replay                    // { on, step, total, playing, speed }
+```
+
+See [Headless: comments](/guide/headless-comments#replay-a-review) for the rest.
+
 ## Save each reply on your server
 
 The `before-update` hook runs for replies too. `context.reply` tells you what is happening:
@@ -312,6 +366,14 @@ The Activity list is a building block too. It takes `@select`, after a step was 
 <PdfActivity style="height: 600px" />
 ```
 
+So is the replay bar. While it is on the screen, `<PdfToolbar>` has a **Replay** button. It shows only while a replay is on, and `<PdfActivity>` becomes the story of the review:
+
+```vue
+<PdfToolbar />
+<PdfPages style="height: 600px" />
+<PdfReplayBar />
+```
+
 Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead, and **N** is a plain key. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
 
 ## Good to know
@@ -331,3 +393,6 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).
 - The Activity list comes from the times the annotations keep: when a mark was made, when each reply was written, and when it was resolved. Moving a mark, changing its colour, editing words, reopening and deleting keep no time, so they are not in it. A reopened comment loses its resolve step.
 - Annotations saved without `createdAt` get the time they were loaded, so the Activity list shows them as made then.
+- A replay has the same steps as the Activity list. Each mark shows as it is now: a mark moved, recoloured or edited later shows like that from its first step. Deleted marks are not in it.
+- On a narrow viewer, where the side panels float over the pages, a replay does not open the right panel. A panel that is open ends above the bar, so the bar is never covered.
+- When your code changes the annotations during a replay, the steps are counted again. The step shown stays, if it is still there. `load()` ends the replay.

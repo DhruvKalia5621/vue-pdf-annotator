@@ -38,6 +38,7 @@
     #empty                                when no PDF is given
     #scroll-mark="{ marks, color, resolved, selected }"  one line of the strip next to the scrollbar
     #find-bar="{ annotator, state }"       your own find bar (shown while Find is open)
+    #replay-bar="{ annotator, state }"     your own replay bar (shown while a replay is on)
   `annotator` is the instance (same as the template ref's `instance`),
   `state` is annotator.state.
 
@@ -55,6 +56,7 @@ import PdfPages from './PdfPages.vue'
 import PdfAnnotationList from './PdfAnnotationList.vue'
 import PdfComments from './PdfComments.vue'
 import PdfActivity from './PdfActivity.vue'
+import PdfReplayBar from './PdfReplayBar.vue'
 import { createPdfAnnotator, INTERNAL } from '../core/createPdfAnnotator.js'
 import { provideAnnotator, THEME_ROOT_KEY, TOP_INSET_KEY } from '../core/context.js'
 import { EVENTS } from '../core/events.js'
@@ -144,6 +146,9 @@ const props = defineProps({
   // Find in the PDF: a Find button in the toolbar and Ctrl+F open a bar over the pages; the words
   // found are marked on the pages and on the strip. false: none (Ctrl+F stays the browser's).
   find: { type: Boolean, default: true },
+  // Replay the review: a Replay button in the toolbar (next to Find) plays the review back one
+  // step at a time, with a bar over the bottom of the pages. false: no button, no bar.
+  replay: { type: Boolean, default: true },
   // A box at the bottom of the Comments panel: "Comment on page 3…", a comment about the page
   // being read, with no place on it (type 'page-comment').
   pageComments: { type: Boolean, default: true },
@@ -240,6 +245,43 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => unregisterFindBar?.())
+
+// ----- Replay a review -----
+// The viewer has a replay bar (ours, or the #replay-bar slot): the toolbar shows Replay.
+let unregisterReplayBar = null
+watch(
+  () => props.replay,
+  (on) => {
+    if (on && !unregisterReplayBar) unregisterReplayBar = internal.registerReplayBar()
+    if (!on && unregisterReplayBar) {
+      unregisterReplayBar()
+      unregisterReplayBar = null
+      if (state.replay.on) internal.act('sync', () => instance.stopReplay())
+    }
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => unregisterReplayBar?.())
+
+// How much of the pages' bottom the replay bar takes, with a gap. On a narrow viewer the side
+// panels float over the pages (style.css, section 8): during a replay they end above the bar.
+const REPLAY_BAR_GAP = 10
+const replayBarRef = ref(null)
+const replayRoom = ref(0)
+let replayBarObserver = null
+function measureReplayBar(element) {
+  const main = element?.closest('.pdfpv__main')
+  replayRoom.value = element?.offsetHeight && main ? Math.ceil(main.getBoundingClientRect().bottom - element.getBoundingClientRect().top) + REPLAY_BAR_GAP : 0
+}
+watch(replayBarRef, (element) => {
+  replayBarObserver?.disconnect()
+  replayBarObserver = null
+  measureReplayBar(element)
+  if (!element || typeof ResizeObserver !== 'function') return
+  replayBarObserver = new ResizeObserver(() => measureReplayBar(element))
+  replayBarObserver.observe(element)
+})
+onBeforeUnmount(() => replayBarObserver?.disconnect())
 
 // ----- The review summary is named after the title -----
 watch(() => props.title, (title) => (internal.documentTitle.value = title), { immediate: true })
@@ -360,6 +402,23 @@ watch(panelTabs, (tabs) => {
   if (!tabs.includes(activeTab.value)) activeTab.value = tabs[0]
 })
 const tabLabels = { annotations: 'Annotations', comments: 'Comments', activity: 'Activity' }
+// During a replay the right panel is the story of the review (<PdfActivity> follows it), with
+// no tabs. A closed panel opens for it, and closes again after. Not on a narrow viewer, where
+// it would float over the pages: there the bar says who did what, and the pages stay in sight.
+const replaying = computed(() => state.replay.on)
+const rightPanelRef = ref(null)
+const panelFloats = () => Boolean(rightPanelRef.value) && getComputedStyle(rightPanelRef.value).position === 'absolute'
+let openedForReplay = false
+watch(replaying, (on) => {
+  if (slots['annotation-panel']) return
+  if (on) {
+    openedForReplay = !showAnnotations.value && !panelFloats()
+    if (openedForReplay) showAnnotations.value = true
+  } else {
+    if (openedForReplay) showAnnotations.value = false
+    openedForReplay = false
+  }
+})
 /**
  * One job each: our menu next to the selected annotation styles it, so the bar over the
  * pages is for what is drawn next. Except while the annotation has no comment yet (just
@@ -384,6 +443,7 @@ const panelName = computed(() => {
 const panelBadge = computed(() => (countedTab.value ? tabCounts.value[countedTab.value] : 0))
 // What screen readers call the panel: "Comments and activity"
 const panelLabel = computed(() => {
+  if (replaying.value) return 'Replay'
   const names = panelTabs.value.map((tab, i) => (i ? tabLabels[tab].toLowerCase() : tabLabels[tab]))
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
 })
@@ -443,7 +503,7 @@ defineExpose({
       <PdfToolbar />
     </slot>
 
-    <div class="pdfpv__main">
+    <div class="pdfpv__main" :style="replayRoom ? { '--pdfpv-replay-room': `${replayRoom}px` } : undefined">
       <!-- v-show keeps panels alive (scroll position, tab, loaded thumbnails) while hidden -->
       <div v-if="$slots.sidebar" v-show="showSidebar" class="pdfpv-slot-panel pdfpv-slot-panel--left">
         <slot name="sidebar" :annotator="instance" :state="state" />
@@ -453,7 +513,7 @@ defineExpose({
       <!-- The pages, with the style bar floating over their top edge -->
       <div class="pdfpv__center">
         <!-- Hidden while read-only: there is nothing the user could change. Ours shows only when there is something to style -->
-        <div v-if="showStyleBar && !state.readOnly" ref="floatBarRef" class="pdfpv__floatbar">
+        <div v-if="showStyleBar && !internal.viewOnly.value" ref="floatBarRef" class="pdfpv__floatbar">
           <slot name="style-bar" :annotator="instance" :state="state">
             <!-- One job each: while our menu next to the selected annotation styles it, this bar is
                  only for what is drawn next (see barFollowsSelection) -->
@@ -496,6 +556,12 @@ defineExpose({
           <template v-if="$slots['text-insert-menu']" #text-insert-menu="menu"><slot name="text-insert-menu" v-bind="menu" /></template>
           <template v-if="$slots['scroll-mark']" #scroll-mark="line"><slot name="scroll-mark" v-bind="line" /></template>
         </PdfPages>
+        <!-- Replay a review: at the bottom of the pages, while it is on -->
+        <div v-if="replay && state.replay.on" ref="replayBarRef" class="pdfpv__replaybar">
+          <slot name="replay-bar" :annotator="instance" :state="state">
+            <PdfReplayBar />
+          </slot>
+        </div>
       </div>
 
       <div v-if="$slots['annotation-panel']" v-show="showAnnotations" class="pdfpv-slot-panel pdfpv-slot-panel--right">
@@ -504,11 +570,12 @@ defineExpose({
       <aside
         v-else
         v-show="showAnnotations"
+        ref="rightPanelRef"
         class="pdfpv-rightpanel"
-        :class="{ 'has-tabs': panelTabs.length > 1 }"
+        :class="{ 'has-tabs': panelTabs.length > 1 && !replaying }"
         :aria-label="panelLabel"
       >
-        <div v-if="panelTabs.length > 1" class="pdfpv-tabs" role="tablist">
+        <div v-if="panelTabs.length > 1 && !replaying" class="pdfpv-tabs" role="tablist">
           <button
             v-for="tab in panelTabs"
             :key="tab"
@@ -524,7 +591,7 @@ defineExpose({
           </button>
         </div>
         <!-- v-show (not v-if): switching tabs keeps scroll positions and a half-typed reply -->
-        <PdfAnnotationList v-if="panelTabs.includes('annotations')" v-show="activeTab === 'annotations'">
+        <PdfAnnotationList v-if="panelTabs.includes('annotations')" v-show="activeTab === 'annotations' && !replaying">
           <template v-if="$slots['annotation-item']" #item="item"><slot name="annotation-item" v-bind="item" /></template>
           <template v-if="$slots['empty-annotations']" #empty="{ readOnly }">
             <slot name="empty-annotations" :read-only="readOnly" />
@@ -532,13 +599,13 @@ defineExpose({
         </PdfAnnotationList>
         <PdfComments
           v-if="panelTabs.includes('comments')"
-          v-show="activeTab === 'comments'"
+          v-show="activeTab === 'comments' && !replaying"
           :page-comments="pageComments"
           :comment-arrows="commentArrows"
           :summary="summary"
           :person-filter="personFilter"
         />
-        <PdfActivity v-if="panelTabs.includes('activity')" v-show="activeTab === 'activity'" />
+        <PdfActivity v-if="panelTabs.includes('activity') || replaying" v-show="activeTab === 'activity' || replaying" />
       </aside>
     </div>
   </div>

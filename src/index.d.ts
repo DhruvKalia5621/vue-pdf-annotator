@@ -547,6 +547,8 @@ export interface PdfAnnotatorEventMap {
   'annotation-reopened': { annotation: Annotation }
   /** Find in the PDF changed: opened or closed, a search started, counted more or ended, or another match is current. */
   'find-change': FindChange
+  /** A replay started or ended, showed another step, played or paused, or changed speed. Once per change. */
+  'replay-change': ReplayInfo
 }
 
 /** Payload of `find-change`. */
@@ -591,6 +593,25 @@ export interface FindOptions {
   /** Not inside a longer word: "page" is not found in "pages". Default false. */
   wholeWords?: boolean
 }
+
+/** How fast a replay plays: about one step a second at 1, two at 2, four at 4. */
+export type ReplaySpeed = 1 | 2 | 4
+
+/** state.replay, getState().replay and the `replay-change` payload: replay a review, step by step. */
+export interface ReplayInfo {
+  /** A replay is on: the pages show the annotations as they were after `step`. */
+  on: boolean
+  /** The step shown: 1 = the first step of getActivity(). 0 while off. */
+  step: number
+  /** How many steps there are (getActivity().length), also while off. */
+  total: number
+  playing: boolean
+  /** Kept for the next replay. Default 1. */
+  speed: ReplaySpeed
+}
+
+/** state.replay: replay a review. */
+export type ReplayState = Readonly<ReplayInfo>
 
 /** state.find: Find in the PDF. */
 export interface FindState {
@@ -818,6 +839,8 @@ export interface PdfAnnotatorState {
   readonly toolStyles: Readonly<{ [T in StyledAnnotationType]: Readonly<AppearanceMap[T]> }>
   /** Find in the PDF. */
   readonly find: FindState
+  /** Replay a review: on, the step shown, playing, the speed. */
+  readonly replay: ReplayState
   /** How many comments are open: annotations with a conversation that are not resolved. */
   readonly openComments: number
 }
@@ -1109,6 +1132,26 @@ export interface PdfAnnotator {
    * At the same time: page order. Copies; [] once destroyed.
    */
   getActivity(): ActivityStep[]
+
+  // ----- Replay a review -----
+  // The pages (and the strip next to the scrollbar) show the annotations as they were after a
+  // step of getActivity(), with a ring around that step's mark. It only shows: the annotations,
+  // undo and what is saved stay as they are, and no annotation events are sent. While it is on,
+  // the user can only look: no drawing, selecting, answering or undo (selectAnnotation() is
+  // refused too). Your code can still change the annotations; the steps are then counted again.
+  // load() and destroy() end it.
+  /** Start at step 1, paused; the pages go to its mark. false when there is nothing to replay. */
+  startReplay(): Promise<boolean>
+  /** Show step n (rounded, kept between 1 and the last); off: the replay starts there. Playing goes on from it. */
+  replayTo(step: number): Promise<boolean>
+  /** Play from the step shown (off: from step 1; at the last step: from step 1 again). It stops at the last step. */
+  playReplay(options?: { speed?: ReplaySpeed }): Promise<boolean>
+  /** true when it was playing. */
+  pauseReplay(): boolean
+  /** 1, 2 or 4; it does not start playing. false (and a warning) for any other speed. */
+  setReplaySpeed(speed: ReplaySpeed): boolean
+  /** Back to now: every annotation shows again; the tool you had comes back. true when it was on. */
+  stopReplay(): boolean
 
   // ----- Find in the PDF -----
   // The found words are marked on the pages (and on the strip next to the scrollbar);
@@ -1436,6 +1479,12 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   summary?: boolean
   /** A People button in the Comments panel (with 2 or more people): only the comments one person started. Default true. */
   personFilter?: boolean
+  /**
+   * A Replay button in the toolbar: the review played back step by step, with a bar at the
+   * bottom of the pages and the story in the side panel. Default true. false: none (and a
+   * replay that is on ends).
+   */
+  replay?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1474,6 +1523,8 @@ export interface PdfAnnotatorViewerSlots {
   'scroll-mark'?: SlotFn<ScrollMarkSlotProps>
   /** Your own find bar, shown while Find is open (the Find button, Ctrl+F, openFind()). */
   'find-bar'?: SlotFn<PanelSlotProps>
+  /** Your own replay bar, shown while a replay is on (at the bottom of the pages). */
+  'replay-bar'?: SlotFn<PanelSlotProps>
 }
 
 /** What a template ref to <PdfAnnotatorViewer> exposes. */
@@ -1775,12 +1826,19 @@ export interface PdfReviewSummaryProps extends BlockProps {
 export declare const PdfReviewSummary: ComponentType<PdfReviewSummaryProps, {}>
 
 export interface PdfActivityProps extends BlockProps {
-  /** After a step was clicked and its annotation selected. */
+  /** After a step was clicked and its annotation selected (not during a replay: a click goes to that step). */
   onSelect?: (annotation: Annotation | null) => void
 }
 
 /** What happened in the review, day by day: every mark made, reply and resolve, with who and when. A step goes to its mark. */
 export declare const PdfActivity: ComponentType<PdfActivityProps, {}>
+
+/**
+ * The bar of a replay: who did what and when, Play, the steps, a slider with the days, the
+ * speed and Close. It shows only while a replay is on; while it is on the screen, <PdfToolbar>
+ * has a Replay button.
+ */
+export declare const PdfReplayBar: ComponentType<BlockProps, {}>
 
 // ===========================================================================
 // Plugin

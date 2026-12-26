@@ -135,6 +135,7 @@ Every listener gets `(payload, meta)`. **`meta.source`** says who caused the cha
 | `annotation-resolved` | `{ annotation, resolved }` (`resolved` is `{ by, at }`) |
 | `annotation-reopened` | `{ annotation }` |
 | `find-change` | `{ open, query, total, current, searching, result }`: Find in the PDF changed. `result` is a copy of the current match, or `null`. See [Find in the PDF](#find-in-the-pdf). |
+| `replay-change` | `{ on, step, total, playing, speed }`, once per change: a replay started or ended, showed another step, played or paused, or changed speed. See [Replay a review](#replay-a-review). |
 
 Changes made by undo / redo carry **`meta.cause`**: `'undo'` or `'redo'` (it is absent otherwise).
 
@@ -325,6 +326,7 @@ annotator.on('error', async ({ code }) => {
 | `canUndo`, `canRedo` | Undo / redo would change something |
 | `toolStyles` | The look of **new** annotations, per type: `toolStyles.rectangle.strokeColor`... |
 | `find` | Find in the PDF: `{ open, query, matchCase, wholeWords, total, current, searching, hasText }`. See [Find in the PDF](#find-in-the-pdf). |
+| `replay` | Replay a review: `{ on, step, total, playing, speed }`. See [Replay a review](#replay-a-review). |
 | `openComments` | How many comments are open (annotations with a conversation, not resolved). See [The review summary](#the-review-summary). |
 
 ---
@@ -365,6 +367,7 @@ annotator.on('error', async ({ code }) => {
 | `nextOpenComment(options?)` · `previousOpenComment(options?)` | `Promise<Annotation \| null>`: selects the next / previous open comment in page order and brings it into view. `null` when none is open. `{ author: '8' }`: only the comments that person started. See [The review summary](#the-review-summary). |
 | `getReviewSummary({ format?, title?, textChanges? }?)` | Every comment and text change, by page, with the counts; with `format` (`'csv'`, `'text'`, `'html'`) a string. See [The review summary](#the-review-summary). |
 | `getActivity()` | Every step of the review, oldest first: each mark made, reply and resolve, as copies. See [The review summary](#the-review-summary). |
+| `startReplay()` · `replayTo(n)` · `playReplay({ speed? }?)` · `pauseReplay()` · `setReplaySpeed(speed)` · `stopReplay()` | The pages as they were after each step of `getActivity()`. See [Replay a review](#replay-a-review). |
 | `find(words, { matchCase?, wholeWords? }?)` | `Promise<FindResult[]>`: every match in the PDF, marked on the pages; the first from the page being read is brought into view. See [Find in the PDF](#find-in-the-pdf). |
 | `findNext()` · `findPrevious()` · `goToFindResult(index)` | `Promise<FindResult \| null>`: that match becomes the current one, brought into view. `null` without matches. |
 | `getFindResults()` · `clearFind()` | The matches (copies) · no search any more |
@@ -883,6 +886,25 @@ A mark's first reply is part of its `'made'` step when its author is the mark's 
 
 ---
 
+## Replay a review
+
+The pages (and the strip of every `<PdfPages>` of the instance) show the annotations as they were after a step of `getActivity()`: only those made by then, with the replies written by then, and `resolved: null` until its step. Each shows as it is now (its place, colour and words). `state.replay` is `{ on, step, total, playing, speed }`: `step` from `1` (`0` while off), `total` the number of steps (also while off), `speed` `1`, `2` or `4` (default `1`, kept for the next replay). `replay-change` sends the same, once per change.
+
+| Method | |
+| --- | --- |
+| `startReplay()` | Step 1, paused; the pages go to its mark. `Promise<boolean>`: `false` with nothing to replay; `true` when it is already on. |
+| `replayTo(n)` | Step `n`, rounded and kept between 1 and the last; starts the replay when it is off. Playing goes on from there. Not a number: a warning, nothing changes, `false`. |
+| `playReplay({ speed? }?)` | Plays from the step shown (off, or at the last step: from step 1), one step every 1000 ms ÷ speed, and stops at the last step. |
+| `pauseReplay()` | `true` when it was playing |
+| `setReplaySpeed(speed)` | `1`, `2` or `4`; it does not start playing. Another value: a warning, `false`. |
+| `stopReplay()` | Back to now; the tool from before comes back. `true` when it was on. |
+
+**While it is on**, the user can only look (as read-only): the tools, undo / redo, answering, resolving and selecting are off, and `selectAnnotation(id)` gives `false`. It starts with nothing selected and the Select tool. The pages go to each step's mark when it is not on screen; scrolling the pages (wheel, touch, scrollbar, the keys, the toolbar's page arrows) pauses playing. Nothing about the data changes: no `annotations-change`, `history-change` or v-model update, and `canUndo` stays. Your code may still change the annotations: the steps are counted again and the step shown stays (when it is gone, the same number); with nothing left, it ends. `load()` and `destroy()` end it.
+
+**In the interface.** While a replay bar is on screen (the full viewer's, its `#replay-bar` slot, or `<PdfReplayBar>`), the toolbar has a **Replay** button before Find (greyed out with nothing to replay). The bar shows only while a replay is on: who did what and when, Play / Pause, the step before and after, a slider with a tick for each step (at most 100) and the day names, "6 of 19", the speed (1× → 2× → 4×) and ×. Keys while it is on: Space plays or pauses (not on a button), ← and → step, Esc ends it. The pages ring the step's mark; its line on the strip stands out. `<PdfActivity>` becomes the story: titled Replay, the step shown marked and kept in view, later steps pale; a click goes to that step. The full viewer shows that panel without its tabs, opening it for the replay and closing it after (not on a narrow viewer, where the panels float over the pages; there an open panel ends above the bar). Prop `replay` (default `true`) takes it away.
+
+---
+
 ## Marks on the scrollbar
 
 A thin strip next to the scrollbar of the pages: one line per annotation, at its place in the whole PDF and in its main colour.
@@ -1116,13 +1138,14 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 | `<PdfPages>` | The pages: rendering, drawing, selecting, moving, text editing, text highlighting, Delete / Esc, the [selection menu](#the-selection-menu), and the loading / error / empty states. Props `selection-menu` (default `true`), `colors`, `comment-after-draw` (`true`, `false` or `'required'`; default `false`), `comment-badges` (default `true`), `keep-tool` (default `true`) and [`scroll-marks`](#marks-on-the-scrollbar) (default `false`). Slots: `#loading`, `#password-prompt`, `#error="{ message, passwordCancelled, retryPassword }"`, `#empty`, `#selection-menu`, `#selection-popover`, `#text-selection-menu`, `#text-insert-menu`, `#scroll-mark`. Exposes `scrollToPage(n)`. |
 | `<PdfThumbnails>` | Scrolling column of page previews (PDF only, no annotations). Click = go to page; the current page is highlighted and kept in view. Prop `width` (default 132). Event `select(pageNumber)`. With [`loadOnDemand`](#large-pdfs-load-on-demand), pages not opened yet show a placeholder (needs a `<PdfPages>` showing the same instance). |
 | `<PdfOutline>` | The document's table of contents. Click = go to page. Event `select(pageNumber)`. |
-| `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons; a Find button while a find bar is on screen. |
+| `<PdfToolbar>` | Page navigation, zoom, layout, undo / redo and tool buttons; a Find button while a find bar is on screen, and a Replay button while a replay bar is. |
 | `<PdfFindBar>` | The find bar: the words, "2 of 9", the arrows, Match case and Whole words. Shown only while Find is open, where you put it. While it is on screen, the toolbar has a Find button and Ctrl+F in the pages opens it. See [Find in the PDF](#find-in-the-pdf). |
 | `<PdfStyleBar>` | Colors, widths and fonts for the selected annotation, or for the next drawing. Prop `colors` (your palette). See [Styles](#styles-and-the-style-bar). |
 | `<PdfAnnotationList>` | All annotations by page: click to select and jump, trash button to delete. Event `select(annotation)`. |
 | `<PdfComments>` | The conversations: answer, change your own replies, resolve. Props `default-filter` (`'open'`, `'resolved'`, `'all'`), `page-comments` (default `false`), `comment-arrows`, `summary` and `person-filter` (default `true`, see [The review summary](#the-review-summary)). Event `select(annotation)`. Slot `#empty="{ filter, readOnly, person }"` (`person`: `{ id, name }` of who the People button shows, or `null`). |
 | `<PdfReviewSummary>` | The review summary in a window: `v-model:open`, props `title` and `text-changes` (default `true`). See [The review summary](#the-review-summary). |
-| `<PdfActivity>` | What happened, day by day (`getActivity()`): who made, answered or resolved what, on which page and when, with what was said (two lines at most). **You** for the current user. A click selects the annotation and scrolls to it; the steps of the selected annotation are marked. Event `select(annotation)`. The full viewer shows it with `'activity'` in `panel-tabs`. |
+| `<PdfActivity>` | What happened, day by day (`getActivity()`): who made, answered or resolved what, on which page and when, with what was said (two lines at most). **You** for the current user. A click selects the annotation and scrolls to it; the steps of the selected annotation are marked. Event `select(annotation)`. The full viewer shows it with `'activity'` in `panel-tabs`. During a replay it is the story of the review: a click goes to that step. |
+| `<PdfReplayBar>` | The bar of a replay, shown only while one is on, where you put it. While it is on screen, the toolbar has a Replay button. See [Replay a review](#replay-a-review). |
 
 **Giving them the instance.** Either pass it to each block (`<PdfPages :annotator="annotator" />`), or call `provideAnnotator(annotator)` once in a parent's `setup()` and leave the prop out. The prop wins when both exist. A block without an instance throws a clear error. The instance is read once, when the block is created.
 
@@ -1284,6 +1307,7 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#text-insert-menu` | the button after a click between words (Select text tool; our box stays) | `{ pageNumber, before, after, insert(text?), close() }` |
 | `#scroll-mark` | one line of the strip next to the scrollbar (a click still goes there) | `{ marks, color, resolved, selected }`, see [Marks on the scrollbar](#marks-on-the-scrollbar) |
 | `#find-bar` | the find bar, shown while Find is open (needs the `find` prop, default `true`) | `{ annotator, state }`, see [Find in the PDF](#find-in-the-pdf) |
+| `#replay-bar` | the replay bar, shown while a replay is on (needs the `replay` prop, default `true`) | `{ annotator, state }`, see [Replay a review](#replay-a-review) |
 
 - `annotator` is the instance and `state` is `annotator.state`, so your content can show anything and call any method.
 - `annotation` in `#annotation-item` is read-only. Use `select()` and `remove()`, or the instance's methods. `remove()` follows the same rules as the trash button (lock rules and before-hooks apply).

@@ -15,6 +15,8 @@
     3. EDIT    with the Select tool: click to select, drag to move, drag a
                handle to resize, double-click a text (or a comment, a
                replacement, an insertion) to edit it.
+    4. REPLAY  during a replay, a ring around the mark of the step shown
+               (measured around everything the mark draws: a pin, a tag).
 
   It gets the shared annotation state from the viewer (provide/inject), so
   PdfPage and PdfScrollView do not have to pass it down.
@@ -33,7 +35,7 @@
     Escape or pointercancel -> throw the preview away; nothing changes
 -->
 <script setup>
-import { ref, computed, inject, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from 'vue'
 import PdfAnnotationShape from './PdfAnnotationShape.vue'
 import PdfTextBox from './PdfTextBox.vue'
 import PdfCommentPin from './PdfCommentPin.vue'
@@ -234,6 +236,66 @@ const selection = computed(() => {
     handles: locked ? [] : HANDLES[mode],
   }
 })
+
+// ---------------------------------------------------------------------------
+// Replay: a ring around the mark of the step shown
+// ---------------------------------------------------------------------------
+
+/** The space between the ring and the mark, in screen pixels. */
+const RING_GAP_PX = 6
+
+/** During a replay, the id of the mark of the step shown, if it is on this page. */
+const replayId = computed(() => {
+  const id = context?.replayMark?.value ?? null
+  return id && findOnPage(id) ? id : null
+})
+
+/** Where the ring goes ({ left, top, width, height } in CSS), or null. */
+const ring = ref(null)
+
+/**
+ * A mark can draw more than its geometry (a pin has a fixed size, a
+ * replacement shows a tag), so the ring is measured around the mark's own
+ * elements once they are drawn. In percent of the page, plus the gap.
+ */
+async function placeRing() {
+  const id = replayId.value
+  if (!id) {
+    ring.value = null
+    return
+  }
+  await nextTick()
+  const root = rootRef.value
+  if (!root || replayId.value !== id) return
+  const page = root.getBoundingClientRect()
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const element of root.querySelectorAll('[data-annotation-id]')) {
+    if (element.getAttribute('data-annotation-id') !== id || element.classList.contains('pdfpv-replay-ring')) continue
+    const box = element.getBoundingClientRect()
+    if (!box.width && !box.height) continue
+    left = Math.min(left, box.left)
+    top = Math.min(top, box.top)
+    right = Math.max(right, box.right)
+    bottom = Math.max(bottom, box.bottom)
+  }
+  if (left === Infinity || !page.width || !page.height) {
+    ring.value = null
+    return
+  }
+  const across = (value) => ((value - page.left) / page.width) * 100
+  const down = (value) => ((value - page.top) / page.height) * 100
+  ring.value = {
+    left: `calc(${across(left)}% - ${RING_GAP_PX}px)`,
+    top: `calc(${down(top)}% - ${RING_GAP_PX}px)`,
+    width: `calc(${across(right) - across(left)}% + ${RING_GAP_PX * 2}px)`,
+    height: `calc(${down(bottom) - down(top)}% + ${RING_GAP_PX * 2}px)`,
+  }
+}
+// Again when the step, the zoom or the page's marks change.
+watch(() => [replayId.value, props.width, props.height, pageAnnotations.value], placeRing, { immediate: true })
 
 // ---------------------------------------------------------------------------
 // Drawing a NEW annotation
@@ -712,6 +774,9 @@ onBeforeUnmount(cancelInteraction)
       <PdfIcon :name="annotation.resolved ? 'check' : 'message'" :size="11" />
       <span>{{ badgeCount(annotation.replies.length) }}</span>
     </button>
+
+    <!-- Replay: the ring around the mark of the step shown (it is last, so the mark itself comes first) -->
+    <div v-if="ring" class="pdfpv-replay-ring" :data-annotation-id="replayId" :style="ring" aria-hidden="true" />
 
     <!-- Selection: an outline with handles, or (arrow) a handle on each end -->
     <div

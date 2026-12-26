@@ -68,7 +68,7 @@ const themeAttrs = useBlockTheme(props)
  * { mode: 'annotation' | 'tool', type, appearance, locked, id? } or null.
  */
 const target = computed(() => {
-  if (state.readOnly) return null
+  if (internal.viewOnly.value) return null // read-only, or a replay is on
   const selected = props.followSelection ? state.selectedAnnotation : null
   if (selected && PLACELESS_TYPES.includes(selected.type)) return null // a page comment has no look
   if (selected) {
@@ -336,7 +336,7 @@ function withCurrent(values, current) {
       </button>
     </template>
 
-    <span v-else-if="!state.readOnly" class="pdfpv-stylebar__hint">
+    <span v-else-if="!internal.viewOnly.value" class="pdfpv-stylebar__hint">
       {{ followSelection ? 'Select an annotation, or pick a drawing tool, to change how it looks.' : 'Pick a drawing tool to choose how it draws.' }}
     </span>
   </div>

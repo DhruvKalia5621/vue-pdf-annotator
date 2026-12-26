@@ -1,6 +1,7 @@
 // src/core/activity.js
 // ---------------------------------------------------------------------------
-// WHAT HAPPENED IN A REVIEW, IN TIME ORDER: the steps of the Activity list.
+// WHAT HAPPENED IN A REVIEW, IN TIME ORDER: the steps of the Activity list,
+// and the annotations as they were after a step (the replay).
 // They come from the times the annotations keep, so there are three kinds:
 //
 //   made     a mark was made           annotation.createdAt
@@ -79,6 +80,44 @@ export function activitySteps(annotations) {
     return byPlace(a.annotation, b.annotation) || a.index - b.index
   })
   return entries.map(({ step }, i) => ({ number: i + 1, ...step }))
+}
+
+/** What tells a step from the others, also when steps come in before it (its number changes). */
+export const stepKey = (step) => `${step.kind}:${step.annotationId}:${step.replyId ?? ''}`
+
+/**
+ * The annotations as they were after the first `count` steps: only those made by then, with the
+ * replies written by then, and `resolved` only once its step came. Everything else (place, look,
+ * words) is as it is now: moves and edits keep no time. A copy only where something is cut; the
+ * same objects otherwise, in the list's own order. The annotations themselves never change.
+ * @param {object[]} annotations The list the steps were made from.
+ * @param {object[]} steps activitySteps(annotations)
+ * @param {number} count
+ * @returns {object[]}
+ */
+export function listAt(annotations, steps, count) {
+  if (count >= steps.length) return annotations
+  const made = new Set()
+  const replies = new Map() // annotation id -> the ids of its replies written by then
+  const resolved = new Set()
+  const addReply = (annotationId, replyId) => {
+    if (!replies.has(annotationId)) replies.set(annotationId, new Set())
+    replies.get(annotationId).add(replyId)
+  }
+  for (const step of steps.slice(0, Math.max(0, count))) {
+    if (step.kind === 'made') made.add(step.annotationId)
+    if (step.kind === 'resolve') resolved.add(step.annotationId)
+    else if (step.replyId) addReply(step.annotationId, step.replyId)
+  }
+  return annotations
+    .filter((annotation) => made.has(annotation.id))
+    .map((annotation) => {
+      const written = replies.get(annotation.id)
+      const hasAll = annotation.replies.every((reply) => written?.has(reply.id))
+      const wasResolved = resolved.has(annotation.id)
+      if (hasAll && (wasResolved || !annotation.resolved)) return annotation
+      return { ...annotation, replies: annotation.replies.filter((reply) => written?.has(reply.id)), resolved: wasResolved ? annotation.resolved : null }
+    })
 }
 
 /** “Words”, on one line, cut after QUOTE_LENGTH characters. */

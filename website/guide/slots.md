@@ -55,6 +55,7 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 | `#toolbar` | The toolbar | `annotator`, `state` |
 | `#style-bar` | The style bar | `annotator`, `state` |
 | `#find-bar` | The find bar, while Find is open. See [Find in the PDF](/guide/full-viewer#find-in-the-pdf) | `annotator`, `state` |
+| `#replay-bar` | The replay bar, while a replay is on. See [Replay a review](/guide/comments#replay-a-review) | `annotator`, `state` |
 | `#sidebar` | The left panel | `annotator`, `state` |
 | `#annotation-panel` | The whole right panel | `annotator`, `state` |
 | `#annotation-item` | One row of the annotation list (needs its tab, see below) | `annotation`, `label`, `icon`, `snippet`, `comment`, `replyCount`, `selected`, `locked`, `select()`, `remove()` |

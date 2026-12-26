@@ -19,24 +19,30 @@ export const ANNOTATIONS_KEY = Symbol('pdfpv-annotations')
 /**
  * @param {unknown[]} [initial] - Annotations to start with (cleaned automatically).
  */
+/**
+ * Annotations grouped by page: Map { pageNumber -> [annotation, ...] }. Only what is drawn on
+ * the page: a page comment has no place on it.
+ * @param {object[]} list
+ */
+export function groupByPage(list) {
+  const map = new Map()
+  for (const annotation of list) {
+    if (PLACELESS_TYPES.includes(annotation.type)) continue
+    const onPage = map.get(annotation.pageNumber)
+    if (onPage) onPage.push(annotation)
+    else map.set(annotation.pageNumber, [annotation])
+  }
+  return map
+}
+
 export function useAnnotationStore(initial = []) {
   // shallowRef: we only track the array being REPLACED, not every field inside
   // every annotation (that would be wasted work).
   const annotations = shallowRef(sanitizeList(initial))
 
-  // Annotations grouped by page: Map { pageNumber -> [annotation, ...] }.
-  // Each page layer reads only its own entry instead of filtering the full list.
-  // Only what is drawn on the page: a page comment has no place on it.
-  const annotationsByPage = computed(() => {
-    const map = new Map()
-    for (const annotation of annotations.value) {
-      if (PLACELESS_TYPES.includes(annotation.type)) continue
-      const list = map.get(annotation.pageNumber)
-      if (list) list.push(annotation)
-      else map.set(annotation.pageNumber, [annotation])
-    }
-    return map
-  })
+  // Annotations grouped by page (see groupByPage): each page layer reads only its own entry
+  // instead of filtering the full list.
+  const annotationsByPage = computed(() => groupByPage(annotations.value))
 
   // ----- Selection (one annotation at a time) -----
   const selectedId = ref(null)

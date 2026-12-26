@@ -416,6 +416,28 @@ annotator.getActivity({ since: '2026-12-01' })
 const notAKind: import('vue-pdf-annotator').ActivityStepKind = 'moved'
 console.log(notAKind)
 
+// Replay a review: the pages as they were after each step
+annotator.startReplay().then((started: boolean) => console.log(started))
+annotator.replayTo(5)
+annotator.playReplay()
+annotator.playReplay({ speed: 4 })
+const paused: boolean = annotator.pauseReplay()
+const speedSet: boolean = annotator.setReplaySpeed(2)
+const ended: boolean = annotator.stopReplay()
+const replayNow: import('vue-pdf-annotator').ReplayState = annotator.state.replay
+const { on, step, total, playing, speed } = annotator.getState().replay
+const replaySpeed: import('vue-pdf-annotator').ReplaySpeed = speed
+annotator.on('replay-change', (info: import('vue-pdf-annotator').ReplayInfo) => console.log(info.on, info.step, info.total, info.playing, info.speed))
+console.log(paused, speedSet, ended, replayNow.step, on, step, total, playing, replaySpeed)
+// @ts-expect-error a step is a number
+annotator.replayTo('7')
+// @ts-expect-error the speeds are 1, 2 and 4
+annotator.setReplaySpeed(3)
+// @ts-expect-error the speeds are 1, 2 and 4
+annotator.playReplay({ speed: 'fast' })
+// @ts-expect-error the state is read-only
+annotator.state.replay.step = 3
+
 annotator.destroy()
 const destroyed: boolean = annotator.isDestroyed()
 

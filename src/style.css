@@ -158,6 +158,19 @@
   box-shadow: var(--pdfpv-shadow);
 }
 
+/* The replay bar: at the bottom of the pages, in the middle */
+.pdfpv__replaybar {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  z-index: 21; /* over the pages, under the strip's boxes and the menus */
+  width: min(560px, calc(100% - 48px));
+  transform: translateX(-50%);
+}
+.pdfpv__replaybar > .pdfpv-replaybar {
+  box-shadow: var(--pdfpv-shadow);
+}
+
 /* <PdfFindBar>: the words, the count, the arrows, and the options under them */
 .pdfpv-findbar {
   width: 330px;
@@ -1601,6 +1614,13 @@
   outline: 2px solid var(--pdfpv-accent);
   outline-offset: 2px;
 }
+/* During a replay: the line of the newest mark */
+.pdfpv-scrollmarks__mark.is-replay-now {
+  right: -1px;
+  left: -2px;
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--pdfpv-bg), 0 0 0 3.5px var(--pdfpv-accent);
+}
 /* #scroll-mark: your own look, in the middle of the line's place */
 .pdfpv-scrollmarks__mark.is-custom,
 .pdfpv-scrollmarks__mark.is-custom.is-selected {
@@ -1839,6 +1859,11 @@
     right: 0;
     width: min(296px, 85%);
   }
+  /* During a replay they end above its bar (the viewer measures the room it takes) */
+  .pdfpv__main > .pdfpv-sidebar,
+  .pdfpv__main > .pdfpv-rightpanel {
+    bottom: var(--pdfpv-replay-room, 0px);
+  }
   /* The blocks inside the right panel stay in it */
   .pdfpv-rightpanel > .pdfpv-annotations {
     position: static;
@@ -1907,6 +1932,20 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   transform: translateY(-100%);
   transition: box-shadow 0.12s;
+}
+/* During a replay: a teal ring around the mark of the step shown; the marks only show */
+.pdfpv-replay-ring {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  border: 2px solid var(--pdfpv-accent);
+  border-radius: 8px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--pdfpv-accent) 18%, transparent);
+  pointer-events: none;
+}
+.pdfpv-pages.is-replaying .pdfpv-annot-layer [data-annotation-id],
+.pdfpv-pages.is-replaying .pdfpv-comment-badge {
+  pointer-events: none;
 }
 .pdfpv-annot-layer.is-selecting .pdfpv-pin {
   cursor: move;
@@ -2532,6 +2571,17 @@
   background: var(--pdfpv-surface-2);
   box-shadow: inset 3px 0 0 var(--pdfpv-accent);
 }
+/* During a replay: the step shown in teal, the steps after it pale */
+.pdfpv-activity__step.is-now {
+  background: var(--pdfpv-accent-soft);
+  box-shadow: inset 3px 0 0 var(--pdfpv-accent);
+}
+.pdfpv-activity__step.is-later {
+  opacity: 0.42;
+}
+.pdfpv-activity__step.is-later:hover {
+  opacity: 0.75;
+}
 .pdfpv-activity__avatar {
   flex: none;
 }
@@ -2575,6 +2625,234 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* ----- The replay bar (PdfReplayBar): who did what, then Play, the steps and the slider ----- */
+.pdfpv-replaybar {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px 6px;
+  color: var(--pdfpv-text);
+  background: var(--pdfpv-surface);
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 10px;
+  font-family: var(--pdfpv-font);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.pdfpv-replaybar__say {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 2px 9px;
+  border-bottom: 1px solid var(--pdfpv-border-soft);
+}
+/* One line: the words first, what was said after them, cut with "…" when long */
+.pdfpv-replaybar__line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pdfpv-replaybar__words b {
+  font-weight: 600;
+}
+.pdfpv-replaybar__said {
+  margin-left: 6px;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-replaybar__when {
+  flex: none;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdfpv-replaybar__controls {
+  display: flex;
+  gap: 2px;
+  align-items: flex-start;
+  padding-top: 8px;
+}
+.pdfpv-replaybar__controls > button {
+  margin-top: 2px;
+}
+.pdfpv-replaybar .pdfpv-iconbtn {
+  width: 30px;
+  height: 30px;
+}
+.pdfpv-replaybar__play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 1px 4px 0 0;
+  padding: 0;
+  color: var(--pdfpv-accent-contrast);
+  background: var(--pdfpv-accent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.pdfpv-replaybar__play:hover {
+  filter: brightness(1.08);
+}
+.pdfpv-replaybar__play .pdfpv-icon path {
+  fill: currentColor;
+}
+.pdfpv-replaybar__play.is-playing .pdfpv-icon path {
+  fill: none;
+  stroke-width: 3;
+}
+/* The slider: a line with a tick for each step (the past in teal), and the days under it */
+.pdfpv-replaybar__track {
+  position: relative;
+  flex: 1;
+  min-width: 100px;
+  height: 34px;
+  margin: 0 8px;
+}
+.pdfpv-replaybar__rail {
+  position: absolute;
+  top: 15px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: var(--pdfpv-surface-2);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--pdfpv-border-soft);
+}
+.pdfpv-replaybar__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px; /* where the first step is */
+  background: var(--pdfpv-accent);
+  border-radius: 2px;
+}
+.pdfpv-replaybar__tick {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  background: var(--pdfpv-border);
+  border-radius: 1px;
+}
+.pdfpv-replaybar__tick.is-past {
+  background: var(--pdfpv-accent);
+}
+/* Where a new day starts */
+.pdfpv-replaybar__daycut {
+  position: absolute;
+  top: -11px;
+  width: 1px;
+  height: 11px;
+  background: var(--pdfpv-border);
+}
+.pdfpv-replaybar__slider {
+  position: absolute;
+  top: 7px;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.pdfpv-replaybar__slider::-webkit-slider-runnable-track {
+  height: 20px;
+  background: transparent;
+}
+.pdfpv-replaybar__slider::-moz-range-track {
+  height: 20px;
+  background: transparent;
+}
+.pdfpv-replaybar__slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  background: var(--pdfpv-surface);
+  border: 3px solid var(--pdfpv-accent);
+  border-radius: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.pdfpv-replaybar__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  background: var(--pdfpv-surface);
+  border: 3px solid var(--pdfpv-accent);
+  border-radius: 50%;
+}
+.pdfpv .pdfpv-replaybar__slider:focus-visible,
+.pdfpv-root .pdfpv-replaybar__slider:focus-visible {
+  outline: none; /* the thumb shows the focus */
+}
+.pdfpv-replaybar__slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--pdfpv-accent-soft);
+}
+.pdfpv-replaybar__slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--pdfpv-accent-soft);
+}
+.pdfpv-replaybar__days {
+  position: absolute;
+  top: 23px;
+  right: 0;
+  left: 0;
+  height: 13px;
+}
+.pdfpv-replaybar__day {
+  position: absolute;
+  top: 0;
+  color: var(--pdfpv-muted);
+  font-size: 10.5px;
+  line-height: 13px;
+  white-space: nowrap;
+  transform: translateX(-7px); /* starts at its step */
+}
+.pdfpv-replaybar__day.is-end {
+  transform: translateX(calc(-100% + 7px)); /* near the end: it ends at its step, so it stays inside */
+}
+.pdfpv-replaybar__count {
+  flex: none;
+  margin: 9px 6px 0 2px;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pdfpv-replaybar__speed {
+  flex: none;
+  min-width: 34px;
+  height: 24px;
+  margin: 5px 4px 0 0;
+  padding: 0 6px;
+  color: var(--pdfpv-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pdfpv-replaybar__speed:hover {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-replaybar .pdfpv-replaybar__controls > .pdfpv-iconbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* ----- The review summary (PdfReviewSummary): a window over the page ----- */

@@ -16,6 +16,7 @@ import {
   PdfComments,
   PdfReviewSummary,
   PdfActivity,
+  PdfReplayBar,
   createPdfAnnotator,
   provideAnnotator,
   type Annotation,
@@ -131,6 +132,16 @@ async function useRef() {
   <PdfActivity :annotator="annotator" />
   <!-- @vue-expect-error the Activity list has no filter -->
   <PdfActivity default-filter="open" />
+  <PdfReplayBar />
+  <PdfReplayBar :annotator="annotator" theme="dark" />
+  <PdfAnnotatorViewer :replay="false" @replay-change="(info) => console.log(info.step, info.total, info.playing)" />
+  <PdfAnnotatorViewer>
+    <template #replay-bar="{ annotator: p, state }">
+      <button @click="p.playReplay()">{{ state.replay.step }} of {{ state.replay.total }}</button>
+    </template>
+  </PdfAnnotatorViewer>
+  <!-- @vue-expect-error replay is true or false -->
+  <PdfAnnotatorViewer replay="yes" />
   <PdfStyleBar :colors="['#e11d48', '#2563eb']" />
   <PdfAnnotatorViewer :show-style-bar="false" :colors="['red']" :tool-styles="{ text: { fontSize: 20 } }">
     <template #style-bar="{ annotator: p }"><button @click="p.setToolStyle('rectangle', null)">reset</button></template>

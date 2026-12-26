@@ -70,6 +70,7 @@ import 'vue-pdf-annotator/style.css'
 | `comment-arrows` | `true` | Two arrows in the Comments panel, and N / Shift + N, to go to the next or previous open comment. See [Go through the open comments](/guide/comments#go-through-the-open-comments). |
 | `summary` | `true` | A Summary button in the Comments panel: every comment, to copy, print or save as CSV. See [The review summary](/guide/comments#the-review-summary). |
 | `person-filter` | `true` | A People button in the Comments panel: only the comments one person started. See [Show one person's comments](/guide/comments#show-one-persons-comments). |
+| `replay` | `true` | A Replay button in the toolbar: the review played back step by step. See [Replay a review](/guide/comments#replay-a-review). |
 
 **The look**
 
@@ -247,5 +248,8 @@ After one drawing, the viewer goes back to Select, with the new annotation selec
 | Ctrl + Y or Ctrl + Shift + Z | Redo |
 | N | The next open comment (not while typing) |
 | Shift + N | The previous open comment |
+| Space | During a replay: play or pause |
+| ← and → | During a replay: the step before, the next step |
+| Esc | During a replay: back to now |
 
 Want to replace only one part? Go on to [Viewer + slots](/guide/slots).

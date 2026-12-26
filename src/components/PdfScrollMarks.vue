@@ -15,6 +15,10 @@
   While a Comments panel shows one person's comments (its People button), the
   lines of everyone else's marks fade.
 
+  During a replay, the strip shows only the marks of the step shown, and the
+  line of that step's mark stands out (is-replay-now). A click goes there and
+  pauses the replay.
+
   It is for the mouse: hidden from screen readers and out of the Tab order. The
   comments panel and the annotations list do the same job for the keyboard
   (and the find bar's arrows for the found words).
@@ -115,7 +119,7 @@ function observe(area) {
 watch(() => props.view?.getScrollElement?.() ?? null, observe, { immediate: true, flush: 'post' })
 // What the places depend on besides the DOM.
 watch(
-  () => [state.annotations, props.only, state.isPaged, state.columns, state.totalPages, state.scale, state.toolStyles.comment?.fillColor, internal.findResults.value, isFinding.value],
+  () => [internal.shownAnnotations.value, props.only, state.isPaged, state.columns, state.totalPages, state.scale, state.toolStyles.comment?.fillColor, internal.findResults.value, isFinding.value],
   schedule,
   { flush: 'post' },
 )
@@ -153,6 +157,7 @@ const lines = computed(() => {
       color: marks[0].color,
       resolved: marks.every((mark) => mark.resolved),
       selected: ids.includes(state.selectedId),
+      now: ids.includes(internal.replayMark.value),
     }
   })
 })
@@ -263,7 +268,7 @@ watch([lines, foundLines], ([now, nowFound]) => {
       type="button"
       tabindex="-1"
       class="pdfpv-scrollmarks__mark"
-      :class="{ 'is-group': line.marks.length > 1, 'is-resolved': line.resolved, 'is-selected': line.selected, 'is-other': isOther(line), 'is-custom': Boolean(slots.mark) }"
+      :class="{ 'is-group': line.marks.length > 1, 'is-resolved': line.resolved, 'is-selected': line.selected, 'is-replay-now': line.now, 'is-other': isOther(line), 'is-custom': Boolean(slots.mark) }"
       :data-ids="line.ids.join(' ')"
       :style="{ top: `${line.y}px`, '--pdfpv-mark-color': line.color ?? undefined }"
       @click="go(line)"

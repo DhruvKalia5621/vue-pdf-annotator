@@ -186,6 +186,44 @@ for (const step of annotator.getActivity()) {
 
 Each step is a copy. `<PdfActivity>` shows the same list, day by day.
 
+## Replay a review
+
+The pages show the annotations as they were after a step of `getActivity()`:
+
+```js
+await annotator.startReplay()   // step 1, paused
+annotator.state.replay          // { on: true, step: 1, total: 15, playing: false, speed: 1 }
+await annotator.playReplay()    // one step about every second, to the last
+```
+
+| Method | What it does |
+| --- | --- |
+| `startReplay()` | Starts at step 1, paused, and the pages go to its mark. `false` when there is nothing to replay. |
+| `replayTo(n)` | Shows step `n`, rounded and kept between 1 and the last. Starts the replay when it is off. |
+| `playReplay({ speed })` | Plays from the step shown, and stops at the last step. From step 1 when it is off or at the end. |
+| `pauseReplay()` | Pauses. `true` when it was playing. |
+| `setReplaySpeed(speed)` | `1`, `2` or `4`. It does not start playing. The speed stays for the next replay. |
+| `stopReplay()` | Back to now. `true` when it was on. |
+
+| `state.replay` | Meaning |
+| --- | --- |
+| `on` | A replay is on |
+| `step` | The step shown: `1` is the first step of `getActivity()`. `0` while off. |
+| `total` | How many steps there are, also while off |
+| `playing` | It is playing |
+| `speed` | `1`, `2` or `4`. Default `1`. |
+
+The `replay-change` event sends the same object, once per change.
+
+| While a replay is on | |
+| --- | --- |
+| The pages and the strip | Only the marks made by then, with the replies written by then. `resolved` is `null` until its step. |
+| The user | Can only look: no drawing, selecting, answering or undo. `selectAnnotation(id)` gives `false`. |
+| Your code | May still change the annotations. The steps are counted again, and the step shown stays if it is still there. |
+| The data | Nothing changes: no `annotations-change` or `history-change`, and `canUndo` stays as it was |
+
+The interface for it is `<PdfReplayBar>`, a [building block](/guide/building-blocks): it shows only while a replay is on.
+
 ## Good to know
 
 - The box saves nothing when the note is empty. From your code an empty note is allowed, so check it yourself.
@@ -197,3 +235,6 @@ Each step is a copy. `<PdfActivity>` shows the same list, day by day.
 - The CSV starts with a BOM and uses Windows line ends, so Excel opens it with the right letters. A cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so it is never run as a formula.
 - Dates in the CSV and the text are in the reader's own time zone: "2026-12-22 10:04".
 - `getActivity()` comes from the times the annotations keep. Moving a mark, changing its colour, editing words, reopening and deleting keep no time, so they are no steps. A reopened comment loses its resolve step.
+- A replay shows each mark as it is now, from its first step: in its new place, colour and words.
+- A wrong speed or step does nothing but warn in the console: `setReplaySpeed(): speed must be 1, 2 or 4, but got 3. It stays 1.`
+- `load()` and `destroy()` end a replay. When your code removes every annotation, it ends too.

@@ -70,6 +70,8 @@ const commentArrows = ref(true)
 const summary = ref(true)
 // The People button in the Comments panel: only the comments one person started.
 const personFilter = ref(true)
+// The Replay button in the toolbar: the review played back step by step.
+const replay = ref(true)
 
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
@@ -209,6 +211,7 @@ const toggles = [
 	{ label: 'People filter', hint: "The person-filter prop: the People button in the Comments panel (one person's comments)", on: () => personFilter.value, flip: () => (personFilter.value = !personFilter.value) },
 	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: () => listTab.value, flip: () => (listTab.value = !listTab.value) },
 	{ label: 'Activity tab', hint: "panel-tabs: ['comments', 'activity']: every step of the review by day", on: () => activityTab.value, flip: () => (activityTab.value = !activityTab.value) },
+	{ label: 'Replay', hint: 'The replay prop: the Replay button in the toolbar (the review, step by step)', on: () => replay.value, flip: () => (replay.value = !replay.value) },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
 const hookToggles = [
@@ -312,7 +315,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<div class="demo__viewer">
 				<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
 					:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
-					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" :comment-arrows="commentArrows" :summary="summary" :person-filter="personFilter" title="Sample Proof">
+					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" :comment-arrows="commentArrows" :summary="summary" :person-filter="personFilter" :replay="replay" title="Sample Proof">
 					<!-- The developer's own buttons in the header -->
 					<template #header-actions>
 						<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>

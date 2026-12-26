@@ -252,7 +252,7 @@ const markOf = (annotation) => annotation.appearance?.[MAIN_COLOR_KEY[annotation
 const canEditPage = (annotation) => internal.canEditPageComment(annotation)
 /** Its text is being changed (the editing marker uses replyId null). */
 const isEditingPage = (annotation) => editing.value?.annotationId === annotation.id && editing.value?.replyId === null
-const showPageBox = computed(() => props.pageComments && !readOnly.value && state.totalPages > 0)
+const showPageBox = computed(() => props.pageComments && !internal.viewOnly.value && state.totalPages > 0) // not during a replay either
 const pagePlaceholder = computed(() => `Comment on page ${state.currentPage}…`)
 
 /** Post a page comment about the page being read, then show its card. */

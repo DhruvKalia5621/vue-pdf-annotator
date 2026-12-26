@@ -12,16 +12,19 @@
   annotations keep (src/core/activity.js): moving a mark, changing its colour,
   editing words, reopening and deleting keep no time, so they are not in it.
   The full viewer shows it as a tab: panel-tabs ['comments', 'activity'].
+  During a replay it is the story of the review: titled "Replay", the step
+  shown is marked and kept in view, later steps are pale, and a click goes to
+  that step (nothing is selected).
   Props:   annotator, theme
-  Event:   select(annotation), after it was selected
+  Event:   select(annotation), after it was selected (not during a replay)
 -->
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
 import PdfAvatar from './PdfAvatar.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
-import { stepWords } from '../core/activity.js'
+import { stepKey, stepWords } from '../core/activity.js'
 
 const props = defineProps({
   annotator: { type: Object, default: null },
@@ -58,27 +61,48 @@ const days = computed(() => {
     groups.at(-1).steps.push({
       ...step,
       ...stepWords(step, byId.get(step.annotationId), userId),
-      // Stays the same when steps come in before it (the number would change)
-      key: `${step.kind}:${step.annotationId}:${step.replyId ?? ''}`,
+      key: stepKey(step), // the number changes when steps come in before it
     })
   }
   return groups
 })
 
-/** A step was clicked: select its annotation and bring it into view. */
+/** A step was clicked: select its annotation and bring it into view. During a replay: show that step. */
 function go(step) {
+  if (replaying.value) {
+    internal.userReplayTo(step.number)
+    return
+  }
   internal.act('user', () => annotator.scrollToAnnotation(step.annotationId))
   emit('select', annotator.getAnnotation(step.annotationId))
 }
+
+// ----- During a replay -----
+const replaying = computed(() => state.replay.on)
+const shownStep = computed(() => (replaying.value ? state.replay.step : 0))
+const bodyRef = ref(null)
+/** The step shown stays in view in the list (only the list scrolls, never the page around it). */
+function keepShownInView() {
+  const body = bodyRef.value
+  const now = body?.querySelector('.pdfpv-activity__step.is-now')
+  if (!now) return
+  const room = body.getBoundingClientRect()
+  const box = now.getBoundingClientRect()
+  const margin = 24
+  if (box.top < room.top + margin) body.scrollTop -= room.top + margin - box.top
+  else if (box.bottom > room.bottom - margin) body.scrollTop += box.bottom - (room.bottom - margin)
+}
+watch(shownStep, () => nextTick(keepShownInView), { flush: 'post' })
+onMounted(() => nextTick(keepShownInView))
 </script>
 
 <template>
-  <aside class="pdfpv-annotations pdfpv-activity" v-bind="themeAttrs" aria-label="Activity">
+  <aside class="pdfpv-annotations pdfpv-activity" :class="{ 'is-replay': replaying }" v-bind="themeAttrs" :aria-label="replaying ? 'Replay' : 'Activity'">
     <div class="pdfpv-annotations__header">
-      <h3 class="pdfpv-annotations__title">Activity</h3>
+      <h3 class="pdfpv-annotations__title">{{ replaying ? 'Replay' : 'Activity' }}</h3>
     </div>
 
-    <div class="pdfpv-annotations__body">
+    <div ref="bodyRef" class="pdfpv-annotations__body">
       <div v-if="!days.length" class="pdfpv-empty">
         <span class="pdfpv-empty__badge"><PdfIcon name="history" :size="22" /></span>
         <p class="pdfpv-empty__title">Nothing has happened yet</p>
@@ -92,7 +116,8 @@ function go(step) {
             <button
               type="button"
               class="pdfpv-activity__step"
-              :class="{ 'is-selected': step.annotationId === state.selectedId }"
+              :class="replaying ? { 'is-now': step.number === shownStep, 'is-later': step.number > shownStep } : { 'is-selected': step.annotationId === state.selectedId }"
+              :aria-current="step.number === shownStep ? 'step' : undefined"
               :data-step="step.number"
               :data-annotation-id="step.annotationId"
               :data-kind="step.kind"

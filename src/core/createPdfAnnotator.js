@@ -30,7 +30,7 @@ import { usePageBaseSize } from '../composables/usePageBaseSize.js'
 import { useLayoutMode } from '../composables/useLayoutMode.js'
 import { usePagination } from '../composables/usePagination.js'
 import { useZoom } from '../composables/useZoom.js'
-import { useAnnotationStore } from '../annotations/annotationStore.js'
+import { groupByPage, useAnnotationStore } from '../annotations/annotationStore.js'
 import { ANNOTATION_TYPES, PLACELESS_TYPES, buildReply, cloneAnnotation, createAnnotation, defaultAppearance, isAnnotationLocked, isConversation, patchAnnotation, resolveAppearance, sanitizeList } from '../annotations/annotationModel.js'
 import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
 import { clamp } from '../utils/clamp.js'
@@ -43,7 +43,7 @@ import { PdfAnnotatorError } from './errors.js'
 import { createThumbnailService } from './thumbnails.js'
 import { createFindService } from './find.js'
 import { byPlace, personKey, reviewSummary, starterOf, stepOpenComment, summaryToCsv, summaryToHtml, summaryToText, titleFromSrc } from './review.js'
-import { activitySteps } from './activity.js'
+import { activitySteps, listAt, stepKey } from './activity.js'
 import { normalizeSource } from '../pdf/pdfSource.js'
 import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
 import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
@@ -167,6 +167,14 @@ export function createPdfAnnotator(options = {}) {
     let currentPassword = typeof password === 'string' ? password : ''
     const currentUser = shallowRef(isPlainObject(user) ? user : null)
     const isReadOnly = shallowRef(Boolean(readOnly))
+    // Replay a review (see "REPLAY" below). While it is on, the pages show the annotations as
+    // they were after a step, and the user can only look: viewOnly, whatever readOnly says.
+    const replayOn = shallowRef(false)
+    const replayStep = shallowRef(0)
+    const replayPlaying = shallowRef(false)
+    const replaySpeed = shallowRef(1)
+    /** The user may not change anything: a read-only instance, or a replay is on. */
+    const viewOnly = computed(() => isReadOnly.value || replayOn.value)
     // The person chosen with a Comments panel's People button (their id, or '' for comments with no
     // author id), or null for everyone: the arrows and N go through that person's comments, and the
     // strips fade the others. Another PDF starts with everyone.
@@ -216,8 +224,8 @@ export function createPdfAnnotator(options = {}) {
     const historyLimit = Number.isInteger(historyOption?.limit) && historyOption.limit > 0 ? historyOption.limit : DEFAULT_HISTORY_LIMIT
     const history = createHistory({ limit: historyLimit })
 
-    /** The annotation type being drawn, or null. Always null in a read-only instance. */
-    const effectiveDrawingType = computed(() => (isReadOnly.value ? null : store.drawingType.value))
+    /** The annotation type being drawn, or null. Always null in a read-only instance and during a replay. */
+    const effectiveDrawingType = computed(() => (viewOnly.value ? null : store.drawingType.value))
 
     /** true once a document is open AND its page size is known (the view can render). */
     const isReady = computed(() => Boolean(doc.pdfDocument.value) && isSizeReady.value)
@@ -365,6 +373,7 @@ export function createPdfAnnotator(options = {}) {
       pendingList = list
       forgetHistory() // a new document: the old steps no longer make sense
       commentAuthor.value = null // and everyone's comments again
+      stopReplay() // and no replay of the old one
       currentPassword = typeof password === 'string' ? password : ''
       const prepared = prepare(input)
       return list && prepared.kind === 'none' ? closeWithList(prepared) : openSource(prepared)
@@ -493,7 +502,7 @@ export function createPdfAnnotator(options = {}) {
      */
     function setTool(toolId, options = {}) {
       const tool = TOOLS.find((item) => item.id === toolId)
-      if (isReadOnly.value && tool?.annotationType) return false
+      if (viewOnly.value && tool?.annotationType) return false
       if (!offeredTools.value.includes(toolId)) return false // left out with `tools`
       if (!store.setTool(toolId)) return false
       toolKept.value = options?.keep === true && toolId !== 'select'
@@ -561,7 +570,7 @@ export function createPdfAnnotator(options = {}) {
      */
     function isLocked(idOrAnnotation) {
       const annotation = typeof idOrAnnotation === 'string' ? findAnnotation(idOrAnnotation) : idOrAnnotation
-      return isAnnotationLocked(annotation, isReadOnly.value)
+      return isAnnotationLocked(annotation, viewOnly.value)
     }
 
     // ----- Before-hooks (src/core/hooks.js) -----
@@ -868,7 +877,7 @@ export function createPdfAnnotator(options = {}) {
       if (!total) return []
       const place = placeInPdf(inView)
       const list = []
-      for (const annotation of store.annotations.value) {
+      for (const annotation of shownAnnotations.value) {
         const hasComment = isConversation(annotation)
         if (only === 'comments' && !hasComment) continue
         const pageNumber = clamp(Math.round(annotation.pageNumber) || 1, 1, total)
@@ -1040,7 +1049,7 @@ export function createPdfAnnotator(options = {}) {
     async function scrollToAnnotation(id, options = {}, inView = view) {
       const annotation = findAnnotation(id)
       if (!annotation) return false
-      if (options?.select !== false) store.selectAnnotation(id)
+      if (options?.select !== false && !replayOn.value) store.selectAnnotation(id) // nothing is selected during a replay
       return revealPlace(() => findAnnotation(id), inView)
     }
 
@@ -1393,6 +1402,196 @@ export function createPdfAnnotator(options = {}) {
     }
 
     // ===================================================================
+    // REPLAY A REVIEW: the pages show the annotations as they were after a step (listAt() in
+    // activity.js). The data never changes: no events about annotations, no undo steps, the
+    // v-model stays. While it is on, the user can only look (viewOnly): no drawing, selecting,
+    // answering or undo. Your code can still change the data; the steps are then rebuilt.
+    // ===================================================================
+
+    /** How long a step stays at 1× (ms); 2× and 4× are faster. */
+    const REPLAY_STEP_TIME = 1000
+    const REPLAY_SPEEDS = [1, 2, 4]
+    const replayTotal = computed(() => activity.value.length)
+    /** What the pages show: the annotations as they were after the step, or all of them. */
+    const shownAnnotations = computed(() => (replayOn.value ? listAt(store.annotations.value, activity.value, replayStep.value) : store.annotations.value))
+    const shownByPage = computed(() => (replayOn.value ? groupByPage(shownAnnotations.value) : store.annotationsByPage.value))
+    /** The id of the annotation of the step shown (the ring is around it), or null. */
+    const replayMark = computed(() => (replayOn.value ? (activity.value[replayStep.value - 1]?.annotationId ?? null) : null))
+    /** The bars on screen (<PdfReplayBar>, the viewer's): without one, the toolbar has no Replay button. */
+    const replayBars = new Set()
+    const hasReplayBar = shallowRef(false)
+
+    let shownKey = null // the step shown, to find it again when the steps change
+    let replayTimer = 0
+    let playSource = 'api' // who pressed Play: the steps that follow come from them
+    let reveal = 0 // a newer step makes the pages stop going to an older one
+    let toolBeforeReplay = null
+
+    const replayInfo = () => ({ on: replayOn.value, step: replayStep.value, total: replayTotal.value, playing: replayPlaying.value, speed: replaySpeed.value })
+    let lastReplayInfo = JSON.stringify(replayInfo())
+    /** replay-change, once for each change (a step and the end of playing are one change). */
+    function announceReplay() {
+      const info = replayInfo()
+      const text = JSON.stringify(info)
+      if (text === lastReplayInfo) return
+      lastReplayInfo = text
+      emit('replay-change', info)
+    }
+
+    function stopTimer() {
+      if (replayTimer) clearTimeout(replayTimer)
+      replayTimer = 0
+    }
+    /** While playing: the next step after one step's time (from now). */
+    function scheduleNext() {
+      stopTimer()
+      if (!replayOn.value || !replayPlaying.value || destroyed) return
+      replayTimer = setTimeout(() => {
+        replayTimer = 0
+        act(playSource, nextStep)
+      }, REPLAY_STEP_TIME / replaySpeed.value)
+    }
+    async function nextStep() {
+      if (!replayOn.value || !replayPlaying.value) return
+      show(replayStep.value + 1)
+      announceReplay()
+      await goToShown()
+      scheduleNext()
+    }
+
+    /** Show step n (1 to the last); at the last step, playing stops. */
+    function show(n) {
+      const step = clamp(n, 1, replayTotal.value)
+      replayStep.value = step
+      shownKey = stepKey(activity.value[step - 1])
+      if (step >= replayTotal.value) replayPlaying.value = false
+    }
+    /** The pages go to the mark of the step shown, when it is not on screen. */
+    function goToShown() {
+      const id = replayMark.value
+      const run = ++reveal
+      if (!id) return Promise.resolve(false)
+      const placeOf = () => (run === reveal ? (shownAnnotations.value.find((annotation) => annotation.id === id) ?? null) : null)
+      return revealPlace(placeOf, view, { onlyIfHidden: true })
+    }
+    /** Turn the replay on at step n: nothing selected, the Select tool (yours comes back after). */
+    function begin(n) {
+      toolBeforeReplay = store.activeTool.value
+      store.selectAnnotation(null)
+      if (toolBeforeReplay !== 'select') setTool('select')
+      replayOn.value = true
+      show(n)
+    }
+
+    const speedProblem = (name, speed) => {
+      if (REPLAY_SPEEDS.includes(speed)) return false
+      const got = typeof speed === 'number' ? String(speed) : (JSON.stringify(speed) ?? String(speed))
+      console.warn(`[vue-pdf-annotator] ${name}(): speed must be 1, 2 or 4, but got ${got}. It stays ${replaySpeed.value}.`)
+      return true
+    }
+
+    /** Start at step 1, paused. @returns {Promise<boolean>} false when there is nothing to replay. */
+    async function startReplay() {
+      if (replayOn.value) return true
+      if (!replayTotal.value) return false
+      begin(1)
+      announceReplay()
+      await goToShown()
+      return true
+    }
+
+    /** Show step n (rounded, kept between 1 and the last); off: start there. Playing goes on from it. */
+    async function replayTo(n) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) {
+        const got = JSON.stringify(n) ?? String(n)
+        console.warn(`[vue-pdf-annotator] replayTo(): give a step number, like 3, but got ${got}. Nothing changes.`)
+        return false
+      }
+      if (!replayTotal.value) return false
+      stopTimer()
+      const step = Math.round(n)
+      if (replayOn.value) show(step)
+      else begin(step)
+      announceReplay()
+      await goToShown()
+      scheduleNext()
+      return true
+    }
+
+    /** Play from the step shown (off: from step 1; at the last step: from step 1 again). */
+    async function playReplay(options) {
+      const speed = isPlainObject(options) ? options.speed : undefined
+      if (speed !== undefined && !speedProblem('playReplay', speed)) replaySpeed.value = speed
+      if (!replayTotal.value) return false
+      stopTimer()
+      playSource = activeSource ?? 'api'
+      replayPlaying.value = true
+      if (!replayOn.value) begin(1)
+      else if (replayStep.value >= replayTotal.value) show(1)
+      if (replayTotal.value === 1) replayPlaying.value = false
+      announceReplay()
+      await goToShown()
+      scheduleNext()
+      return true
+    }
+
+    /** @returns {boolean} true when it was playing. */
+    function pauseReplay() {
+      if (!replayPlaying.value) return false
+      stopTimer()
+      replayPlaying.value = false
+      announceReplay()
+      return true
+    }
+
+    /** 1, 2 or 4 (kept for the next replay). While playing, the next step comes at the new speed. */
+    function setReplaySpeed(speed) {
+      if (speedProblem('setReplaySpeed', speed)) return false
+      replaySpeed.value = speed
+      if (replayPlaying.value) scheduleNext()
+      announceReplay()
+      return true
+    }
+
+    /** Off: the pages show everything as it is now; the tool you had comes back. @returns {boolean} true when it was on. */
+    function stopReplay() {
+      if (!replayOn.value) return false
+      stopTimer()
+      reveal++
+      replayOn.value = false
+      replayPlaying.value = false
+      replayStep.value = 0
+      shownKey = null
+      const tool = toolBeforeReplay
+      toolBeforeReplay = null
+      if (tool && tool !== 'select') setTool(tool)
+      announceReplay()
+      return true
+    }
+
+    // The data changed during a replay (your code, v-model): the same step stays shown, wherever
+    // it is now; when it is gone, the same number (at most the last). Nothing left: it ends.
+    watch(
+      activity,
+      (steps) => {
+        if (!replayOn.value) return
+        if (!steps.length) {
+          stopReplay()
+          return
+        }
+        const index = steps.findIndex((step) => stepKey(step) === shownKey)
+        show(index >= 0 ? index + 1 : replayStep.value)
+        announceReplay()
+      },
+      { flush: 'sync' },
+    )
+    onScopeDispose(() => {
+      stopTimer()
+      replayOn.value = false
+      replayPlaying.value = false
+    })
+
+    // ===================================================================
     // Read-only views of the state
     // ===================================================================
 
@@ -1425,6 +1624,7 @@ export function createPdfAnnotator(options = {}) {
         toolKept,
         tools: toolbarTools,
         readOnly: isReadOnly,
+        replay: readonly(reactive({ on: replayOn, step: replayStep, total: replayTotal, playing: replayPlaying, speed: replaySpeed })),
         user: currentUser,
         annotations: store.annotations,
         selectedId: store.selectedId,
@@ -1461,6 +1661,7 @@ export function createPdfAnnotator(options = {}) {
         toolKept: toolKept.value,
         tools: [...toolbarTools.value],
         readOnly: isReadOnly.value,
+        replay: replayInfo(),
         user: currentUser.value ? { ...currentUser.value } : null,
         annotations: store.exportAnnotations(),
         selectedId: store.selectedId.value,
@@ -1493,7 +1694,10 @@ export function createPdfAnnotator(options = {}) {
       zoomOptions: zoom.zoomOptions,
       zoomSelectValue: zoom.selectValue,
       annotations: store.annotations,
-      annotationsByPage: store.annotationsByPage,
+      /** What the pages draw, by page: during a replay, the annotations as they were then. */
+      annotationsByPage: shownByPage,
+      /** The same, as a list (the strip next to the scrollbar). */
+      shownAnnotations,
       selectedId: store.selectedId,
       drawingType: effectiveDrawingType,
       /** load(src, { annotations }) replaced the list: listener(list), right after `document-loaded`. */
@@ -1545,7 +1749,7 @@ export function createPdfAnnotator(options = {}) {
        * (and a found word is offered with the Select tool).
        */
       createNoted(shape) {
-        if (destroyed || isReadOnly.value) return undefined
+        if (destroyed || viewOnly.value) return undefined
         const appearance = { ...toolStyles.value[shape.type], ...shape.appearance }
         return act('user', () => addAnnotation({ ...shape, appearance, author: currentUser.value }))
       },
@@ -1576,11 +1780,11 @@ export function createPdfAnnotator(options = {}) {
       },
       /** May the user answer in (or resolve) this annotation's conversation? */
       canReply(annotation) {
-        return !destroyed && !isReadOnly.value && Boolean(annotation) && !isLocked(annotation)
+        return !destroyed && !viewOnly.value && Boolean(annotation) && !isLocked(annotation)
       },
       /** May the user change or remove this reply? Only its author can (or anyone, for a reply without one). */
       canEditReply(reply) {
-        if (destroyed || isReadOnly.value || !reply) return false
+        if (destroyed || viewOnly.value || !reply) return false
         return !reply.author || reply.author.id === String(currentUser.value?.id ?? '')
       },
       /** The user's conversation actions. Each returns the method's Promise, or undefined when refused. */
@@ -1610,7 +1814,7 @@ export function createPdfAnnotator(options = {}) {
       /** Post a page comment. @returns the addAnnotation Promise, or undefined when refused (no text, read-only). */
       createPageComment(pageNumber, text) {
         const words = typeof text === 'string' ? text.trim() : ''
-        if (destroyed || isReadOnly.value || !words) return undefined
+        if (destroyed || viewOnly.value || !words) return undefined
         return act('user', () => addAnnotation({ type: 'page-comment', pageNumber, content: { text: words }, author: currentUser.value }))
       },
       /** May the user change or delete this page comment's text? Like a reply: only its author (or anyone, without one). */
@@ -1652,7 +1856,12 @@ export function createPdfAnnotator(options = {}) {
       /** Where the marks are, measured in `inView`: see markPositions(). Reads the store's own annotations. */
       markPositions,
       /** The user clicked a mark's line: scroll `inView` to it, select it (its menu opens). */
-      userScrollTo: (id, inView) => act('user', () => scrollToAnnotation(id, {}, inView)),
+      // During a replay (the strip): only the pages go there, and a playing replay pauses
+      userScrollTo: (id, inView) =>
+        act('user', () => {
+          if (replayOn.value) pauseReplay()
+          return scrollToAnnotation(id, {}, inView)
+        }),
 
       // ----- Find in the PDF -----
       /** Every match (the service's own objects: read them, never change them). */
@@ -1720,7 +1929,7 @@ export function createPdfAnnotator(options = {}) {
       /** The person chosen with a Comments panel's People button: an id, '' (no author id) or null (everyone). */
       commentAuthor,
       /** The arrows, N and Shift+N: the next (1) or previous (-1) open comment (of the chosen person). */
-      userStepComment: (direction) => (destroyed ? undefined : act('user', () => stepComment(direction, commentAuthor.value))),
+      userStepComment: (direction) => (destroyed || replayOn.value ? undefined : act('user', () => stepComment(direction, commentAuthor.value))),
 
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
@@ -1741,7 +1950,7 @@ export function createPdfAnnotator(options = {}) {
       },
       /** The user wants to answer: select the annotation and open its conversation. @returns {boolean} false when no panel can show it. */
       openConversation(id) {
-        if (destroyed || !conversationPanels.size || !findAnnotation(id)) return false
+        if (destroyed || replayOn.value || !conversationPanels.size || !findAnnotation(id)) return false
         act('user', () => store.selectAnnotation(id))
         for (const listener of [...conversationOpeners]) listener(id)
         for (const open of [...conversationPanels]) open(id)
@@ -1753,6 +1962,7 @@ export function createPdfAnnotator(options = {}) {
         act('user', () => deleteAnnotation(id))
       },
       userSelect(id) {
+        if (replayOn.value && id !== null && id !== undefined) return // nothing is selected during a replay
         act('user', () => store.selectAnnotation(id))
       },
       /** Esc with nothing selected: put the tool away (back to Select). @returns {boolean} true if it did. */
@@ -1776,15 +1986,48 @@ export function createPdfAnnotator(options = {}) {
         }
         internal.userDelete(id)
       },
-      /** Ctrl+Z / the toolbar. Refused in a read-only instance and for locked annotations. */
+      /** Ctrl+Z / the toolbar. Refused in a read-only instance, during a replay and for locked annotations. */
       userUndo() {
-        if (destroyed || isReadOnly.value) return false
+        if (destroyed || viewOnly.value) return false
         return act('user', () => step('undo', { asUser: true }))
       },
       userRedo() {
-        if (destroyed || isReadOnly.value) return false
+        if (destroyed || viewOnly.value) return false
         return act('user', () => step('redo', { asUser: true }))
       },
+
+      // ----- Replay a review (the Replay button, <PdfReplayBar>, the keys) -----
+      /** The user may not change anything (read-only, or a replay is on). */
+      viewOnly,
+      replayOn,
+      /** The id of the annotation of the step shown (the ring), or null. */
+      replayMark,
+      hasReplayBar,
+      /** A replay bar is shown: the toolbar has a Replay button. @returns {() => void} It went away. */
+      registerReplayBar() {
+        const token = {}
+        replayBars.add(token)
+        hasReplayBar.value = true
+        return () => {
+          replayBars.delete(token)
+          hasReplayBar.value = replayBars.size > 0
+        }
+      },
+      /** The Replay button: start, or end it. */
+      userToggleReplay: () => (destroyed ? undefined : act('user', () => (replayOn.value ? stopReplay() : startReplay()))),
+      userReplayTo: (n) => (destroyed ? undefined : act('user', () => replayTo(n))),
+      /** Previous (-1) / next (1). */
+      userStepReplay: (direction) => (destroyed || !replayOn.value ? undefined : act('user', () => replayTo(replayStep.value + (direction < 0 ? -1 : 1)))),
+      userPlayReplay: () => (destroyed ? undefined : act('user', () => playReplay())),
+      userPauseReplay: () => (destroyed ? undefined : act('user', pauseReplay)),
+      /** The Play / Pause button and Space. */
+      userTogglePlay: () => (destroyed ? undefined : act('user', () => (replayPlaying.value ? pauseReplay() : playReplay()))),
+      userSetReplaySpeed: (speed) => (destroyed ? undefined : act('user', () => setReplaySpeed(speed))),
+      /** The speed button: 1× → 2× → 4× → 1×. */
+      userNextSpeed: () => (destroyed ? undefined : act('user', () => setReplaySpeed(REPLAY_SPEEDS[(REPLAY_SPEEDS.indexOf(replaySpeed.value) + 1) % REPLAY_SPEEDS.length]))),
+      userStopReplay: () => (destroyed ? undefined : act('user', stopReplay)),
+      /** The user scrolled the pages (wheel, touch, keys, the scrollbar): a playing replay pauses. */
+      userMovedDuringReplay: () => (destroyed || !replayPlaying.value ? undefined : act('user', pauseReplay)),
     }
 
     // ===================================================================
@@ -1851,7 +2094,8 @@ export function createPdfAnnotator(options = {}) {
       deleteAnnotation: method(deleteAnnotation),
       clearAnnotations: method(clearAnnotations),
       setAnnotations: method(setAnnotations),
-      selectAnnotation: method((id) => store.selectAnnotation(id)),
+      // Nothing is selected during a replay
+      selectAnnotation: method((id) => (replayOn.value && id !== null && id !== undefined ? false : store.selectAnnotation(id))),
       getAnnotation: (id) => copyOrNull(findAnnotation(id)),
       getSelectedAnnotation: () => copyOrNull(store.selectedAnnotation.value),
       exportAnnotations: () => store.exportAnnotations(),
@@ -1892,6 +2136,19 @@ export function createPdfAnnotator(options = {}) {
       getReviewSummary,
       /** Every step of the review, oldest first: a mark made, a reply, a resolve (plain copies). */
       getActivity,
+
+      // Replay a review: the pages show the annotations as they were after a step; the data never changes
+      /** Start at step 1, paused. Promise of false when there is nothing to replay. */
+      startReplay: method(startReplay),
+      /** Show step n (from 1); off: start there. Playing goes on from it. */
+      replayTo: method(replayTo),
+      /** Play (about one step a second at 1×); { speed: 1 | 2 | 4 }. At the last step it stops. */
+      playReplay: method(playReplay),
+      pauseReplay: method(pauseReplay),
+      /** 1, 2 or 4; kept for the next replay. */
+      setReplaySpeed: method(setReplaySpeed),
+      /** End it: everything as it is now; the tool you had comes back. */
+      stopReplay: method(stopReplay),
 
       // Find in the PDF (the built-in bar and the marks on the pages use the same; see src/core/find.js)
       /** Find words: Promise of every match (copies). The marks show on the pages; the first match is brought into view. */

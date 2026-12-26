@@ -205,6 +205,7 @@ const components = [
   { file: 'PdfAnnotationList.vue', props: 'PdfAnnotationListProps' },
   { file: 'PdfComments.vue', props: 'PdfCommentsProps' },
   { file: 'PdfActivity.vue', props: 'PdfActivityProps' },
+  { file: 'PdfReplayBar.vue', props: 'BlockProps' },
 ]
 for (const component of components) {
   const real = readComponent(component.file)
