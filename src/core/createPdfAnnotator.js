@@ -43,6 +43,7 @@ import { PdfAnnotatorError } from './errors.js'
 import { createThumbnailService } from './thumbnails.js'
 import { createFindService } from './find.js'
 import { byPlace, personKey, reviewSummary, starterOf, stepOpenComment, summaryToCsv, summaryToHtml, summaryToText, titleFromSrc } from './review.js'
+import { activitySteps } from './activity.js'
 import { normalizeSource } from '../pdf/pdfSource.js'
 import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
 import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
@@ -1383,6 +1384,14 @@ export function createPdfAnnotator(options = {}) {
       return summary
     }
 
+    /** Every step of the review so far: a mark made, a reply, a resolve, oldest first (see activity.js). */
+    const activity = computed(() => activitySteps(store.annotations.value))
+
+    /** The steps, as plain copies; none once destroyed. */
+    function getActivity() {
+      return destroyed ? [] : JSON.parse(JSON.stringify(activity.value))
+    }
+
     // ===================================================================
     // Read-only views of the state
     // ===================================================================
@@ -1691,6 +1700,8 @@ export function createPdfAnnotator(options = {}) {
       openComments,
       documentTitle,
       hasCommentSteps,
+      /** The steps of the Activity list (the live list: read it, never change it). */
+      activity,
       /** A comments panel with arrows is shown (N goes to the next open comment now). @returns {() => void} It went away. */
       registerCommentSteps() {
         const token = {}
@@ -1879,6 +1890,8 @@ export function createPdfAnnotator(options = {}) {
       previousOpenComment: method((options) => stepComment(-1, authorOption('previousOpenComment', options))),
       /** Every comment and text change, by page, with the counts; or as 'csv', 'text' or 'html'. */
       getReviewSummary,
+      /** Every step of the review, oldest first: a mark made, a reply, a resolve (plain copies). */
+      getActivity,
 
       // Find in the PDF (the built-in bar and the marks on the pages use the same; see src/core/find.js)
       /** Find words: Promise of every match (copies). The marks show on the pages; the first match is brought into view. */

@@ -2493,6 +2493,90 @@
   border: 0;
 }
 
+/* ----- The Activity list (PdfActivity): every step of the review, day by day ----- */
+.pdfpv-activity__day + .pdfpv-activity__day {
+  border-top: 1px solid var(--pdfpv-border-soft);
+}
+.pdfpv-activity__dayname {
+  margin: 0;
+  padding: 14px 16px 4px;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pdfpv-activity__steps {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+/* A step: the face, then who did what (and when) over what was said */
+.pdfpv-activity__step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 16px;
+  color: var(--pdfpv-text);
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.pdfpv-activity__step:hover {
+  background: var(--pdfpv-surface-2);
+}
+/* The steps of the selected annotation: a line on the left, as on its comment card */
+.pdfpv-activity__step.is-selected {
+  background: var(--pdfpv-surface-2);
+  box-shadow: inset 3px 0 0 var(--pdfpv-accent);
+}
+.pdfpv-activity__avatar {
+  flex: none;
+}
+.pdfpv-activity__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pdfpv-activity__line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pdfpv-activity__words {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.pdfpv-activity__words b {
+  font-weight: 600;
+}
+.pdfpv-activity__time {
+  flex: none;
+  color: var(--pdfpv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* What was said: two lines at most (the Comments panel has all of it) */
+.pdfpv-activity__said {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pdfpv-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 /* ----- The review summary (PdfReviewSummary): a window over the page ----- */
 .pdfpv-summary {
   width: min(900px, calc(100vw - 48px));

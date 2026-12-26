@@ -155,6 +155,37 @@ const html = annotator.getReviewSummary({ format: 'html' })  // a whole page, to
 
 Each row is a copy: change it as you like.
 
+## What happened, and when
+
+Every step of the review, oldest first: each mark made, each reply, each resolve:
+
+```js
+for (const step of annotator.getActivity()) {
+  console.log(step.number, step.kind, step.author?.name, step.pageNumber, step.text)
+}
+// 1 'made' 'Ben' 1 'Can the title say what a mark is?'
+// 2 'reply' 'Ana' 1 "Good idea. I'll add a line under it."
+// 3 'resolve' 'Ben' 1 null
+```
+
+| A step has | Meaning |
+| --- | --- |
+| `number` | `1` for the first thing that happened |
+| `kind` | `'made'`, `'reply'` or `'resolve'` |
+| `at` | When: the mark's `createdAt`, the reply's `createdAt` or `resolved.at` |
+| `author` | Who made it, wrote it or resolved it. `null`: nobody known. |
+| `annotationId`, `type`, `pageNumber` | Which annotation |
+| `replyId` | The reply of a `'reply'` step, or the first comment that came with a mark. Otherwise `null`. |
+| `text` | What was said: the words of a comment pin or page comment, the reply, or that first comment. Otherwise `null`. |
+
+| Rule | |
+| --- | --- |
+| A mark and its first comment | One `'made'` step, when whoever made the mark wrote the comment within 10 minutes |
+| At the same time | On one mark: made, its replies, then the resolve. On different marks: page order. |
+| A reply dated before its mark | It comes right after the mark, with its own `at` |
+
+Each step is a copy. `<PdfActivity>` shows the same list, day by day.
+
 ## Good to know
 
 - The box saves nothing when the note is empty. From your code an empty note is allowed, so check it yourself.
@@ -165,3 +196,4 @@ Each row is a copy: change it as you like.
 - Code that reads `geometry` must skip page comments: theirs is `null`.
 - The CSV starts with a BOM and uses Windows line ends, so Excel opens it with the right letters. A cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so it is never run as a formula.
 - Dates in the CSV and the text are in the reader's own time zone: "2026-12-22 10:04".
+- `getActivity()` comes from the times the annotations keep. Moving a mark, changing its colour, editing words, reopening and deleting keep no time, so they are no steps. A reopened comment loses its resolve step.

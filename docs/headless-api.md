@@ -364,6 +364,7 @@ annotator.on('error', async ({ code }) => {
 | `getMarkPositions({ only? })` | Where each annotation is in the whole PDF, `0` to `1`, sorted. See [Marks on the scrollbar](#marks-on-the-scrollbar). |
 | `nextOpenComment(options?)` · `previousOpenComment(options?)` | `Promise<Annotation \| null>`: selects the next / previous open comment in page order and brings it into view. `null` when none is open. `{ author: '8' }`: only the comments that person started. See [The review summary](#the-review-summary). |
 | `getReviewSummary({ format?, title?, textChanges? }?)` | Every comment and text change, by page, with the counts; with `format` (`'csv'`, `'text'`, `'html'`) a string. See [The review summary](#the-review-summary). |
+| `getActivity()` | Every step of the review, oldest first: each mark made, reply and resolve, as copies. See [The review summary](#the-review-summary). |
 | `find(words, { matchCase?, wholeWords? }?)` | `Promise<FindResult[]>`: every match in the PDF, marked on the pages; the first from the page being read is brought into view. See [Find in the PDF](#find-in-the-pdf). |
 | `findNext()` · `findPrevious()` · `goToFindResult(index)` | `Promise<FindResult \| null>`: that match becomes the current one, brought into view. `null` without matches. |
 | `getFindResults()` · `clearFind()` | The matches (copies) · no search any more |
@@ -865,6 +866,19 @@ const csv = annotator.getReviewSummary({ format: 'csv' })
 
 The title is the `title` option, else the viewer's `title` prop, else the PDF's file name without `.pdf` (`''` for data). Each row is a copy. After `destroy()` the rows are `[]`.
 
+**`getActivity()`** gives what happened, oldest first: `[{ number, kind, at, author, annotationId, replyId, type, pageNumber, text }]`, copies (`[]` after `destroy()`). The steps come from the times the annotations keep, so moving, restyling, editing words, reopening and deleting are not in it (a reopened conversation loses its resolve step).
+
+| Step field | |
+| --- | --- |
+| `number` | From `1` |
+| `kind`, `at` | `'made'` (the annotation's `createdAt`), `'reply'` (the reply's `createdAt`) or `'resolve'` (`resolved.at`) |
+| `author` | Who made it, wrote it or resolved it; `null`: nobody known |
+| `annotationId`, `type`, `pageNumber` | The annotation |
+| `replyId` | The reply of a `'reply'` step, or the first comment that came with a mark; else `null` |
+| `text` | What was said: a pin's or page comment's words, the reply, or that first comment; else `null` |
+
+A mark's first reply is part of its `'made'` step when its author is the mark's (by `author.id`; also both unknown) and it was written at most 10 minutes later: the comment asked for after drawing. A pin's or page comment's replies are always answers. Steps at the same time: on one annotation, made, its replies in order, then the resolve; on different ones, the panel's place order (page, top, left). A reply or resolve dated before its annotation (broken data) is sorted right after it, keeping its own `at`.
+
 **In the interface.** `<PdfComments>` has two arrows at the end of its Open / Resolved / All row and a **Summary** button in its header (props `comment-arrows` and `summary`, both default `true`; the full viewer passes its own). With 2 or more people who started comments, a **People** button before **Summary** (prop `person-filter`, default `true`) shows only one person's: the tabs count theirs, a line says "Only Ben’s comments" (**Show everyone**), the arrows and **N** go through theirs ("Open comment 1 of 3 by Ben, page 1."), and every `<PdfPages>` strip of the instance fades the other lines. The selected card shows anyway; the summary stays whole. The choice belongs to the instance: it stays while the panel is closed, and goes back to everyone when another PDF loads, when the panel goes away and with `person-filter` off. Comments with no `author.id` count together as Anonymous; a person's name is the one on their newest comment. **N** / **Shift+N** go to the next / previous open comment in the panel, on the pages and anywhere in the full viewer, not while typing, and only while such a panel is shown. **Summary** opens `<PdfReviewSummary>`: a window (a native `<dialog>`) with the rows; a row goes to its mark; **Copy** (an HTML table and plain text), **Print** (only the summary, through a hidden frame) and **Save as CSV** (`"<title> review.csv"`). Keys pressed in the window act on nothing behind it.
 
 ---
@@ -1108,6 +1122,7 @@ const annotator = provideAnnotator(createPdfAnnotator({ src: '/file.pdf', user: 
 | `<PdfAnnotationList>` | All annotations by page: click to select and jump, trash button to delete. Event `select(annotation)`. |
 | `<PdfComments>` | The conversations: answer, change your own replies, resolve. Props `default-filter` (`'open'`, `'resolved'`, `'all'`), `page-comments` (default `false`), `comment-arrows`, `summary` and `person-filter` (default `true`, see [The review summary](#the-review-summary)). Event `select(annotation)`. Slot `#empty="{ filter, readOnly, person }"` (`person`: `{ id, name }` of who the People button shows, or `null`). |
 | `<PdfReviewSummary>` | The review summary in a window: `v-model:open`, props `title` and `text-changes` (default `true`). See [The review summary](#the-review-summary). |
+| `<PdfActivity>` | What happened, day by day (`getActivity()`): who made, answered or resolved what, on which page and when, with what was said (two lines at most). **You** for the current user. A click selects the annotation and scrolls to it; the steps of the selected annotation are marked. Event `select(annotation)`. The full viewer shows it with `'activity'` in `panel-tabs`. |
 
 **Giving them the instance.** Either pass it to each block (`<PdfPages :annotator="annotator" />`), or call `provideAnnotator(annotator)` once in a parent's `setup()` and leave the prop out. The prop wins when both exist. A block without an instance throws a clear error. The instance is read once, when the block is created.
 

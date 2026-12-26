@@ -52,6 +52,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 | `<PdfAnnotationList>` | All annotations, page by page | `@select` |
 | `<PdfComments>` | The conversations: replies, resolve, a filter, the arrows to the next open comment, a People button and a Summary button. See [Comments and replies](/guide/comments). | `default-filter`, `page-comments`, `comment-arrows`, `summary`, `person-filter`, `@select` |
 | `<PdfReviewSummary>` | Every comment and text change in a window, to copy, print or save as CSV. See [The review summary](/guide/comments#the-review-summary). | `v-model:open`, `title`, `text-changes` |
+| `<PdfActivity>` | What happened in the review, day by day, with who and when. See [What happened, and when](/guide/comments#what-happened-and-when). | `@select` |
 
 Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`.
 
@@ -60,7 +61,7 @@ Every part also takes `theme` (`'light'`, `'dark'` or `'amber'`) and `annotator`
 `<PdfFindBar>` shows only while Find is open: the toolbar's Find button, Ctrl+F in the pages, or `annotator.openFind()`. Put it where you like, for example between the toolbar and the pages. Without it, there is no Find button and Ctrl+F stays the browser's own.
 
 ::: tip Give them a height
-`<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>` and `<PdfComments>` fill their box and scroll inside it. Give them, or the element around them, a height.
+`<PdfPages>`, `<PdfThumbnails>`, `<PdfOutline>`, `<PdfAnnotationList>`, `<PdfComments>` and `<PdfActivity>` fill their box and scroll inside it. Give them, or the element around them, a height.
 :::
 
 ## Add your own parts

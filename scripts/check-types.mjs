@@ -20,7 +20,7 @@ import { ERROR_CODES } from '../src/core/errors.js'
 import { HOOKS, HOOK_OPTION_NAMES } from '../src/core/hooks.js'
 import { TOOLS } from '../src/tools.js'
 import { LAYOUTS } from '../src/layouts.js'
-import { THEMES } from '../src/constants.js'
+import { PANEL_TABS, THEMES } from '../src/constants.js'
 import { ANNOTATION_TYPES, PLACELESS_TYPES, FONT_FAMILIES, TEXT_ALIGNS, LINE_END_STYLES, defaultAppearance } from '../src/annotations/annotationModel.js'
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
@@ -98,6 +98,7 @@ same('ERROR_CODES vs ErrorCode', Object.keys(ERROR_CODES), unionOf('ErrorCode'))
 same('TOOLS vs ToolId', TOOLS.map((tool) => tool.id), unionOf('ToolId'))
 same('LAYOUTS vs LayoutMode', LAYOUTS.map((layout) => layout.id), unionOf('LayoutMode'))
 same('THEMES vs Theme', THEMES, unionOf('Theme'))
+same('PANEL_TABS vs PanelTab', PANEL_TABS, unionOf('PanelTab'))
 same('annotation types vs AnnotationType', ANNOTATION_TYPES, unionOf('AnnotationType'))
 same('fonts vs FontFamily', FONT_FAMILIES, unionOf('FontFamily'))
 same('text aligns vs TextAlign', TEXT_ALIGNS, unionOf('TextAlign'))
@@ -203,6 +204,7 @@ const components = [
   { file: 'PdfStyleBar.vue', props: 'PdfStyleBarProps' },
   { file: 'PdfAnnotationList.vue', props: 'PdfAnnotationListProps' },
   { file: 'PdfComments.vue', props: 'PdfCommentsProps' },
+  { file: 'PdfActivity.vue', props: 'PdfActivityProps' },
 ]
 for (const component of components) {
   const real = readComponent(component.file)

@@ -53,10 +53,11 @@ console.log(count)
 
 const onlyComments: PanelTab[] = ['comments']
 const props: PdfAnnotatorViewerProps = { panelTabs: onlyComments }
+const withActivity: PdfAnnotatorViewerProps = { panelTabs: ['comments', 'activity'] }
 // @ts-expect-error not a tab
 const wrong: PdfAnnotatorViewerProps = { panelTabs: ['outline'] }
 const block: PdfCommentsProps = { annotator, defaultFilter: 'all' }
-console.log(props, wrong, block)
+console.log(props, withActivity, wrong, block)
 
 // Comments on shapes: the options of the viewer, <PdfPages> and mountPages(), and the menu slot.
 import { mountPages, type PdfPagesProps, type SelectionMenuSlotProps } from 'vue-pdf-annotator'

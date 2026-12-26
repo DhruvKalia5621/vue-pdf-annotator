@@ -404,6 +404,18 @@ annotator.getReviewSummary({ format: 'pdf' })
 annotator.state.openComments = 0
 console.log(openLeft, comments, open, resolved, textChanges, csv, onlyComments, printPage, notData, someone)
 
+// The activity of the review: every step, oldest first
+const activity: import('vue-pdf-annotator').ActivityStep[] = annotator.getActivity()
+for (const { number, kind, at, author, annotationId, replyId, type, pageNumber, text } of activity) {
+  const kindName: import('vue-pdf-annotator').ActivityStepKind = kind
+  console.log(number, kindName === 'resolve' ? 'resolved' : kind, new Date(at), author?.name ?? 'Anonymous', annotationId, replyId ?? '–', type, pageNumber, text ?? '')
+}
+// @ts-expect-error no options
+annotator.getActivity({ since: '2026-12-01' })
+// @ts-expect-error not a kind of step
+const notAKind: import('vue-pdf-annotator').ActivityStepKind = 'moved'
+console.log(notAKind)
+
 annotator.destroy()
 const destroyed: boolean = annotator.isDestroyed()
 

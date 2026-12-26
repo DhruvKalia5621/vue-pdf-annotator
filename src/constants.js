@@ -42,6 +42,9 @@ export const RENDER_MARGIN = '800px 0px'
 /** Color themes the viewer ships with. */
 export const THEMES = ['light', 'dark', 'amber']
 
+/** The tabs the full viewer's right panel can have (its `panelTabs` prop). */
+export const PANEL_TABS = ['annotations', 'comments', 'activity']
+
 /** The comment pin's size on screen, in CSS pixels (the same at every zoom). */
 export const PIN_SIZE = 28
 

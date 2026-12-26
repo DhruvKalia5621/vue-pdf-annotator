@@ -874,6 +874,35 @@ export interface ReviewSummaryOptions {
   textChanges?: boolean
 }
 
+// ===========================================================================
+// The activity of a review
+// ===========================================================================
+
+/** What a step of the activity is: a mark was made, someone answered, a conversation was resolved. */
+export type ActivityStepKind = 'made' | 'reply' | 'resolve'
+
+/**
+ * One step of getActivity() (a copy). The steps come from the times the annotations keep, so
+ * moving a mark, changing its colour, editing words, reopening and deleting are not steps.
+ */
+export interface ActivityStep {
+  /** 1 for the first thing that happened. */
+  number: number
+  kind: ActivityStepKind
+  /** When: the mark's createdAt, the reply's createdAt or resolved.at. */
+  at: string
+  /** Who made the mark, wrote the reply or resolved it (null: nobody known). */
+  author: AnnotationAuthor | null
+  annotationId: string
+  /** The reply of a 'reply' step, or the first comment that came with a mark ('made'); otherwise null. */
+  replyId: string | null
+  /** The annotation's type and page. */
+  type: AnnotationType
+  pageNumber: number
+  /** What was said: a comment pin's or page comment's words, the reply, or that first comment; otherwise null. */
+  text: string | null
+}
+
 /**
  * Where an annotation is on screen, in CSS pixels relative to the browser
  * window (like element.getBoundingClientRect()).
@@ -1074,6 +1103,12 @@ export interface PdfAnnotator {
   getReviewSummary(options?: ReviewSummaryOptions & { format?: undefined | null }): ReviewSummary
   /** The same as the text of a file: CSV (with a BOM, for Excel), plain text or a whole HTML page. */
   getReviewSummary(options: ReviewSummaryOptions & { format: ReviewSummaryFormat }): string
+  /**
+   * Every step of the review, oldest first: each mark made, each reply, each resolve. A mark's
+   * first comment, written by who made it within 10 minutes, is part of making it (one step).
+   * At the same time: page order. Copies; [] once destroyed.
+   */
+  getActivity(): ActivityStep[]
 
   // ----- Find in the PDF -----
   // The found words are marked on the pages (and on the strip next to the scrollbar);
@@ -1352,7 +1387,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   /**
    * The tabs of the right panel, in this order; the first is open at the start.
    * Default ['comments']: only the comments and their replies. ['annotations', 'comments']
-   * adds the list of annotations (needed for the #annotation-item and #empty-annotations slots).
+   * adds the list of annotations (needed for the #annotation-item and #empty-annotations slots);
+   * ['comments', 'activity'] adds every step of the review by day (<PdfActivity>).
    */
   panelTabs?: PanelTab[]
   /** Extra inline styles for the outer box, e.g. { height: '600px' }. */
@@ -1690,7 +1726,7 @@ export interface PdfAnnotationListSlots {
 export declare const PdfAnnotationList: ComponentType<PdfAnnotationListProps, PdfAnnotationListSlots>
 
 /** A tab of the full viewer's right panel. */
-export type PanelTab = 'annotations' | 'comments'
+export type PanelTab = 'annotations' | 'comments' | 'activity'
 
 /** comment-after-draw: ask for a comment after each drawing (true), require one ('required'), or not (false). */
 export type CommentAfterDraw = boolean | 'required'
@@ -1737,6 +1773,14 @@ export interface PdfReviewSummaryProps extends BlockProps {
 
 /** The review summary in a window: a row per comment and text change; Copy, Print and Save as CSV. A row goes to its mark. */
 export declare const PdfReviewSummary: ComponentType<PdfReviewSummaryProps, {}>
+
+export interface PdfActivityProps extends BlockProps {
+  /** After a step was clicked and its annotation selected. */
+  onSelect?: (annotation: Annotation | null) => void
+}
+
+/** What happened in the review, day by day: every mark made, reply and resolve, with who and when. A step goes to its mark. */
+export declare const PdfActivity: ComponentType<PdfActivityProps, {}>
 
 // ===========================================================================
 // Plugin

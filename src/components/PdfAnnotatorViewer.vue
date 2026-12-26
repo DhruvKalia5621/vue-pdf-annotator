@@ -54,6 +54,7 @@ import PdfSidebar from './PdfSidebar.vue'
 import PdfPages from './PdfPages.vue'
 import PdfAnnotationList from './PdfAnnotationList.vue'
 import PdfComments from './PdfComments.vue'
+import PdfActivity from './PdfActivity.vue'
 import { createPdfAnnotator, INTERNAL } from '../core/createPdfAnnotator.js'
 import { provideAnnotator, THEME_ROOT_KEY, TOP_INSET_KEY } from '../core/context.js'
 import { EVENTS } from '../core/events.js'
@@ -61,10 +62,8 @@ import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { isSameSource } from '../pdf/pdfSource.js'
 import { isConversation, sanitizeList } from '../annotations/annotationModel.js'
 import { LAYOUTS, DEFAULT_LAYOUT } from '../layouts.js'
-import { THEMES, ZOOM_DEFAULT } from '../constants.js'
+import { PANEL_TABS, THEMES, ZOOM_DEFAULT } from '../constants.js'
 
-// The tabs the right panel can have (see the `panelTabs` prop).
-const PANEL_TABS = ['annotations', 'comments']
 
 // ----- Public props (the developer's "settings") -----
 const props = defineProps({
@@ -168,10 +167,11 @@ const props = defineProps({
   //   ['comments']                  only the comments and their replies (the default)
   //   ['annotations', 'comments']   the list of annotations too, in a tab of its own
   //   ['annotations']               only the list of annotations
+  //   ['comments', 'activity']      and every step of the review by day, with its time
   panelTabs: {
     type: Array,
     default: () => ['comments'],
-    validator: (value) => value.length > 0 && value.every((tab) => ['annotations', 'comments'].includes(tab)),
+    validator: (value) => value.length > 0 && value.every((tab) => PANEL_TABS.includes(tab)),
   },
   // Extra inline styles for the outer box, e.g. { height: '600px' }.
   layoutStyle: { type: Object, default: () => ({}) },
@@ -359,7 +359,7 @@ const activeTab = ref(panelTabs.value[0])
 watch(panelTabs, (tabs) => {
   if (!tabs.includes(activeTab.value)) activeTab.value = tabs[0]
 })
-const tabLabels = { annotations: 'Annotations', comments: 'Comments' }
+const tabLabels = { annotations: 'Annotations', comments: 'Comments', activity: 'Activity' }
 /**
  * One job each: our menu next to the selected annotation styles it, so the bar over the
  * pages is for what is drawn next. Except while the annotation has no comment yet (just
@@ -372,10 +372,21 @@ const barFollowsSelection = computed(() => {
   return Boolean(selected) && !isConversation(selected) && !instance.isAnnotationLocked(selected)
 })
 const openConversations = computed(() => annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).length)
+// The Activity tab has no count: it lists steps, not things to do
 const tabCounts = computed(() => ({ annotations: annotations.value.length, comments: openConversations.value }))
-// The header button: named after the first tab, with its count.
-const panelName = computed(() => (panelTabs.value.length > 1 ? 'annotations' : tabLabels[panelTabs.value[0]].toLowerCase()))
-const panelBadge = computed(() => tabCounts.value[panelTabs.value[0]])
+// The header button: named after the first tab with a count ("annotations" for the list with
+// another tab), and showing that count. Only the Activity list: named after it, no count.
+const countedTab = computed(() => panelTabs.value.find((tab) => tab in tabCounts.value) ?? null)
+const panelName = computed(() => {
+  if (panelTabs.value.length > 1 && panelTabs.value.includes('annotations')) return 'annotations'
+  return tabLabels[countedTab.value ?? panelTabs.value[0]].toLowerCase()
+})
+const panelBadge = computed(() => (countedTab.value ? tabCounts.value[countedTab.value] : 0))
+// What screen readers call the panel: "Comments and activity"
+const panelLabel = computed(() => {
+  const names = panelTabs.value.map((tab, i) => (i ? tabLabels[tab].toLowerCase() : tabLabels[tab]))
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+})
 
 // The Reply button on a page: show the Comments tab (its block then opens the conversation).
 internal.onOpenConversation(() => {
@@ -495,7 +506,7 @@ defineExpose({
         v-show="showAnnotations"
         class="pdfpv-rightpanel"
         :class="{ 'has-tabs': panelTabs.length > 1 }"
-        :aria-label="panelTabs.length > 1 ? 'Annotations and comments' : tabLabels[panelTabs[0]]"
+        :aria-label="panelLabel"
       >
         <div v-if="panelTabs.length > 1" class="pdfpv-tabs" role="tablist">
           <button
@@ -509,7 +520,7 @@ defineExpose({
             :data-panel-tab="tab"
             @click="activeTab = tab"
           >
-            {{ tabLabels[tab] }} <span class="pdfpv-count">{{ tabCounts[tab] }}</span>
+            {{ tabLabels[tab] }} <span v-if="tab in tabCounts" class="pdfpv-count">{{ tabCounts[tab] }}</span>
           </button>
         </div>
         <!-- v-show (not v-if): switching tabs keeps scroll positions and a half-typed reply -->
@@ -527,6 +538,7 @@ defineExpose({
           :summary="summary"
           :person-filter="personFilter"
         />
+        <PdfActivity v-if="panelTabs.includes('activity')" v-show="activeTab === 'activity'" />
       </aside>
     </div>
   </div>

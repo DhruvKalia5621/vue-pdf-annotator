@@ -46,12 +46,10 @@ const user = { id: '7', name: 'Ana' }
 const readOnly = ref(false)
 
 // The tabs of the right panel (the panel-tabs prop): only the comments, as by
-// default, or the list of annotations too.
-const panelTabs = ref(['comments'])
-const withList = () => panelTabs.value.includes('annotations')
-function toggleList() {
-	panelTabs.value = withList() ? ['comments'] : ['annotations', 'comments']
-}
+// default; the list of annotations before them, the Activity list after them.
+const listTab = ref(false)
+const activityTab = ref(false)
+const panelTabs = computed(() => [...(listTab.value ? ['annotations'] : []), 'comments', ...(activityTab.value ? ['activity'] : [])])
 
 // Ask for a comment right after a shape is drawn (true, false or 'required'); reply badges on the shapes.
 const commentAfterDraw = ref(true) // the viewer's default
@@ -209,7 +207,8 @@ const toggles = [
 	{ label: 'Comment arrows', hint: 'The comment-arrows prop: the arrows next to Open / Resolved / All, and N / Shift+N', on: () => commentArrows.value, flip: () => (commentArrows.value = !commentArrows.value) },
 	{ label: 'Summary', hint: 'The summary prop: the Summary button in the Comments panel', on: () => summary.value, flip: () => (summary.value = !summary.value) },
 	{ label: 'People filter', hint: "The person-filter prop: the People button in the Comments panel (one person's comments)", on: () => personFilter.value, flip: () => (personFilter.value = !personFilter.value) },
-	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
+	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: () => listTab.value, flip: () => (listTab.value = !listTab.value) },
+	{ label: 'Activity tab', hint: "panel-tabs: ['comments', 'activity']: every step of the review by day", on: () => activityTab.value, flip: () => (activityTab.value = !activityTab.value) },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
 const hookToggles = [

@@ -15,6 +15,7 @@ import {
   PdfFindBar,
   PdfComments,
   PdfReviewSummary,
+  PdfActivity,
   createPdfAnnotator,
   provideAnnotator,
   type Annotation,
@@ -125,6 +126,11 @@ async function useRef() {
   <PdfReviewSummary :open="showSummary" @update:open="(open) => (showSummary = open)" />
   <!-- @vue-expect-error open is true or false -->
   <PdfReviewSummary open="yes" />
+  <PdfAnnotatorViewer :panel-tabs="['comments', 'activity']" />
+  <PdfActivity theme="dark" @select="(annotation) => console.log(annotation?.pageNumber)" />
+  <PdfActivity :annotator="annotator" />
+  <!-- @vue-expect-error the Activity list has no filter -->
+  <PdfActivity default-filter="open" />
   <PdfStyleBar :colors="['#e11d48', '#2563eb']" />
   <PdfAnnotatorViewer :show-style-bar="false" :colors="['red']" :tool-styles="{ text: { fontSize: 20 } }">
     <template #style-bar="{ annotator: p }"><button @click="p.setToolStyle('rectangle', null)">reset</button></template>

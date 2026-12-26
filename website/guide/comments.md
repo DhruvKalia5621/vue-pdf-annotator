@@ -26,6 +26,7 @@ The right panel shows only the comments. Add the list of all annotations as a se
 | `['annotations', 'comments']` | Both, as two tabs; the Annotations tab opens first |
 | `['comments', 'annotations']` | Both, and the Comments tab opens first |
 | `['annotations']` | Only the list of annotations |
+| `['comments', 'activity']` | The comments, and [what happened, and when](#what-happened-and-when) |
 
 ## A comment on a shape
 
@@ -157,6 +158,33 @@ The list is in page order, and it has the text changes too (replacements, insert
 
 The title comes from the viewer's `title`. Without one, the summary is named after the PDF's file name.
 
+## What happened, and when
+
+The **Activity** tab lists every step of the review, day by day, with its time:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" :user="{ id: '7', name: 'Ana' }" :panel-tabs="['comments', 'activity']" />
+```
+
+| A step | How it reads |
+| --- | --- |
+| A mark was made | **Sam** drew an ellipse on page 4, with “Could the four ways be a picture?” under it |
+| An answer | **You** answered on page 2, with the answer under it |
+| A resolve | **Ben** resolved a comment on page 2 |
+
+| | What happens |
+| --- | --- |
+| The order | Oldest first, under the name of each day. Steps at the same time keep page order. |
+| A mark and its first comment | One step, when whoever made the mark wrote the comment within 10 minutes (the comment box after drawing) |
+| Names | **You** for the `user`. **Anonymous** when there is no author, as in the Comments panel. |
+| Days and times | In the browser's language and time zone. Point at a time to see the full date. |
+| What was said | Two lines at most. The Comments panel has all of it. |
+| A click on a step | Selects the mark and scrolls the pages to it. Every step of the selected mark gets a line on the left. |
+| Something new | It shows at the end as it happens |
+| Nothing yet | "Nothing has happened yet" |
+
+The tab is only there when `panel-tabs` has `'activity'`. It has no count.
+
 ## What people can do
 
 | Where | What |
@@ -233,9 +261,10 @@ await annotator.previousOpenComment()
 await annotator.nextOpenComment({ author: '8' })    // only the comments Ben (id '8') started
 const summary = annotator.getReviewSummary()        // { title, pageCount, counts, rows }
 const csv = annotator.getReviewSummary({ format: 'csv' })  // or 'text', or 'html'
+const steps = annotator.getActivity()               // what happened, oldest first
 ```
 
-See [Headless: comments](/guide/headless-comments#the-review-summary) for the rows.
+See [Headless: comments](/guide/headless-comments#the-review-summary) for the rows, and [the steps](/guide/headless-comments#what-happened-and-when).
 
 ## Save each reply on your server
 
@@ -277,6 +306,12 @@ The summary is a building block too, for your own button:
 <PdfReviewSummary v-model:open="showSummary" title="Q1 plan" />
 ```
 
+The Activity list is a building block too. It takes `@select`, after a step was clicked:
+
+```vue
+<PdfActivity style="height: 600px" />
+```
+
 Without a `<PdfComments>` on the screen, **Reply** opens the box next to the annotation instead, and **N** is a plain key. `<PdfPages>` also takes `comment-after-draw` (`true`, `false` or `'required'`) and `comment-badges`.
 
 ## Good to know
@@ -294,3 +329,5 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - In the CSV file, a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so Excel shows it as text and does not run it as a formula.
 - Badges sit in the page's right margin. Two marks at the same height get their badges side by side. A PDF with text right up to the edge of the page can still have words under a badge.
 - A page comment has no place on its page: its `geometry` is `null`. Code that reads `annotation.geometry.x` must skip it (`annotation.type === 'page-comment'`).
+- The Activity list comes from the times the annotations keep: when a mark was made, when each reply was written, and when it was resolved. Moving a mark, changing its colour, editing words, reopening and deleting keep no time, so they are not in it. A reopened comment loses its resolve step.
+- Annotations saved without `createdAt` get the time they were loaded, so the Activity list shows them as made then.

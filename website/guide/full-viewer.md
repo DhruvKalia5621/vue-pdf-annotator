@@ -82,7 +82,7 @@ import 'vue-pdf-annotator/style.css'
 | `v-model:layout-mode` | `'continuous'` | `'single'`, `'continuous'`, `'facing'` or `'continuous-facing'` |
 | `default-show-sidebar` | `true` | The left panel starts open |
 | `default-show-annotations-sidebar` | `true` | The right panel starts open |
-| `panel-tabs` | `['comments']` | The tabs of the right panel. `['annotations', 'comments']` adds the list of all annotations. See [Comments and replies](/guide/comments). |
+| `panel-tabs` | `['comments']` | The tabs of the right panel. `['annotations', 'comments']` adds the list of all annotations; `['comments', 'activity']` adds [what happened, and when](/guide/comments#what-happened-and-when). See [Comments and replies](/guide/comments). |
 | `layout-style` | `{}` | Extra styles for the outer box, such as `{ height: '600px' }` |
 
 `hooks`, `tool-styles`, `load-on-demand`, `initial-page` and `initial-zoom` are read once, when the viewer is created.
