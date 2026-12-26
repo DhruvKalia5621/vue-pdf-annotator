@@ -38,6 +38,13 @@ Thousands of annotations are slow. We measured:
 - **It lists the annotations as they are now.** A deleted comment is not in it, and there is no history of changes.
 - **CSV is the only file.** There is no Excel (.xlsx) or PDF file; to make a PDF, use **Print** and choose "Save as PDF".
 
+## The Activity list and replays
+
+- **They come from the times the annotations keep:** when a mark was made, when each reply was written, and when it was resolved. Moving a mark, changing its colour, editing words, reopening and deleting keep no time, so they are not steps.
+- **A replay shows each mark as it is now.** A mark moved, recoloured or edited later looks like that from its first step. Deleted marks are not in it.
+- **Annotations saved without `createdAt`** get the time they were loaded, so they show as made then.
+- **More than 100 steps:** the slider shows no ticks, only its line.
+
 ## Not possible yet
 
 - **Saving annotations into the PDF file.** They are stored separately, as JSON.

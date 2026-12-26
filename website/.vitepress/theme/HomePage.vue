@@ -20,8 +20,11 @@ const ways = [
 const features = [
   { icon: 'highlighter', title: 'Mark text', text: 'Highlight, underline and strike out words.', link: '/guide/tools' },
   { icon: 'text-replace', title: 'Correct text', text: 'Say what to replace, or what to insert between two words.', link: '/guide/tools' },
-  { icon: 'message', title: 'Comment', text: 'Pins with a note, and text boxes on the page.', link: '/guide/tools' },
-  { icon: 'square', title: 'Draw', text: 'Rectangles, ellipses, arrows and freehand lines.', link: '/guide/tools' },
+  { icon: 'square', title: 'Draw', text: 'Rectangles, ellipses, arrows, freehand lines and text boxes.', link: '/guide/tools' },
+  { icon: 'message', title: 'Comments and replies', text: 'Comment on any mark or page, answer, and mark it resolved.', link: '/guide/comments' },
+  { icon: 'search', title: 'Find in the PDF', text: 'Every match is marked on the pages and next to the scrollbar.', link: '/guide/full-viewer#find-in-the-pdf' },
+  { icon: 'list', title: 'Review summary', text: 'Every comment and text change, to copy, print or save as CSV.', link: '/guide/comments#the-review-summary' },
+  { icon: 'history', title: 'Replay a review', text: 'See what happened day by day, and play it back step by step.', link: '/guide/comments#replay-a-review' },
   { icon: 'undo', title: 'Undo and redo', text: 'For changes by people and by your code.', link: '/guide/annotations#undo-and-redo' },
   { icon: 'lock', title: 'Protected PDFs', text: 'The viewer asks for the password, or you give it.', link: '/guide/opening-pdfs#protected-pdfs' },
   { icon: 'layout-continuous', title: 'Large PDFs in parts', text: 'Download only the parts people look at, if your server supports it.', link: '/guide/large-pdfs' },

@@ -112,6 +112,13 @@ export default defineConfig({
   },
 
   vite: {
+    plugins: [
+      // VitePress 1.6 was made for Vite 5; package.json gives it our Vite 7. In `docs:dev` its
+      // search then warns 'Failed to resolve "/@localSearchIndex"': VitePress knows the search
+      // index only by its name without the slash. This says both names are the same module.
+      // Remove it with VitePress 2, which is made for Vite 7.
+      { name: 'local-search-index-slash', enforce: 'pre', resolveId: (id) => (id === '/@localSearchIndex' ? id : undefined) },
+    ],
     css: {
       // The site's text styles (lists, tables, paragraphs) must not change the demos (class "vp-raw").
       postcss: { plugins: [postcssIsolateStyles({ includeFiles: [/vp-doc\.css/] })] },
