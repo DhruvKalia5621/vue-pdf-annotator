@@ -24,6 +24,8 @@ const panel = () => page.evaluate(() => {
     listMounted: Boolean(document.querySelector('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')),
     commentsShown: visible(comments),
     commentsHeader: visible(comments?.querySelector('.pdfpv-annotations__header')),
+    commentsTitle: visible(comments?.querySelector('.pdfpv-annotations__title')),
+    commentsSummary: visible(comments?.querySelector('[data-action="summary"]')),
     filters: [...document.querySelectorAll('[data-filter]')].map((b) => `${b.dataset.filter}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''} ${b.querySelector('span').textContent}`),
     cards: [...document.querySelectorAll('.pdfpv-thread')].map((c) => ({
       id: c.dataset.conversationId,
@@ -84,7 +86,7 @@ await page.click('[data-panel-tab="comments"]')
 await wait()
 s = await panel()
 check('Comments tab: open, the list hidden', s.commentsShown && !s.listShown && s.tabs[1] === 'comments* 2', s.tabs)
-check('inside tabs, the block header is hidden (the tab names it)', !s.commentsHeader, s)
+check('inside tabs, no second title (the tab names it); the header keeps its Summary button', !s.commentsTitle && s.commentsSummary, s)
 check('filters: Open is on, with counts', JSON.stringify(s.filters) === JSON.stringify(['open* 2', 'resolved 0', 'all 2']), s.filters)
 check('cards: the two pins, by page; the rectangle has no conversation yet', JSON.stringify(s.cards.map((c) => c.id)) === '["pin","old"]', s.cards)
 const pin = s.cards[0]

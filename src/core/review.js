@@ -3,7 +3,8 @@
 // The end of a review, without Vue and without the DOM:
 //
 //   byPlace            the order of the Comments panel: by page, then from the top
-//   stepOpenComment    the next (or previous) open comment from where the user is
+//   stepOpenComment    the next (or previous) open comment from where the user is (of one person)
+//   commentPeople      who started comments, and how many: the People menu
 //   reviewSummary      one row for each comment and each text change, and the counts
 //   summaryToCsv       ... as a CSV file (a spreadsheet)
 //   summaryToText      ... as plain lines (an email, a chat)
@@ -27,17 +28,66 @@ export const byPlace = (a, b) =>
 
 const isOpen = (annotation) => isConversation(annotation) && !annotation.resolved
 
+// ---------------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------------
+
+/** As the Comments panel names people. */
+export const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
+
+/** A person's id as a string, to compare people: '' for no author, or an author without an id. */
+export const personKey = (author) => (author?.id === undefined || author?.id === null ? '' : String(author.id))
+
+/** Who started a conversation: a pin's or page comment's author; on any other mark, who wrote its first reply (not who drew it). */
+export const starterOf = (annotation) => (openingComment(annotation) ?? annotation).author
+
+/** When it was started: the pin's or page comment's time, or the first reply's. */
+const startedAt = (annotation) => Date.parse((openingComment(annotation) ?? annotation).createdAt) || 0
+
+/**
+ * Everyone who started a conversation, with how many they started: you first, then by name, then
+ * the comments with no author id ("Anonymous"). The name is the one of their newest comment.
+ * @param {object[]} annotations
+ * @param {string|number|null} userId The current user's id: that person is `you`.
+ * @returns {{ id: string, name: string, count: number, you: boolean }[]}
+ */
+export function commentPeople(annotations, userId) {
+  const you = userId === undefined || userId === null || userId === '' ? null : String(userId)
+  const people = new Map()
+  for (const annotation of annotations) {
+    if (!isConversation(annotation)) continue
+    const author = starterOf(annotation)
+    const id = personKey(author)
+    const person = people.get(id) ?? { id, name: '', count: 0, you: id !== '' && id === you, at: -Infinity }
+    person.count++
+    const at = startedAt(annotation)
+    if (at >= person.at) {
+      person.at = at
+      person.name = id === '' ? 'Anonymous' : nameOf(author)
+    }
+    people.set(id, person)
+  }
+  const rank = (person) => (person.you ? 0 : person.id === '' ? 2 : 1)
+  return [...people.values()]
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .map(({ id, name, count, you: isYou }) => ({ id, name, count, you: isYou }))
+}
+
 /**
  * The open comment that comes after (direction 1) or before (-1) where the user is, round the end.
  * From the selected annotation's place (any annotation: a comment or not); with nothing selected,
- * from the top of the page being read.
+ * from the top of the page being read. With `author` (a person's id), only the comments that
+ * person started count; null or left out: everyone's.
  * @param {object[]} annotations
- * @param {{ selectedId?: string|null, currentPage?: number }} from
+ * @param {{ selectedId?: string|null, currentPage?: number, author?: string|null }} from
  * @param {1|-1} direction
  * @returns {object|null} The annotation (not a copy), or null when none is open.
  */
-export function stepOpenComment(annotations, { selectedId = null, currentPage = 1 } = {}, direction = 1) {
-  const open = annotations.filter(isOpen).sort(byPlace)
+export function stepOpenComment(annotations, { selectedId = null, currentPage = 1, author = null } = {}, direction = 1) {
+  const counts = author === null || author === undefined
+    ? isOpen
+    : (annotation) => isOpen(annotation) && personKey(starterOf(annotation)) === String(author)
+  const open = annotations.filter(counts).sort(byPlace)
   if (!open.length) return null
   const selected = selectedId ? annotations.find((annotation) => annotation.id === selectedId) : null
   if (selected) {
@@ -45,7 +95,7 @@ export function stepOpenComment(annotations, { selectedId = null, currentPage = 
     const all = (open.includes(selected) ? open : [...open, selected]).sort(byPlace)
     const at = all.indexOf(selected)
     // The others, starting after it and round the end
-    const ring = all.slice(at + 1).concat(all.slice(0, at)).filter(isOpen)
+    const ring = all.slice(at + 1).concat(all.slice(0, at))
     if (!ring.length) return selected // the only open one
     return direction === 1 ? ring[0] : ring.at(-1)
   }
@@ -59,8 +109,6 @@ export function stepOpenComment(annotations, { selectedId = null, currentPage = 
 
 const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
 const copyAuthor = (author) => (author ? { ...author } : null)
-/** As the Comments panel names people. */
-export const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
 
 /** "Highlight “Thursday at 10:30”", "Replacement “recieve” → “receive”", "Insertion “the” before “end”", "Comment". */
 function markOf(annotation) {

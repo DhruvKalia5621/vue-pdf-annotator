@@ -42,7 +42,7 @@ import { EVENTS } from './events.js'
 import { PdfAnnotatorError } from './errors.js'
 import { createThumbnailService } from './thumbnails.js'
 import { createFindService } from './find.js'
-import { byPlace, reviewSummary, stepOpenComment, summaryToCsv, summaryToHtml, summaryToText, titleFromSrc } from './review.js'
+import { byPlace, personKey, reviewSummary, starterOf, stepOpenComment, summaryToCsv, summaryToHtml, summaryToText, titleFromSrc } from './review.js'
 import { normalizeSource } from '../pdf/pdfSource.js'
 import { CANCEL, HOOK_OPTION_NAMES, createHookRegistry, isThenable, runHooks } from './hooks.js'
 import { DEFAULT_HISTORY_LIMIT, createHistory } from './history.js'
@@ -166,6 +166,10 @@ export function createPdfAnnotator(options = {}) {
     let currentPassword = typeof password === 'string' ? password : ''
     const currentUser = shallowRef(isPlainObject(user) ? user : null)
     const isReadOnly = shallowRef(Boolean(readOnly))
+    // The person chosen with a Comments panel's People button (their id, or '' for comments with no
+    // author id), or null for everyone: the arrows and N go through that person's comments, and the
+    // strips fade the others. Another PDF starts with everyone.
+    const commentAuthor = shallowRef(null)
 
     // Document loading. Async callbacks cannot see `activeSource` any more,
     // so the source of the load() call is remembered for its events.
@@ -359,6 +363,7 @@ export function createPdfAnnotator(options = {}) {
       }
       pendingList = list
       forgetHistory() // a new document: the old steps no longer make sense
+      commentAuthor.value = null // and everyone's comments again
       currentPassword = typeof password === 'string' ? password : ''
       const prepared = prepare(input)
       return list && prepared.kind === 'none' ? closeWithList(prepared) : openSource(prepared)
@@ -1322,19 +1327,39 @@ export function createPdfAnnotator(options = {}) {
 
     /**
      * Go to the next (1) or previous (-1) open comment: from the selected annotation's place, or
-     * from the top of the page being read. Selects it, shows the viewer's Comments tab, and brings
-     * it into view in `inView`.
+     * from the top of the page being read. With `author` (an id), only that person's comments
+     * count. Selects it, shows the viewer's Comments tab, and brings it into view in `inView`.
      * @returns {Promise<object|null>} A copy of it, or null when none is open.
      */
-    async function stepComment(direction, inView = view) {
-      const target = stepOpenComment(store.annotations.value, { selectedId: store.selectedId.value, currentPage: pagination.currentPage.value }, direction < 0 ? -1 : 1)
+    async function stepComment(direction, author = null, inView = view) {
+      const from = { selectedId: store.selectedId.value, currentPage: pagination.currentPage.value, author }
+      const target = stepOpenComment(store.annotations.value, from, direction < 0 ? -1 : 1)
       if (!target) return null
-      const open = store.annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved).sort(byPlace)
+      const theirs = author === null ? () => true : (annotation) => personKey(starterOf(annotation)) === author
+      const open = store.annotations.value.filter((annotation) => isConversation(annotation) && !annotation.resolved && theirs(annotation)).sort(byPlace)
       const step = { id: target.id, number: open.indexOf(target) + 1, total: open.length, pageNumber: target.pageNumber }
       for (const listener of [...conversationOpeners]) listener(target.id) // the viewer shows its Comments tab
       for (const listener of [...commentStepListeners]) listener(step)
       await scrollToAnnotation(target.id, {}, inView)
       return copyOrNull(findAnnotation(target.id))
+    }
+
+    /**
+     * The person of nextOpenComment({ author }): their id as a string, or null (everyone: also for
+     * no options). Anything else warns, and everyone's comments count.
+     */
+    function authorOption(name, options) {
+      if (options === undefined || options === null) return null
+      const got = (value) => (typeof value === 'function' ? 'a function' : typeof value === 'number' ? String(value) : JSON.stringify(value) ?? String(value))
+      if (!isPlainObject(options)) {
+        console.warn(`[vue-pdf-annotator] ${name}(): give the person as { author: '8' }, but got ${got(options)}. Every open comment counts.`)
+        return null
+      }
+      const { author } = options
+      if (author === undefined || author === null) return null
+      if (typeof author === 'string' || (typeof author === 'number' && Number.isFinite(author))) return String(author)
+      console.warn(`[vue-pdf-annotator] ${name}(): author must be a person's id, like '8', but got ${got(author)}. Every open comment counts.`)
+      return null
     }
 
     const SUMMARY_FORMATS = { csv: summaryToCsv, text: summaryToText, html: summaryToHtml }
@@ -1681,8 +1706,10 @@ export function createPdfAnnotator(options = {}) {
         commentStepListeners.add(listener)
         return () => commentStepListeners.delete(listener)
       },
-      /** The arrows, N and Shift+N: the next (1) or previous (-1) open comment. */
-      userStepComment: (direction) => (destroyed ? undefined : act('user', () => stepComment(direction))),
+      /** The person chosen with a Comments panel's People button: an id, '' (no author id) or null (everyone). */
+      commentAuthor,
+      /** The arrows, N and Shift+N: the next (1) or previous (-1) open comment (of the chosen person). */
+      userStepComment: (direction) => (destroyed ? undefined : act('user', () => stepComment(direction, commentAuthor.value))),
 
       // ----- Opening a conversation (the Reply button -> a comments panel) -----
       /** true while a comments panel (<PdfComments>) is shown somewhere: the Reply button needs one. */
@@ -1843,10 +1870,13 @@ export function createPdfAnnotator(options = {}) {
       scrollToAnnotation: method(scrollToAnnotation),
 
       // The end of a review (see src/core/review.js)
-      /** Go to the next open comment and select it. Promise of a copy of it, or null when none is open. */
-      nextOpenComment: method(() => stepComment(1)),
+      /**
+       * Go to the next open comment and select it. Promise of a copy of it, or null when none is open.
+       * { author: '8' }: only the comments that person started (not the panel's choice: everyone by default).
+       */
+      nextOpenComment: method((options) => stepComment(1, authorOption('nextOpenComment', options))),
       /** The same, backwards. */
-      previousOpenComment: method(() => stepComment(-1)),
+      previousOpenComment: method((options) => stepComment(-1, authorOption('previousOpenComment', options))),
       /** Every comment and text change, by page, with the counts; or as 'csv', 'text' or 'html'. */
       getReviewSummary,
 

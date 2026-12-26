@@ -17,7 +17,7 @@
           +-- PdfPages            the pages, drawing, keys        (building block)
           +-- right panel         see `panelTabs`; by default only the comments:
                 PdfComments         conversations and replies, the arrows to the next
-                                    open comment (N), the Summary button (building block)
+                                    open comment (N), the People and Summary buttons (building block)
                 PdfAnnotationList   annotation list, when asked for (building block)
 
   The building blocks are exported too: developers can place them in their
@@ -154,6 +154,9 @@ const props = defineProps({
   // A Summary button in the Comments panel: every comment and text change, to copy, print or
   // save as CSV (named after `title`). false: no button.
   summary: { type: Boolean, default: true },
+  // A People button in the Comments panel: only the comments one person started (with 2 or
+  // more people). false: no button.
+  personFilter: { type: Boolean, default: true },
   // Show the floating menu (Color, Delete) next to the selected annotation.
   // Replace its buttons with #selection-menu, or all of it with #selection-popover.
   showSelectionMenu: { type: Boolean, default: true },
@@ -522,6 +525,7 @@ defineExpose({
           :page-comments="pageComments"
           :comment-arrows="commentArrows"
           :summary="summary"
+          :person-filter="personFilter"
         />
       </aside>
     </div>

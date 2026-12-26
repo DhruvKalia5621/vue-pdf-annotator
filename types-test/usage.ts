@@ -379,6 +379,14 @@ console.log(allFound, findState)
 // ----- The end of a review: the open comments, the summary -----
 annotator.nextOpenComment().then((annotation) => annotation?.pageNumber)
 annotator.previousOpenComment().then((annotation) => annotation && annotation.id)
+annotator.nextOpenComment({ author: '8' })
+annotator.previousOpenComment({ author: 8 })
+annotator.nextOpenComment({ author: null })
+const someone: import('vue-pdf-annotator').OpenCommentOptions = { author: annotator.state.user?.id }
+// @ts-expect-error the person's id, not the person
+annotator.nextOpenComment({ author: { id: '8' } })
+// @ts-expect-error give it as { author }
+annotator.nextOpenComment('8')
 const openLeft: number = annotator.state.openComments
 const summary: import('vue-pdf-annotator').ReviewSummary = annotator.getReviewSummary()
 const { comments, open, resolved, textChanges } = summary.counts
@@ -394,7 +402,7 @@ const notData: import('vue-pdf-annotator').ReviewSummary = annotator.getReviewSu
 annotator.getReviewSummary({ format: 'pdf' })
 // @ts-expect-error the state is read-only
 annotator.state.openComments = 0
-console.log(openLeft, comments, open, resolved, textChanges, csv, onlyComments, printPage, notData)
+console.log(openLeft, comments, open, resolved, textChanges, csv, onlyComments, printPage, notData, someone)
 
 annotator.destroy()
 const destroyed: boolean = annotator.isDestroyed()

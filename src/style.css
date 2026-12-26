@@ -1662,6 +1662,10 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
+/* One person's comments (the People button of the Comments panel): the other lines fade */
+.pdfpv-scrollmarks__mark.is-other:not(.is-selected) {
+  opacity: 0.22;
+}
 /* Words found with Find in the PDF: a thin line each, over the marks (which fade meanwhile) */
 .pdfpv-scrollmarks.is-finding .pdfpv-scrollmarks__mark {
   opacity: 0.25;
@@ -1741,9 +1745,15 @@
   min-height: 0;
   border: 0;
 }
-/* With tabs, the tab already names the block and shows its count */
-.pdfpv-rightpanel.has-tabs .pdfpv-annotations__header {
+/* With tabs, the tab already names the block and shows its count: the header stays only for its
+   buttons (the People and Summary buttons of the comments), without the title */
+.pdfpv-rightpanel.has-tabs .pdfpv-annotations__header:not(.has-buttons),
+.pdfpv-rightpanel.has-tabs .pdfpv-annotations__title {
   display: none;
+}
+.pdfpv-rightpanel.has-tabs .pdfpv-annotations__header {
+  justify-content: flex-end;
+  height: 40px;
 }
 .pdfpv-rightpanel .pdfpv-tabs {
   padding: 0 16px;
@@ -2359,6 +2369,116 @@
 .pdfpv-comments__summary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+/* The People button, before Summary (a PdfMenu): a people icon; the face and name of who is chosen */
+.pdfpv-comments__people {
+  margin: 0 6px 0 auto;
+}
+.pdfpv-comments__people .pdfpv-menu__button {
+  gap: 5px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pdfpv-comments__people .pdfpv-menu__button > .pdfpv-icon:not(.pdfpv-menu__caret) {
+  color: var(--pdfpv-muted);
+}
+.pdfpv-comments__people .pdfpv-menu__button:hover:not(:disabled) {
+  background: var(--pdfpv-surface-2);
+}
+.pdfpv-comments__people.is-chosen .pdfpv-menu__button {
+  padding-left: 4px;
+  color: var(--pdfpv-accent);
+  background: var(--pdfpv-accent-soft);
+  border-color: var(--pdfpv-accent);
+}
+.pdfpv-comments__people .pdfpv-menu__button .pdfpv-comments__person-name {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The list: a face, the name, how many comments they started, the tick */
+.pdfpv-comments__people .pdfpv-menu__list {
+  min-width: 210px;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
+.pdfpv-comments__people .pdfpv-menu__option {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto 15px;
+}
+.pdfpv-comments__people .pdfpv-menu__option > span {
+  padding-right: 0;
+}
+.pdfpv-comments__people .pdfpv-menu__option .pdfpv-comments__person-name {
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pdfpv-comments__people .pdfpv-menu__check {
+  margin-left: 0;
+}
+.pdfpv-comments__person-icon {
+  display: grid;
+  place-items: center;
+  color: var(--pdfpv-muted);
+}
+.pdfpv-comments__person-count {
+  color: var(--pdfpv-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+/* "Only Ben’s comments", under the tabs while one person is chosen */
+.pdfpv-comments__only {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 16px;
+  color: var(--pdfpv-accent);
+  background: var(--pdfpv-accent-soft);
+  border-bottom: 1px solid var(--pdfpv-border-soft);
+  font-size: 12.5px;
+}
+.pdfpv-comments__only span {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdfpv-comments__everyone {
+  flex: none;
+  padding: 0;
+  color: var(--pdfpv-text);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* The empty message's Show everyone */
+.pdfpv-empty__everyone {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin-top: 12px;
+  padding: 0 11px;
+  color: var(--pdfpv-text);
+  background: transparent;
+  border: 1px solid var(--pdfpv-border);
+  border-radius: 14px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdfpv-empty__everyone:hover {
+  background: var(--pdfpv-surface-2);
 }
 /* Read by screen readers only */
 .pdfpv-sr-only {

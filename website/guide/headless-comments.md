@@ -117,9 +117,12 @@ annotator.on('state-change', () => (left.textContent = `${annotator.state.openCo
 | --- | --- |
 | `nextOpenComment()` | Selects the next open comment in page order and scrolls the pages to it. After the last one, the first. Promise of a copy of it, or `null` when none is open. |
 | `previousOpenComment()` | The same, backwards |
+| `nextOpenComment({ author: '8' })` | Only the comments the person with id `'8'` started. A number works too. `null` or left out: everyone's. |
 | `state.openComments` | How many are open |
 
 It starts from the selected annotation, or from the top of the page being read when nothing is selected. The **N** key does this only while a `<PdfComments>` is on the screen.
+
+`author` is the `id` of who started the comment: a pin's or page comment's author, or on any other mark, who wrote its first comment.
 
 ## The review summary
 

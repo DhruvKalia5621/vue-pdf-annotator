@@ -70,6 +70,8 @@ const find = ref(true)
 // The arrows to the next open comment (and N), and the Summary button, in the Comments panel.
 const commentArrows = ref(true)
 const summary = ref(true)
+// The People button in the Comments panel: only the comments one person started.
+const personFilter = ref(true)
 
 // true = the viewer uses OUR slot content (list rows, messages) instead of its own.
 const customSlots = ref(false)
@@ -84,6 +86,40 @@ function addLockedExample() {
 		readOnly: true,
 		custom: { note: 'approved by the client' },
 	})
+}
+
+// Sample comments from several people, for trying the People button (and the arrows, N and the
+// summary): Ana is you, Ben, Sam and Mia are others, and one comment has no author (Anonymous).
+// Some have answers, some are resolved. A second click replaces them instead of adding more.
+function addSampleComments() {
+	const ana = user
+	const ben = { id: '8', name: 'Ben' }
+	const sam = { id: '9', name: 'Sam' }
+	const mia = { id: '10', name: 'Mia' }
+	const pages = Math.max(1, viewer.value.instance.state.totalPages || 1)
+	const page = (n) => Math.min(n, pages)
+	const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString()
+	const answer = (author, text, hours) => ({ author, text, createdAt: ago(hours), updatedAt: ago(hours) })
+	const done = (by, hours) => ({ by, at: ago(hours) })
+	const pin = (n, y, author, text, hours, more = {}) => ({ type: 'comment', pageNumber: page(n), geometry: { x: 0.9, y }, content: { text }, author, createdAt: ago(hours), ...more })
+	const sample = [
+		pin(1, 0.12, ben, 'Can the title say what this tool is for?', 50, { replies: [answer(ana, "Good idea, I'll add a line under it.", 48)] }),
+		// Drawn by Sam, but Ben wrote the first comment: it counts as Ben's
+		{ type: 'rectangle', pageNumber: page(1), geometry: { x: 0.08, y: 0.55, width: 0.35, height: 0.12 }, author: sam, createdAt: ago(47),
+			replies: [answer(ben, 'This picture is too small.', 47), answer(sam, 'I can make it bigger.', 30)] },
+		{ type: 'page-comment', pageNumber: page(2), content: { text: 'The text on this page is hard to read.' }, author: mia, createdAt: ago(26) },
+		pin(2, 0.4, ben, 'Is this date still right?', 45, { replies: [answer(sam, 'Yes, I checked it.', 40)], resolved: done(ana, 39) }),
+		pin(2, 0.75, null, 'Who should sign this?', 20),
+		{ type: 'ellipse', pageNumber: page(3), geometry: { x: 0.55, y: 0.3, width: 0.3, height: 0.1 }, author: sam, createdAt: ago(28),
+			replies: [answer(sam, 'Could this part be a list?', 28)] },
+		pin(3, 0.7, ana, 'Please check this with the client.', 6),
+		pin(4, 0.2, ben, 'Typo in the second line.', 70, { resolved: done(ben, 60) }),
+		pin(5, 0.3, sam, 'Show the install line first.', 22, { replies: [answer(ben, 'Agreed.', 21)] }),
+		{ type: 'page-comment', pageNumber: page(5), content: { text: 'This page looks good to me.' }, author: ana, createdAt: ago(5), resolved: done(ana, 4) },
+		pin(6, 0.5, ben, 'Add a link to the docs here.', 3),
+	].map((item, i) => ({ ...item, id: `sample-${i + 1}`, replies: (item.replies ?? []).map((reply, j) => ({ ...reply, id: `sample-${i + 1}-${j + 1}` })) }))
+	annotations.value = [...annotations.value.filter((a) => !a.id.startsWith('sample-')), ...sample]
+	addLog('Add sample comments', `${sample.length} comments: Ana (you) 2, Ben 5, Sam 2, Mia 1, Anonymous 1`)
 }
 
 // Our PDFs, the small test PDF, and two failure scenarios.
@@ -172,6 +208,7 @@ const toggles = [
 	{ label: 'Find', hint: 'The find prop: the Find button and Ctrl+F. Off: Ctrl+F is the browser\'s own', on: () => find.value, flip: () => (find.value = !find.value) },
 	{ label: 'Comment arrows', hint: 'The comment-arrows prop: the arrows next to Open / Resolved / All, and N / Shift+N', on: () => commentArrows.value, flip: () => (commentArrows.value = !commentArrows.value) },
 	{ label: 'Summary', hint: 'The summary prop: the Summary button in the Comments panel', on: () => summary.value, flip: () => (summary.value = !summary.value) },
+	{ label: 'People filter', hint: "The person-filter prop: the People button in the Comments panel (one person's comments)", on: () => personFilter.value, flip: () => (personFilter.value = !personFilter.value) },
 	{ label: 'Annotations tab', hint: "panel-tabs: ['annotations', 'comments']", on: withList, flip: toggleList },
 	{ label: 'Viewer read-only', hint: 'The read-only prop', on: () => readOnly.value, flip: () => (readOnly.value = !readOnly.value) },
 ]
@@ -236,6 +273,13 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 				</section>
 
 				<section class="demo__group">
+					<h3>Test data</h3>
+					<button class="demo__action" data-test="add-sample-comments"
+						title="11 comments from Ana (you), Ben, Sam, Mia and Anonymous: some answered, some resolved. Again: replaces them."
+						@click="addSampleComments">Add sample comments</button>
+				</section>
+
+				<section class="demo__group">
 					<h3>Theme</h3>
 					<div class="demo__row demo__seg">
 						<button v-for="t in themes" :key="t" :class="{ active: theme === t }" @click="theme = t">{{ t }}</button>
@@ -269,7 +313,7 @@ standalone.on('document-loaded', async ({ totalPages }) => {
 			<div class="demo__viewer">
 				<PdfAnnotatorViewer :key="String(loadOnDemand)" v-model:annotations="annotations" ref="viewer" v-model:layout-mode="layout" :user="user"
 					:read-only="readOnly" :src="pdfUrl" :theme="theme" :load-on-demand="loadOnDemand" :panel-tabs="panelTabs"
-					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" :comment-arrows="commentArrows" :summary="summary" title="Sample Proof">
+					:comment-after-draw="commentAfterDraw" :keep-tool="keepTool" :comment-badges="commentBadges" :page-comments="pageComments" :show-selection-menu="selectionMenu" :scroll-marks="scrollMarks" :find="find" :comment-arrows="commentArrows" :summary="summary" :person-filter="personFilter" title="Sample Proof">
 					<!-- The developer's own buttons in the header -->
 					<template #header-actions>
 						<button class="demo__action" @click="addLog('my-save-button clicked')">Save</button>

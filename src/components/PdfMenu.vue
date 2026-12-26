@@ -13,6 +13,10 @@
                     Esc                              close (back to the button)
                     Tab                              close
   A click outside closes it.
+
+  Slots (the caret and the tick stay):
+    #button="{ option }"               what the button shows of the current option
+    #option="{ option, selected }"     an option in the list
 -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
@@ -116,8 +120,10 @@ function onListKeydown(event) {
       @click="open ? close() : show()"
       @keydown="onButtonKeydown"
     >
-      <PdfIcon v-if="current?.icon" :name="current.icon" :size="18" />
-      <span v-if="!iconOnly" class="pdfpv-menu__value">{{ current?.label ?? '' }}</span>
+      <slot name="button" :option="current">
+        <PdfIcon v-if="current?.icon" :name="current.icon" :size="18" />
+        <span v-if="!iconOnly" class="pdfpv-menu__value">{{ current?.label ?? '' }}</span>
+      </slot>
       <PdfIcon name="chevron-down" :size="14" class="pdfpv-menu__caret" />
     </button>
     <ul
@@ -142,8 +148,10 @@ function onListKeydown(event) {
         @click="choose(option)"
         @pointermove="active = index"
       >
-        <PdfIcon v-if="option.icon" :name="option.icon" :size="18" />
-        <span>{{ option.label }}</span>
+        <slot name="option" :option="option" :selected="option === current">
+          <PdfIcon v-if="option.icon" :name="option.icon" :size="18" />
+          <span>{{ option.label }}</span>
+        </slot>
         <PdfIcon v-if="option === current" name="check" :size="15" class="pdfpv-menu__check" />
       </li>
     </ul>

@@ -97,6 +97,37 @@ Two arrows at the end of the Open / Resolved / All row go to the next or the pre
 
 **N** works on the pages and in the Comments panel, but not while typing in a box. Screen readers hear where it went: "Open comment 2 of 4, page 3."
 
+## Show one person's comments
+
+The **People** button at the top of the Comments panel shows only the comments one person started:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" :user="{ id: '7', name: 'Ana' }" />  <!-- the button is there -->
+<PdfAnnotatorViewer src="/my-file.pdf" :person-filter="false" />            <!-- no People button -->
+```
+
+| In its menu | |
+| --- | --- |
+| **Everyone** | Every comment. This is where it starts. |
+| **You (Ana)** | The comments you started, first in the list |
+| Ben, Sam… | Everyone else, by name, each with how many comments they started |
+
+| While Ben is chosen | What happens |
+| --- | --- |
+| The list | Only the comments Ben started. A comment Ben only answered is not in it. |
+| Open / Resolved / All | They count only Ben's comments |
+| A line under the tabs | "Only Ben’s comments", with **Show everyone** |
+| The arrows and **N** | Only Ben's open comments. Screen readers hear "Open comment 1 of 3 by Ben, page 1." |
+| The strip next to the scrollbar | The lines of everyone else's marks fade |
+| Someone else's mark is selected | Its card shows anyway |
+| The summary | Still the whole review |
+| The panel is closed | Ben stays chosen |
+| Another PDF | Everyone again |
+
+The button shows when 2 or more people have started comments. It works in a read-only viewer too.
+
+Who started a comment: the author of a comment pin or a page comment. On any other mark, who wrote its first comment, not who drew it.
+
 ## The review summary
 
 The **Summary** button at the top of the Comments panel shows every comment in a list you can copy, print or save:
@@ -199,6 +230,7 @@ Go through the open comments, or get the summary, from your code:
 annotator.state.openComments                        // 4
 await annotator.nextOpenComment()                   // selects it and scrolls to it; null when none is open
 await annotator.previousOpenComment()
+await annotator.nextOpenComment({ author: '8' })    // only the comments Ben (id '8') started
 const summary = annotator.getReviewSummary()        // { title, pageCount, counts, rows }
 const csv = annotator.getReviewSummary({ format: 'csv' })  // or 'text', or 'html'
 ```
@@ -234,8 +266,9 @@ annotator.addHook('before-update', async (annotation, { reply }) => {
 | `page-comments` | `true`: the box for a [comment on the page](#a-comment-on-a-page) being read. Default `false` |
 | `comment-arrows` | The arrows and **N** / **Shift + N**, in the panel and on the pages. Default `true` |
 | `summary` | The **Summary** button. Default `true` |
+| `person-filter` | The **People** button. The arrows, **N** and the strip of `<PdfPages>` follow it. Default `true` |
 | `@select` | A conversation was clicked |
-| `#empty="{ filter, readOnly }"` | Your own message when nothing matches |
+| `#empty="{ filter, readOnly, person }"` | Your own message when nothing matches. `person` is `{ id, name }` of who is chosen, or `null` |
 
 The summary is a building block too, for your own button:
 
@@ -254,6 +287,9 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - Avatars show a person's initials, in a quiet colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
 - The summary lists what is in the annotations now. A comment that was deleted is not in it.
+- The People button tells people apart by `author.id`. Comments whose author has no `id` count together, as **Anonymous**.
+- The People button shows the name from the person's newest comment, so a new name shows there too.
+- `nextOpenComment({ author })` does not follow the People button: without `author`, it goes through everyone's comments.
 - **Copy** puts a table on the clipboard on `https://` pages and on `localhost`. On other pages it copies only the plain lines. If the browser says no, the button says "Couldn't copy", and **Save as CSV** still works.
 - In the CSV file, a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front, so Excel shows it as text and does not run it as a formula.
 - Badges sit in the page's right margin. Two marks at the same height get their badges side by side. A PDF with text right up to the edge of the page can still have words under a badge.

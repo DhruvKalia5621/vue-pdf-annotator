@@ -858,6 +858,15 @@ export interface ReviewSummary {
 /** The summary as a file's text: 'csv' (for Excel), 'text' (for an email or a chat), 'html' (a page to print). */
 export type ReviewSummaryFormat = 'csv' | 'text' | 'html'
 
+/** nextOpenComment() and previousOpenComment(). */
+export interface OpenCommentOptions {
+  /**
+   * Only the comments this person started (their `author.id`; a number counts as its text).
+   * null or left out: everyone's. A Comments panel's People choice does not change it.
+   */
+  author?: string | number | null
+}
+
 export interface ReviewSummaryOptions {
   /** Instead of the viewer's title or the file name. */
   title?: string
@@ -1058,9 +1067,9 @@ export interface PdfAnnotator {
    * Comments tab and brings it into view.
    * @returns A copy of it, or null when none is open.
    */
-  nextOpenComment(): Promise<Annotation | null>
+  nextOpenComment(options?: OpenCommentOptions): Promise<Annotation | null>
   /** The same, backwards: before the first, the last. */
-  previousOpenComment(): Promise<Annotation | null>
+  previousOpenComment(options?: OpenCommentOptions): Promise<Annotation | null>
   /** Every comment and text change, by page (in reading order on a page), with the counts. */
   getReviewSummary(options?: ReviewSummaryOptions & { format?: undefined | null }): ReviewSummary
   /** The same as the text of a file: CSV (with a BOM, for Excel), plain text or a whole HTML page. */
@@ -1389,6 +1398,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   commentArrows?: boolean
   /** A Summary button in the Comments panel: every comment and text change, to copy, print or save as CSV. Default true. */
   summary?: boolean
+  /** A People button in the Comments panel (with 2 or more people): only the comments one person started. Default true. */
+  personFilter?: boolean
   /** The colors the style bar offers (any CSS colors). */
   colors?: string[] | null
 }
@@ -1696,13 +1707,18 @@ export interface PdfCommentsProps extends BlockProps {
   commentArrows?: boolean
   /** A Summary button in the header that opens <PdfReviewSummary>. Default true. */
   summary?: boolean
+  /**
+   * A People button in the header (with 2 or more people): only the comments one person started.
+   * The arrows, N and the strip of <PdfPages> follow. Default true.
+   */
+  personFilter?: boolean
   /** After a card was clicked and its annotation selected. */
   onSelect?: (annotation: Annotation | null) => void
 }
 
 export interface PdfCommentsSlots {
-  /** When no conversation matches the filter. */
-  empty?: SlotFn<{ filter: CommentFilter; readOnly: boolean }>
+  /** When no conversation matches the filter. `person`: the one chosen with the People button, or null (everyone). */
+  empty?: SlotFn<{ filter: CommentFilter; readOnly: boolean; person: { id: string; name: string } | null }>
 }
 
 /** Conversations: comment pins and every annotation with replies. Answer, edit your own replies, resolve. */

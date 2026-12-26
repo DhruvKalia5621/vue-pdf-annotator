@@ -29,10 +29,16 @@
   The Summary button (in the header) opens <PdfReviewSummary>: every comment and
   text change, to copy, print or save as CSV.
 
+  The People button (in the header, with 2 or more people): only the comments one
+  person started. The tabs count theirs, the arrows and N go through theirs, a
+  line says "Only Ben’s comments", and the strips next to the scrollbar fade the
+  other marks. The selected card still shows. The summary stays the whole review.
+
   Props:   annotator, theme, defaultFilter ('open' | 'resolved' | 'all'), pageComments (default false),
-           commentArrows (default true: the arrows and N), summary (default true: the Summary button)
+           commentArrows (default true: the arrows and N), summary (default true: the Summary button),
+           personFilter (default true: the People button)
   Event:   select(annotation), after it was selected
-  Slots:   #empty="{ filter, readOnly }"   shown when no conversation matches
+  Slots:   #empty="{ filter, readOnly, person }"   shown when no conversation matches
 -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -40,12 +46,13 @@ import PdfIcon from './PdfIcon.vue'
 import PdfReplyBox from './PdfReplyBox.vue'
 import PdfAvatar from './PdfAvatar.vue'
 import PdfReviewSummary from './PdfReviewSummary.vue'
+import PdfMenu from './PdfMenu.vue'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
 import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { ANNOTATION_LABELS, ANNOTATION_ICONS, isConversation, openingComment } from '../annotations/annotationModel.js'
 import { annotationSnippet } from '../utils/snippet.js'
 import { MAIN_COLOR_KEY } from '../annotations/styleControls.js'
-import { TEXT_CHANGE_TYPES, byPlace } from '../core/review.js'
+import { TEXT_CHANGE_TYPES, byPlace, commentPeople, nameOf, personKey, starterOf } from '../core/review.js'
 import { handleCommentKey } from '../utils/annotationKeys.js'
 
 const FILTERS = ['open', 'resolved', 'all']
@@ -62,6 +69,8 @@ const props = defineProps({
   commentArrows: { type: Boolean, default: true },
   // The Summary button in the header: the review summary (<PdfReviewSummary>).
   summary: { type: Boolean, default: true },
+  // The People button in the header: only the comments one person started.
+  personFilter: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['select'])
@@ -71,7 +80,7 @@ const internal = annotator[INTERNAL]
 const state = annotator.state
 const themeAttrs = useBlockTheme(props)
 
-const { annotations, selectedId } = internal
+const { annotations, selectedId, commentAuthor } = internal
 const readOnly = computed(() => state.readOnly)
 
 const filter = ref(props.defaultFilter)
@@ -80,15 +89,100 @@ const filterLabels = { open: 'Open', resolved: 'Resolved', all: 'All' }
 /** The annotation the Reply button opened: shown even before it has a reply. */
 const draftFor = ref(null)
 
+// ---------------------------------------------------------------------------
+// Whose comments: the People button
+// ---------------------------------------------------------------------------
+/** Everyone who started a comment, with how many: you first, then by name. */
+const people = computed(() => commentPeople(annotations.value, state.user?.id ?? null))
+/** The name of the chosen person, kept when their comments go: the button and the line still say who. */
+const remembered = ref(null)
+watch(
+  [people, commentAuthor],
+  () => {
+    const found = people.value.find((person) => person.id === commentAuthor.value)
+    if (found) remembered.value = { id: found.id, name: found.name }
+  },
+  { immediate: true },
+)
+/** The person chosen (shared with the instance: the arrows, N and the strips follow), or null for everyone. */
+const chosen = computed(() => {
+  const id = props.personFilter ? commentAuthor.value : null
+  if (id === null) return null
+  const found = people.value.find((person) => person.id === id)
+  const name = found?.name ?? (remembered.value?.id === id ? remembered.value.name : id === '' ? 'Anonymous' : 'Someone')
+  return { id, name, count: found?.count ?? 0, you: id !== '' && id === String(state.user?.id ?? '') }
+})
+/** The button shows with 2 or more people, and while someone is chosen (also when their comments went). */
+const showPeople = computed(() => props.personFilter && (people.value.length > 1 || chosen.value !== null))
+const peopleOptions = computed(() => {
+  const listed = [...people.value]
+  if (chosen.value && !listed.some((person) => person.id === chosen.value.id)) listed.push(chosen.value)
+  return [
+    { value: 'everyone', label: 'Everyone', count: conversations.value.length, person: null },
+    ...listed.map((person) => ({ value: `person:${person.id}`, label: person.you ? `You (${person.name})` : person.name, count: person.count, person })),
+  ]
+})
+/** The face of a person (none for the comments with no author id). */
+const faceOf = (person) => (person.id === '' ? null : { id: person.id, name: person.name })
+/** What the panel says about the chosen person. */
+const whose = computed(() => {
+  const person = chosen.value
+  if (!person) return null
+  if (person.you) {
+    return { only: 'Only your comments', none: 'You have no comments', noResolved: 'You have no resolved comments', allResolved: 'All your comments are resolved', by: 'by you' }
+  }
+  if (person.id === '') {
+    return { only: 'Only anonymous comments', none: 'No anonymous comments', noResolved: 'No resolved anonymous comments', allResolved: 'All anonymous comments are resolved', by: 'by Anonymous' }
+  }
+  const { name } = person
+  return { only: `Only ${name}’s comments`, none: `${name} has no comments`, noResolved: `${name} has no resolved comments`, allResolved: `All of ${name}’s comments are resolved`, by: `by ${name}` }
+})
+
+const peopleMenu = ref(null)
+const filtersRef = ref(null)
+function choosePerson(value) {
+  commentAuthor.value = value === 'everyone' ? null : value.slice('person:'.length)
+}
+/** "Show everyone": the focus goes to the People button (or, if it went too, to the tab shown). */
+async function showEveryone() {
+  commentAuthor.value = null
+  await nextTick()
+  const button = peopleMenu.value?.$el?.querySelector?.('.pdfpv-menu__button')
+  ;(button ?? filtersRef.value?.querySelector('[aria-pressed="true"]'))?.focus()
+}
+
+// The choice goes with the panel, and with the prop
+watch(
+  () => props.personFilter,
+  (on) => {
+    if (!on) commentAuthor.value = null
+  },
+)
+onBeforeUnmount(() => {
+  if (props.personFilter) commentAuthor.value = null
+})
+
 // By page, then from the top (byPlace). A page comment (no place) comes first on its page, oldest first.
 const conversations = computed(() => annotations.value.filter(isConversation))
+/** Started by the chosen person (everyone's when nobody is chosen). */
+const isTheirs = (annotation) => chosen.value === null || personKey(starterOf(annotation)) === chosen.value.id
+const shown = computed(() => (chosen.value === null ? conversations.value : conversations.value.filter(isTheirs)))
 const counts = computed(() => {
-  const resolved = conversations.value.filter((annotation) => annotation.resolved).length
-  return { open: conversations.value.length - resolved, resolved, all: conversations.value.length }
+  const resolved = shown.value.filter((annotation) => annotation.resolved).length
+  return { open: shown.value.length - resolved, resolved, all: shown.value.length }
 })
 
 const matches = (annotation) =>
-  filter.value === 'all' || (filter.value === 'resolved' ? Boolean(annotation.resolved) : !annotation.resolved)
+  isTheirs(annotation) && (filter.value === 'all' || (filter.value === 'resolved' ? Boolean(annotation.resolved) : !annotation.resolved))
+
+const emptyTitle = computed(() => {
+  const words = whose.value
+  if (filter.value === 'resolved') return words ? words.noResolved : 'No resolved comments'
+  if (filter.value === 'open' && counts.value.all) return words ? words.allResolved : 'All comments are resolved'
+  return words ? words.none : 'No comments yet'
+})
+/** For your own #empty message: { id, name } of the chosen person, or null. */
+const emptyPerson = computed(() => (chosen.value ? { id: chosen.value.id, name: chosen.value.name } : null))
 
 /** The cards: conversations that match the filter, plus the selected one and the one being answered. */
 const cards = computed(() =>
@@ -120,11 +214,6 @@ function timeAgo(iso) {
 }
 const fullDate = (iso) => new Date(iso).toLocaleString()
 const edited = (reply) => Date.parse(reply.updatedAt) - Date.parse(reply.createdAt) > 1000
-
-const nameOf = (author) => author?.name || (author ? 'Someone' : 'Anonymous')
-
-/** Who started the conversation: on a shape, who commented (not who drew it); on a pin or page comment, its author. */
-const starterOf = (annotation) => (openingComment(annotation) ?? annotation).author
 
 /** The answers under the opening comment (a pin's note is not a reply, so: all of its replies). */
 const answersOf = (annotation) => (openingComment(annotation) ? annotation.replies.slice(1) : annotation.replies)
@@ -246,7 +335,7 @@ const forgetStepListener = internal.onCommentStep(async ({ id, number, total, pa
   if (filter.value === 'resolved') filter.value = 'open' // it is open: show it among the open ones
   said.value = ''
   await nextTick()
-  said.value = `Open comment ${number} of ${total}, page ${pageNumber}.`
+  said.value = `Open comment ${number} of ${total}${whose.value ? ` ${whose.value.by}` : ''}, page ${pageNumber}.`
   await nextTick() // the viewer may have just shown this panel
   reveal(id) // also when it was selected already (the only open one)
 })
@@ -273,9 +362,33 @@ const documentTitle = computed(() => internal.documentTitle.value)
 
 <template>
   <aside class="pdfpv-annotations pdfpv-comments" v-bind="themeAttrs" aria-label="Comments" @keydown="onKeydown">
-    <div class="pdfpv-annotations__header">
+    <div class="pdfpv-annotations__header" :class="{ 'has-buttons': summary || showPeople }">
       <!-- No number here: the Open / Resolved / All tabs below count -->
       <h3 class="pdfpv-annotations__title">Comments</h3>
+      <PdfMenu
+        v-if="showPeople"
+        ref="peopleMenu"
+        class="pdfpv-comments__people"
+        :class="{ 'is-chosen': chosen }"
+        :options="peopleOptions"
+        :value="chosen ? `person:${chosen.id}` : 'everyone'"
+        label="Whose comments"
+        align="end"
+        @select="choosePerson"
+      >
+        <template #button="{ option }">
+          <template v-if="option?.person">
+            <PdfAvatar :author="faceOf(option.person)" :size="18" />
+            <span class="pdfpv-comments__person-name">{{ option.person.you ? 'You' : option.person.name }}</span>
+          </template>
+          <PdfIcon v-else name="people" :size="16" />
+        </template>
+        <template #option="{ option }">
+          <PdfAvatar v-if="option.person" :author="faceOf(option.person)" :size="22" />
+          <span v-else class="pdfpv-comments__person-icon"><PdfIcon name="people" :size="16" /></span>
+          <span class="pdfpv-comments__person-name">{{ option.label }}</span> <span class="pdfpv-comments__person-count">{{ option.count }}</span>
+        </template>
+      </PdfMenu>
       <button
         v-if="summary"
         ref="summaryButton"
@@ -290,7 +403,7 @@ const documentTitle = computed(() => internal.documentTitle.value)
       </button>
     </div>
 
-    <div class="pdfpv-comments__filters" role="group" aria-label="Show">
+    <div ref="filtersRef" class="pdfpv-comments__filters" role="group" aria-label="Show">
       <button
         v-for="option in FILTERS"
         :key="option"
@@ -328,16 +441,19 @@ const documentTitle = computed(() => internal.documentTitle.value)
         </button>
       </div>
     </div>
+    <div v-if="whose" class="pdfpv-comments__only">
+      <span>{{ whose.only }}</span>
+      <button type="button" class="pdfpv-comments__everyone" data-action="everyone" @click="showEveryone">Show everyone</button>
+    </div>
     <p class="pdfpv-sr-only" aria-live="polite">{{ said }}</p>
 
     <div class="pdfpv-annotations__body">
       <div v-if="!cards.length" class="pdfpv-empty">
-        <slot name="empty" :filter="filter" :read-only="readOnly">
+        <slot name="empty" :filter="filter" :read-only="readOnly" :person="emptyPerson">
           <span class="pdfpv-empty__badge"><PdfIcon name="message" :size="22" /></span>
-          <p class="pdfpv-empty__title">
-            {{ filter === 'resolved' ? 'No resolved comments' : filter === 'open' && counts.all ? 'All comments are resolved' : 'No comments yet' }}
-          </p>
-          <p v-if="filter !== 'resolved'" class="pdfpv-empty__hint">
+          <p class="pdfpv-empty__title">{{ emptyTitle }}</p>
+          <button v-if="whose" type="button" class="pdfpv-empty__everyone" data-action="everyone" @click="showEveryone">Show everyone</button>
+          <p v-else-if="filter !== 'resolved'" class="pdfpv-empty__hint">
             {{ readOnly ? 'This document is read-only.' : pageComments ? 'Write one below about this page, place a comment pin, or select an annotation and press Comment.' : 'Place a comment pin, or select an annotation and press Comment.' }}
           </p>
         </slot>

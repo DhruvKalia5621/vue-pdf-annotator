@@ -114,6 +114,13 @@ async function useRef() {
   <PdfAnnotatorViewer find="yes" />
   <PdfAnnotatorViewer title="Q1 plan" :comment-arrows="false" :summary="false" />
   <PdfComments :comment-arrows="true" :summary="false" />
+  <PdfComments :person-filter="false" />
+  <PdfComments>
+    <template #empty="{ filter, person }">{{ person ? `${person.name} has nothing ${filter}` : `Nothing ${filter}` }}</template>
+  </PdfComments>
+  <PdfAnnotatorViewer :person-filter="false" />
+  <!-- @vue-expect-error person-filter is true or false -->
+  <PdfComments person-filter="ben" />
   <PdfReviewSummary v-model:open="showSummary" title="Q1 plan" :text-changes="false" theme="dark" />
   <PdfReviewSummary :open="showSummary" @update:open="(open) => (showSummary = open)" />
   <!-- @vue-expect-error open is true or false -->

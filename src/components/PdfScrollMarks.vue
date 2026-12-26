@@ -12,6 +12,9 @@
   the find colour for each (the current one with a ring), and the marks fade.
   A click goes to that word.
 
+  While a Comments panel shows one person's comments (its People button), the
+  lines of everyone else's marks fade.
+
   It is for the mouse: hidden from screen readers and out of the Tab order. The
   comments panel and the annotations list do the same job for the keyboard
   (and the find bar's arrows for the found words).
@@ -23,8 +26,9 @@
 <script setup>
 import { computed, onBeforeUnmount, readonly, ref, shallowRef, useSlots, watch } from 'vue'
 import PdfIcon from './PdfIcon.vue'
-import { ANNOTATION_LABELS, openingComment } from '../annotations/annotationModel.js'
+import { ANNOTATION_LABELS, isConversation, openingComment } from '../annotations/annotationModel.js'
 import { INTERNAL } from '../core/createPdfAnnotator.js'
+import { personKey, starterOf } from '../core/review.js'
 
 const props = defineProps({
   annotator: { type: Object, required: true },
@@ -48,6 +52,15 @@ const box = ref(null) // { left, top, height } of the strip in <PdfPages>, or nu
 const positions = shallowRef([])
 const found = shallowRef([]) // where the found words are (Find in the PDF)
 const isFinding = computed(() => Boolean(state.find.query.trim()))
+/** The comments of the person chosen in a Comments panel (People button), or null for everyone. */
+const theirIds = computed(() => {
+  const author = internal.commentAuthor.value
+  if (author === null) return null
+  const theirs = internal.annotations.value.filter((annotation) => isConversation(annotation) && personKey(starterOf(annotation)) === author)
+  return new Set(theirs.map((annotation) => annotation.id))
+})
+/** A line with none of that person's comments: it fades. */
+const isOther = (line) => theirIds.value !== null && !line.ids.some((id) => theirIds.value.has(id))
 const hovered = ref(null) // the line under the pointer
 
 // ----- Measuring (the DOM is read once per frame, never while rendering) -----
@@ -250,7 +263,7 @@ watch([lines, foundLines], ([now, nowFound]) => {
       type="button"
       tabindex="-1"
       class="pdfpv-scrollmarks__mark"
-      :class="{ 'is-group': line.marks.length > 1, 'is-resolved': line.resolved, 'is-selected': line.selected, 'is-custom': Boolean(slots.mark) }"
+      :class="{ 'is-group': line.marks.length > 1, 'is-resolved': line.resolved, 'is-selected': line.selected, 'is-other': isOther(line), 'is-custom': Boolean(slots.mark) }"
       :data-ids="line.ids.join(' ')"
       :style="{ top: `${line.y}px`, '--pdfpv-mark-color': line.color ?? undefined }"
       @click="go(line)"
