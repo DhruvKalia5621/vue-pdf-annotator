@@ -3,6 +3,9 @@
   THE built-in viewer. It owns no logic of its own: it creates an annotator
   INSTANCE (src/core/createPdfAnnotator.js) and renders it.
 
+  It fills the height of the element around it. With no height there, it fills
+  the rest of the window, and says so once in the console (src/utils/height.js).
+
     core instance (all state + methods + events)
           |
           v
@@ -46,7 +49,7 @@
     <PdfAnnotatorViewer ref="viewer" />   ->   viewer.value.instance.on('annotation-created', ...)
 -->
 <script setup>
-import { computed, onBeforeUnmount, provide, ref, toRaw, useSlots, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, toRaw, useSlots, watch, watchEffect } from 'vue'
 import PdfHeader from './PdfHeader.vue'
 import PdfToolbar from './PdfToolbar.vue'
 import PdfStyleBar from './PdfStyleBar.vue'
@@ -62,6 +65,7 @@ import { provideAnnotator, THEME_ROOT_KEY, TOP_INSET_KEY } from '../core/context
 import { EVENTS } from '../core/events.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { isSameSource } from '../pdf/pdfSource.js'
+import { growsWithContent, noteOnce, restOfWindow } from '../utils/height.js'
 import { isConversation, sanitizeList } from '../annotations/annotationModel.js'
 import { LAYOUTS, DEFAULT_LAYOUT } from '../layouts.js'
 import { PANEL_TABS, THEMES, ZOOM_DEFAULT } from '../constants.js'
@@ -283,6 +287,32 @@ watch(replayBarRef, (element) => {
 })
 onBeforeUnmount(() => replayBarObserver?.disconnect())
 
+// ----- A height when nothing around it gives one -----
+// The viewer fills the height of the element around it. Without one it would grow as long as the
+// whole PDF: the browser page would scroll, the toolbar with it, and nothing inside. Then it fills
+// the rest of the window instead (restOfWindow) and says so once in the console. It looks once,
+// when it is first shown. A height of the developer's (around it, or in layout-style) always wins.
+const viewerRef = ref(null)
+const fallbackHeight = ref(null)
+let heightObserver = null
+onMounted(() => {
+  const root = viewerRef.value
+  if (!root || typeof ResizeObserver !== 'function') return
+  heightObserver = new ResizeObserver(() => {
+    if (!root.offsetWidth || !root.offsetHeight) return // hidden: wait until it is shown
+    heightObserver.disconnect()
+    heightObserver = null
+    if (!growsWithContent(root)) return
+    fallbackHeight.value = restOfWindow(root)
+    noteOnce(
+      '[vue-pdf-annotator] <PdfAnnotatorViewer>: the element around it has no height, so the viewer fills the rest of the window. ' +
+        'To choose its height, give that element one, for example style="height: 600px".',
+    )
+  })
+  heightObserver.observe(root)
+})
+onBeforeUnmount(() => heightObserver?.disconnect())
+
 // ----- The review summary is named after the title -----
 watch(() => props.title, (title) => (internal.documentTitle.value = title), { immediate: true })
 onBeforeUnmount(() => (internal.documentTitle.value = ''))
@@ -477,7 +507,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="pdfpv" :data-theme="theme" :style="layoutStyle" tabindex="-1" @keydown="onKeydown">
+  <div ref="viewerRef" class="pdfpv" :data-theme="theme" :style="[fallbackHeight ? { height: fallbackHeight } : null, layoutStyle]" tabindex="-1" @keydown="onKeydown">
     <!--
       tabindex="-1" (above): the box can receive focus from code, not from the Tab key.
       That is how it hears the Delete key after you click an annotation.

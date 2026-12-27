@@ -152,11 +152,34 @@ annotator.zoomOut()
 
 ## Size and panels
 
-The viewer fills the element around it. Give that element a height, or set it on the viewer:
+The viewer fills the element around it. The pages, the thumbnails and the comments scroll inside it. Give that element a height, or set it on the viewer:
 
 ```vue
 <PdfAnnotatorViewer src="/my-file.pdf" :layout-style="{ height: '80vh' }" />
 ```
+
+| What you give | How high the viewer is |
+| --- | --- |
+| A height on the element around it: `700px`, `85vh` or a flex layout | That height |
+| `layout-style` with a height | That height, whatever is around it |
+| Nothing | The rest of the window, from where the viewer starts, less the padding and margins under it. When less than half of the window is left there, the window's height. A footer after it comes below it, and the page scrolls to it. The console says so once. |
+
+To fill the window under a header of your own, give the page a flex layout:
+
+```vue
+<template>
+  <div style="display: flex; flex-direction: column; height: 100vh">
+    <header>My app</header>
+    <main style="flex: 1; min-height: 0">
+      <PdfAnnotatorViewer src="/my-file.pdf" />
+    </main>
+  </div>
+</template>
+```
+
+`min-height: 0` lets `main` be smaller than all the pages together. Without it, the viewer grows again. Give `body` a `margin` of `0`, or the browser page scrolls by its margin.
+
+The viewer looks for a height once, when it is first shown. Give the element around it its height from the start.
 
 Start with the side panels closed:
 

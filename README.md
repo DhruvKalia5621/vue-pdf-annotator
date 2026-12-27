@@ -40,7 +40,7 @@ const annotations = ref([]) // plain JSON: save it anywhere
 </template>
 ```
 
-Put `my-file.pdf` in your app's `public` folder. The viewer fills the element around it, so that element needs a height.
+Put `my-file.pdf` in your app's `public` folder. The viewer fills the element around it, so give that element a height. Without one, the viewer fills the rest of the window.
 
 ## Four ways to use it
 

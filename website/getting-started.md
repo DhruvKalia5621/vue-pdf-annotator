@@ -32,7 +32,7 @@ import 'vue-pdf-annotator/style.css'
 Put `my-file.pdf` in your app's `public` folder. You now have a viewer with a toolbar, page thumbnails and an annotation list.
 
 ::: tip Give it a height
-The viewer fills the height of the element around it, so that element needs a height.
+The viewer fills the height of the element around it, here 700 px. Without a height there, it fills the rest of the window. See [Size and panels](/guide/themes-and-layouts#size-and-panels).
 :::
 
 To open a file that the user picks, pass the `File` itself:

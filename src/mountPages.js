@@ -29,6 +29,7 @@ import { createApp, defineComponent, getCurrentScope, h, markRaw, onBeforeUnmoun
 import PdfPages from './components/PdfPages.vue'
 import { INTERNAL } from './core/createPdfAnnotator.js'
 import { ANNOTATOR_KEY, SINGLE_PAGE_KEY } from './core/context.js'
+import { growsWithContent } from './utils/height.js'
 
 /** Name in `parts` -> slot of <PdfPages>. (scripts/check-types.mjs compares them with the types.) */
 export const PART_SLOTS = {
@@ -45,7 +46,6 @@ export const PART_SLOTS = {
 /** The options update() can change. */
 const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'scrollMarks', 'parts']
 
-const PROBE_HEIGHT = 10000 // px: higher than any screen
 const STYLE_CHECK_DELAY = 500 // ms: a stylesheet may still be loading
 
 /** What is mounted in each container: container -> unmount(). (mountPages() and renderPage() replace each other.) */
@@ -374,12 +374,3 @@ function checkSurroundings(box, prefix, onGrows = null) {
   }
 }
 
-/** Put something very high in the box for a moment: does the box grow with it? (Nothing is painted in between.) */
-function growsWithContent(box) {
-  const probe = box.ownerDocument.createElement('div')
-  probe.style.height = `${PROBE_HEIGHT}px`
-  box.append(probe)
-  const grows = box.offsetHeight >= PROBE_HEIGHT
-  probe.remove()
-  return grows
-}
