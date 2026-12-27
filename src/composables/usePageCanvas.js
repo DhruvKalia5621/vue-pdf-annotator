@@ -78,6 +78,10 @@ export function usePageCanvas({
     if (canvas) {
       canvas.width = 0 // shrinking the bitmap frees its memory
       canvas.height = 0
+      // ...and its size on the screen goes too. Kept, it would stay the size of an older zoom:
+      // after zooming out, wider than its page, and the pages would scroll sideways.
+      canvas.style.width = ''
+      canvas.style.height = ''
     }
   }
 

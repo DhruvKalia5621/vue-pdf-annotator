@@ -101,6 +101,26 @@ await page.click(`${ZOOM} [data-value="fit-page"]`); await wait()
 check('choosing the current choice sends no event', (await page.evaluate(() => window.__ev.length)) === before, await page.evaluate(() => window.__ev.slice(-3)))
 await run((p) => p.setZoom('fit-width')); await wait(300)
 
+// ----- Zooming in and out again: no sideways scrolling -----
+// Page 1 is drawn at "Fit width", scrolled far away (its picture is freed), then 300% and 75%.
+// A freed page once kept its old size on the screen: 75% then scrolled sideways.
+await run((p) => p.goToPage(1)); await wait(800)
+await run((p) => p.goToPage(4)); await wait(800)
+await run((p) => p.setZoom(3)); await wait(800)
+await page.click(`${ZOOM} .pdfpv-menu__button`); await wait()
+await page.click(`${ZOOM} [data-value="0.75"]`); await wait(1000)
+s = await page.evaluate(() => {
+  const scroll = document.querySelector('.pdfpv-scroll')
+  const tooBig = [...document.querySelectorAll('.pdfpv-page')].filter((p) => {
+    const box = p.getBoundingClientRect(), picture = p.querySelector('.pdfpv-page__canvas').getBoundingClientRect()
+    return picture.width > box.width + 1 || picture.height > box.height + 1
+  })
+  return { clientWidth: scroll.clientWidth, scrollWidth: scroll.scrollWidth, tooBig: tooBig.map((p) => p.dataset.pageNumber) }
+})
+check('fit width, 300%, then 75%: the pages do not scroll sideways', s.scrollWidth <= s.clientWidth + 1, s)
+check('... and no page picture is larger than its page', s.tooBig.length === 0, s)
+await run((p) => { p.setZoom('fit-width'); p.goToPage(1) }); await wait(300)
+
 // ----- Layout menu -----
 s = await menu(LAYOUT)
 check('layout menu: icon only, named for screen readers', s.text === '' && s.label === 'Page layout: Continuous scroll', s)
