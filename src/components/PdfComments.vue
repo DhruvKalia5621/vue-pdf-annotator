@@ -413,7 +413,8 @@ const documentTitle = computed(() => internal.documentTitle.value)
         :data-filter="option"
         @click="filter = option"
       >
-        {{ filterLabels[option] }} <span>{{ counts[option] }}</span>
+        <!-- No 0: a number only when there is something to count -->
+        {{ filterLabels[option] }} <span v-if="counts[option]">{{ counts[option] }}</span>
       </button>
       <!-- The count is on the Open tab already: the arrows say nothing more -->
       <div v-if="commentArrows" class="pdfpv-comments__steps">

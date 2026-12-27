@@ -19,14 +19,16 @@ const panel = () => page.evaluate(() => {
   const visible = (el) => Boolean(el && el.offsetParent)
   const comments = document.querySelector('.pdfpv-comments')
   return {
-    tabs: [...document.querySelectorAll('[data-panel-tab]')].map((t) => `${t.dataset.panelTab}${t.getAttribute('aria-selected') === 'true' ? '*' : ''} ${t.querySelector('.pdfpv-count').textContent}`),
+    // "comments* 2": the tab, * when open, and its number (none when there is nothing to count)
+    tabs: [...document.querySelectorAll('[data-panel-tab]')].map((t) => `${t.dataset.panelTab}${t.getAttribute('aria-selected') === 'true' ? '*' : ''} ${t.querySelector('.pdfpv-count')?.textContent ?? ''}`.trim()),
     listShown: visible(document.querySelector('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')),
     listMounted: Boolean(document.querySelector('.pdfpv-rightpanel > .pdfpv-annotations:not(.pdfpv-comments)')),
     commentsShown: visible(comments),
     commentsHeader: visible(comments?.querySelector('.pdfpv-annotations__header')),
     commentsTitle: visible(comments?.querySelector('.pdfpv-annotations__title')),
     commentsSummary: visible(comments?.querySelector('[data-action="summary"]')),
-    filters: [...document.querySelectorAll('[data-filter]')].map((b) => `${b.dataset.filter}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''} ${b.querySelector('span').textContent}`),
+    filters: [...document.querySelectorAll('[data-filter]')].map((b) => `${b.dataset.filter}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''} ${b.querySelector('span')?.textContent ?? ''}`.trim()),
+    zeros: [...document.querySelectorAll('.pdfpv-count, [data-filter] span')].filter((e) => e.textContent.trim() === '0').length,
     cards: [...document.querySelectorAll('.pdfpv-thread')].map((c) => ({
       id: c.dataset.conversationId,
       selected: c.classList.contains('is-selected'),
@@ -87,7 +89,7 @@ await wait()
 s = await panel()
 check('Comments tab: open, the list hidden', s.commentsShown && !s.listShown && s.tabs[1] === 'comments* 2', s.tabs)
 check('inside tabs, no second title (the tab names it); the header keeps its Summary button', !s.commentsTitle && s.commentsSummary, s)
-check('filters: Open is on, with counts', JSON.stringify(s.filters) === JSON.stringify(['open* 2', 'resolved 0', 'all 2']), s.filters)
+check('filters: Open is on, with counts; none beside Resolved, as nothing is resolved', JSON.stringify(s.filters) === JSON.stringify(['open* 2', 'resolved', 'all 2']), s.filters)
 check('cards: the two pins, by page; the rectangle has no conversation yet', JSON.stringify(s.cards.map((c) => c.id)) === '["pin","old"]', s.cards)
 const pin = s.cards[0]
 check('a card shows the first note; no reply box until selected', pin.text === 'Is this the final title?' && !pin.box && pin.resolve === 'Resolve', pin)
@@ -355,6 +357,23 @@ check('a click on it sends; the field is one line again', (await run((p) => p.ge
 await run((p) => p.resolve('look')); await wait(300)
 look = await page.evaluate(() => document.querySelector('[data-conversation-id="look"] .pdfpv-thread__resolved')?.textContent.trim())
 check('resolved: a green "Resolved by …" label', look?.startsWith('Resolved by'), look)
+
+// ----- A number only where there is something to count -----
+await run(async (p) => { await p.clearAnnotations(); p.selectAnnotation(null) }); await wait(300)
+s = await panel()
+check('no annotations: no number beside the tabs, Open, Resolved and All, and no 0 anywhere',
+  JSON.stringify(s.tabs.map((t) => t.replace('*', ''))) === JSON.stringify(['annotations', 'comments']) &&
+    JSON.stringify(s.filters.map((f) => f.replace('*', ''))) === JSON.stringify(['open', 'resolved', 'all']) && s.zeros === 0 && s.badge === null, s)
+await run(async (p) => { await p.addAnnotation({ id: 'one', type: 'comment', pageNumber: 1, geometry: { x: 0.5, y: 0.5 }, content: { text: 'One more' }, author: { id: '7', name: 'Ana' } }) }); await wait(300)
+s = await panel()
+check('one open comment: the numbers come back, only where they are not 0',
+  JSON.stringify(s.tabs.map((t) => t.replace('*', ''))) === JSON.stringify(['annotations 1', 'comments 1']) &&
+    JSON.stringify(s.filters.map((f) => f.replace('*', ''))) === JSON.stringify(['open 1', 'resolved', 'all 1']) && s.zeros === 0, s)
+await run((p) => p.resolve('one')); await wait(300)
+s = await panel()
+check('resolved: Comments and Open have no number now; Resolved 1, All 1',
+  JSON.stringify(s.tabs.map((t) => t.replace('*', ''))) === JSON.stringify(['annotations 1', 'comments']) &&
+    JSON.stringify(s.filters.map((f) => f.replace('*', ''))) === JSON.stringify(['open', 'resolved 1', 'all 1']) && s.zeros === 0, s)
 
 check('no errors or warnings in the console', problems.length === 0, problems)
 await browser.close()

@@ -60,7 +60,8 @@ const PANEL = `(root) => {
     })) : null,
     only: only && { text: text(only.querySelector('span')), button: text(only.querySelector('[data-action="everyone"]')) },
     cards: [...(c?.querySelectorAll('.pdfpv-thread') ?? [])].map((t) => t.dataset.conversationId),
-    counts: ['open', 'resolved', 'all'].map((f) => c?.querySelector('[data-filter="' + f + '"] span')?.textContent ?? null).join(' '),
+    // "3 1 4": Open, Resolved, All; "-" where there is no number (nothing to count)
+    counts: ['open', 'resolved', 'all'].map((f) => c?.querySelector('[data-filter="' + f + '"] span')?.textContent ?? '-').join(' '),
     filter: c?.querySelector('[data-filter][aria-pressed="true"]')?.dataset.filter ?? null,
     empty: c?.querySelector('.pdfpv-empty') ? { title: text(c.querySelector('.pdfpv-empty__title')), button: text(c.querySelector('.pdfpv-empty [data-action="everyone"]')) } : null,
     said: c?.querySelector('.pdfpv-sr-only[aria-live="polite"]')?.textContent.trim() ?? null,
@@ -143,7 +144,7 @@ const choose = (page, value, root = '') => page.evaluate(async (value, root) => 
   await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await wait(400)
   s = await panel()
   check('the keyboard: Home, Arrow down, Enter chooses You', s.button.text === 'You' && s.button.label === 'Whose comments: You (Ana)' && s.only?.text === 'Only your comments' &&
-    JSON.stringify(s.cards) === '["p3"]' && s.counts === '1 0 1', s)
+    JSON.stringify(s.cards) === '["p3"]' && s.counts === '1 - 1', s)
   await page.click('[data-comment-step="next"]'); await wait(700)
   check('... the arrow goes to your page comment', (await selected()) === 'p3' && (await panel()).said === 'Open comment 1 of 1 by you, page 3.', (await panel()).said)
 
@@ -177,7 +178,7 @@ const choose = (page, value, root = '') => page.evaluate(async (value, root) => 
   await choose(page, 'person:9'); await wait(300)
   await run(`async (p) => { await p.deleteAnnotation('e1'); await p.deleteAnnotation('c6') }`); await wait(400)
   s = await panel()
-  check("Sam's comments deleted: Sam stays chosen; the list says so", s.button?.text === 'Sam' && s.empty?.title === 'Sam has no comments' && s.counts === '0 0 0', s)
+  check("Sam's comments deleted: Sam stays chosen; the list says so", s.button?.text === 'Sam' && s.empty?.title === 'Sam has no comments' && s.counts === '- - -', s)
   await page.click('.pdfpv-empty [data-action="everyone"]'); await wait(300)
   check('Show everyone: only Ben has comments now, so there is no People button', !(await panel()).button, (await panel()).button)
 

@@ -617,7 +617,8 @@ defineExpose({
             :data-panel-tab="tab"
             @click="activeTab = tab"
           >
-            {{ tabLabels[tab] }} <span v-if="tab in tabCounts" class="pdfpv-count">{{ tabCounts[tab] }}</span>
+            <!-- No 0: a number only when there is something to count -->
+            {{ tabLabels[tab] }} <span v-if="tabCounts[tab]" class="pdfpv-count">{{ tabCounts[tab] }}</span>
           </button>
         </div>
         <!-- v-show (not v-if): switching tabs keeps scroll positions and a half-typed reply -->

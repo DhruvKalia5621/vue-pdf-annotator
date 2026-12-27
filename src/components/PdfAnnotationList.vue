@@ -95,7 +95,8 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
     <div class="pdfpv-annotations__header">
       <h3 class="pdfpv-annotations__title">
         Annotations
-        <span class="pdfpv-count">{{ annotations.length }}</span>
+        <!-- No 0: a number only when there is something to count -->
+        <span v-if="annotations.length" class="pdfpv-count">{{ annotations.length }}</span>
       </h3>
     </div>
 

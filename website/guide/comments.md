@@ -383,6 +383,7 @@ Without a `<PdfComments>` on the screen, **Reply** opens the box next to the ann
 - There are no @mentions, emails or reactions.
 - Avatars show a person's initials, in a quiet colour that stays the same for each person (it comes from their `id`). There are no pictures: an author is only `{ id, name }`.
 - The text is shown as plain text, never as HTML.
+- A tab with nothing to count has no number: **Resolved**, not **Resolved 0**. The same goes for **Open**, **All**, and the **Comments** and **Annotations** tabs.
 - The summary lists what is in the annotations now. A comment that was deleted is not in it.
 - The People button tells people apart by `author.id`. Comments whose author has no `id` count together, as **Anonymous**.
 - The People button shows the name from the person's newest comment, so a new name shows there too.

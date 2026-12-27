@@ -152,7 +152,7 @@ const focusPages = (page, root = '') => page.evaluate((r) => document.querySelec
   // ----- Nothing open -----
   await run(`async (p) => { for (const id of ['c1', 'e1', 'c5']) await p.resolve(id); p.selectAnnotation('h1') }`); await wait(400)
   s = await panel()
-  check('all resolved: the arrows are off', s.arrows.every((a) => a.off) && s.open === '0', s.arrows)
+  check('all resolved: the arrows are off, and Open has no number', s.arrows.every((a) => a.off) && s.open === null, s)
   await focusPages(page); await page.keyboard.press('n'); await wait(400)
   check('... and N does nothing', (await selected()) === 'h1', await selected())
 
