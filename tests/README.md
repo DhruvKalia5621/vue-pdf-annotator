@@ -2,9 +2,9 @@
 
 | Command | What it runs | Time |
 | --- | --- | --- |
-| `npm test` | everything | about 15 minutes |
+| `npm test` | everything | about 16 minutes |
 | `npm run test:unit` | the rules, without a browser | a few seconds |
-| `npm run test:browser` | the real viewer in Chrome: clicks, drags, typing | about 15 minutes |
+| `npm run test:browser` | the real viewer in Chrome: clicks, drags, typing | about 16 minutes |
 | `npm run test:browser -- comment tools` | only these browser suites | under a minute |
 
 Run the unit tests while you work, and everything before a release.

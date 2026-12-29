@@ -44,7 +44,7 @@ export const PART_SLOTS = {
   scrollMark: 'scroll-mark',
 }
 /** The options update() can change. */
-const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'scrollMarks', 'parts']
+const LOOK_OPTIONS = ['theme', 'colors', 'selectionMenu', 'commentAfterDraw', 'commentBadges', 'keepTool', 'scrollMarks', 'wheelZoom', 'parts']
 
 const STYLE_CHECK_DELAY = 500 // ms: a stylesheet may still be loading
 
@@ -70,6 +70,8 @@ const FITS = ['page', 'width']
  * @param {boolean} [options.keepTool] - false: after each drawing, back to Select with it selected (default true: tools stay)
  * @param {boolean | 'comments'} [options.scrollMarks] - true: a strip next to the scrollbar with one line per mark;
  *   'comments': only the marks with a comment (default false)
+ * @param {boolean} [options.wheelZoom] - false: Ctrl + wheel and a touchpad pinch are left to the browser
+ *   (default true: they zoom the pages, around the pointer)
  * @param {object} [options.parts] - your own texts, menus and messages (see above)
  * @returns {{ update(options: object): void, unmount(): void }}
  */
@@ -224,6 +226,9 @@ function checkLook({ parts, ...look }, prefix) {
       console.warn(`${prefix}: scrollMarks must be true, false or 'comments', but got ${JSON.stringify(look.scrollMarks) ?? describe(look.scrollMarks)}. It shows no strip.`)
     }
   }
+  if (single && look.wheelZoom !== undefined && look.wheelZoom !== null) {
+    console.warn(`${prefix} keeps its own size (fit): wheelZoom does nothing here.`)
+  }
   for (const [name, part] of Object.entries(parts ?? {})) {
     if (single && name === 'scrollMark' && part !== null && part !== undefined) {
       console.warn(`${prefix} shows one page, with no scrollbar to mark: parts.scrollMark does nothing here.`)
@@ -258,12 +263,12 @@ function mergeLook(before, { parts, ...look }) {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks, parts }, prefix) {
+function renderPages(annotator, { theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks, wheelZoom, parts }, prefix) {
   const slots = {}
   for (const [name, part] of Object.entries(parts)) slots[PART_SLOTS[name]] = (data) => renderPart(name, part, data, prefix)
   // <PdfPages> looks once at WHICH slots it has, so another set of parts needs a new one (the annotator keeps page and zoom).
   const key = Object.keys(parts).sort().join()
-  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks: isScrollMarks(scrollMarks) ? scrollMarks : undefined }
+  const props = { key, annotator, theme, colors, selectionMenu, commentAfterDraw, commentBadges, keepTool, scrollMarks: isScrollMarks(scrollMarks) ? scrollMarks : undefined, wheelZoom }
   for (const name of Object.keys(props)) if (props[name] == null) props[name] = undefined // left out: the block's default
   return h(PdfPages, props, slots)
 }

@@ -150,6 +150,31 @@ annotator.zoomIn()
 annotator.zoomOut()
 ```
 
+### With the mouse or the touchpad
+
+Ctrl + mouse wheel and a pinch on the touchpad zoom the pages, not the whole website.
+
+| What you do | What happens |
+| --- | --- |
+| Ctrl + one notch of the mouse wheel | 10% more or less |
+| Pinch on the touchpad | The zoom follows your fingers |
+| The mouse wheel, or two fingers on the touchpad | The pages scroll, as always |
+
+The spot under the pointer stays where it is. While you zoom, the pages stretch; a moment after you stop, they are sharp again. It goes from 25% to 400%, like the zoom menu.
+
+To leave Ctrl + wheel to the browser, which then zooms the whole website:
+
+```vue
+<PdfAnnotatorViewer src="/my-file.pdf" :wheel-zoom="false" />
+```
+
+Good to know:
+
+- `<PdfPages>` has the same `wheel-zoom` prop, and `mountPages()` has the `wheelZoom` option.
+- `renderPage()` keeps its own size, so there the browser zooms the website.
+- The `zoom-change` event says `source: 'user'`.
+- Two fingers on a touch screen still zoom the whole website. Touch screens are not tested yet.
+
 ## Size and panels
 
 The viewer fills the element around it. The pages, the thumbnails and the comments scroll inside it. Give that element a height, or set it on the viewer:

@@ -13,6 +13,9 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { renderPageToCanvas } from '../pdf/pdfRenderer.js'
 
+/** Provided by the scroll view: true while Ctrl + wheel or a pinch is zooming (see isDeferred). */
+export const WHEEL_ZOOMING_KEY = Symbol('pdfpv-wheel-zooming')
+
 /**
  * All inputs are getter FUNCTIONS (not values) so they stay reactive.
  *
@@ -25,6 +28,9 @@ import { renderPageToCanvas } from '../pdf/pdfRenderer.js'
  *        Decides the zoom. Receives the page's real size at 100%, so a
  *        thumbnail can say "make this exactly 132px wide".
  * @param {import('vue').Ref<boolean>} options.isActive - Render only while true.
+ * @param {import('vue').Ref<boolean>} [options.isDeferred] - While true, a page already drawn is not
+ *        drawn again at a new zoom: its picture stretches to the new size (smooth while pinching), and
+ *        it is drawn sharp once this is false again. A page not drawn yet is drawn at once.
  * @param {(error: unknown) => void} [options.onError]
  * @returns {{ cssSize: import('vue').ComputedRef<{width:number,height:number}> }}
  */
@@ -35,6 +41,7 @@ export function usePageCanvas({
   getBaseSize,
   getScale,
   isActive,
+  isDeferred = ref(false),
   onError,
   onRendered,
 }) {
@@ -116,10 +123,18 @@ export function usePageCanvas({
     }
   }
 
+  /** The picture drawn at another zoom, stretched to the page's new size (until it is drawn again). */
+  function stretch() {
+    const canvas = canvasRef.value
+    if (!canvas) return
+    canvas.style.width = `${cssSize.value.width}px`
+    canvas.style.height = `${cssSize.value.height}px`
+  }
+
   // Decide what to do whenever something relevant changes.
   watch(
-    () => [getDocument(), getPageNumber(), scale.value, isActive.value],
-    ([pdfDocument, pageNumber, currentScale, active]) => {
+    () => [getDocument(), getPageNumber(), scale.value, isActive.value, isDeferred.value],
+    ([pdfDocument, pageNumber, currentScale, active, deferred]) => {
       if (!pdfDocument || !active) {
         release() // far away or no document: free memory
         return
@@ -133,7 +148,11 @@ export function usePageCanvas({
         rendered.pdfDocument === pdfDocument &&
         rendered.pageNumber === pageNumber &&
         rendered.scale === currentScale
-      if (!alreadyDrawn) render()
+      if (alreadyDrawn) return
+      // Zooming with the wheel: drawing every page again at every step would stutter
+      const sameDrawing = rendered && rendered.pdfDocument === pdfDocument && rendered.pageNumber === pageNumber
+      if (deferred && sameDrawing) stretch()
+      else render()
     },
     { flush: 'post' }, // run after the DOM updated, so the canvas exists
   )

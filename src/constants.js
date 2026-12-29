@@ -11,6 +11,16 @@ export const ZOOM_MAX = 4
 /** How much one click on "+" or "-" changes the zoom (0.25 = 25%). */
 export const ZOOM_STEP = 0.25
 
+/**
+ * Ctrl + wheel and a touchpad pinch (the browser sends it as Ctrl + wheel). A mouse wheel moves in
+ * notches of about 100 px: each one zooms by WHEEL_ZOOM_STEP (10%). A touchpad sends many small
+ * steps, below WHEEL_NOTCH_MIN px: e^(-px / 100) each, which follows the fingers.
+ */
+export const WHEEL_ZOOM_STEP = 1.1
+export const WHEEL_NOTCH_MIN = 50
+/** A wheel zoom is over this long (ms) after its last step: then the pages are drawn sharp again. */
+export const WHEEL_ZOOM_SETTLE = 200
+
 /** Fixed zoom levels offered in the toolbar dropdown. */
 export const ZOOM_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 

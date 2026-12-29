@@ -80,6 +80,7 @@ import 'vue-pdf-annotator/style.css'
 | `theme` | `'light'` | `'light'`, `'dark'` or `'amber'` |
 | `initial-page` | `1` | The page to open first |
 | `initial-zoom` | `'fit-width'` | A number (`1` is 100%), `'fit-width'` or `'fit-page'` |
+| `wheel-zoom` | `true` | Ctrl + mouse wheel and a touchpad pinch zoom the pages. `false`: the browser zooms the whole website. See [Zoom](/guide/themes-and-layouts#with-the-mouse-or-the-touchpad). |
 | `v-model:layout-mode` | `'continuous'` | `'single'`, `'continuous'`, `'facing'` or `'continuous-facing'` |
 | `default-show-sidebar` | `true` | The left panel starts open |
 | `default-show-annotations-sidebar` | `true` | The right panel starts open |
@@ -251,5 +252,7 @@ After one drawing, the viewer goes back to Select, with the new annotation selec
 | Space | During a replay: play or pause |
 | ← and → | During a replay: the step before, the next step |
 | Esc | During a replay: back to now |
+
+Ctrl + mouse wheel, or a pinch on the touchpad, zooms the pages around the pointer. See [Zoom](/guide/themes-and-layouts#with-the-mouse-or-the-touchpad).
 
 Want to replace only one part? Go on to [Viewer + slots](/guide/slots).

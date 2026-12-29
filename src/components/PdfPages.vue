@@ -116,6 +116,8 @@ const props = defineProps({
   commentBadges: { type: Boolean, default: true },
   // A strip next to the scrollbar with one line per mark: true, or 'comments' for only the marks with a comment.
   scrollMarks: { type: [Boolean, String], default: false, validator: (value) => typeof value === 'boolean' || value === 'comments' },
+  // Ctrl + wheel and a touchpad pinch zoom the pages, around the pointer. false: the browser zooms the website.
+  wheelZoom: { type: Boolean, default: true },
 })
 
 // What comment-after-draw asks about: drawn shapes and marked words (a text box is typed
@@ -848,7 +850,9 @@ defineExpose({
       :current-page="state.currentPage"
       :columns="state.columns"
       :paged="state.isPaged"
+      :wheel-zoom="wheelZoom"
       :class="{ 'has-scrollmarks': scrollMarksMode }"
+      @zoom="(scale) => internal.act('user', () => annotator.setZoom(scale))"
       @page-visible="internal.setVisiblePage"
       @resize="internal.setViewportSize"
       @render-error="internal.reportRenderError"

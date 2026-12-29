@@ -43,7 +43,7 @@ Because they share one instance, a tool chosen in `<PdfToolbar>` draws in `<PdfP
 
 | Component | What it shows | Its own props and events |
 | --- | --- | --- |
-| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool`, [`scroll-marks`](/guide/full-viewer#marks-on-the-scrollbar) (off by default) |
+| `<PdfPages>` | The pages, with drawing, selecting and text selection | `selection-menu`, `colors`, `comment-after-draw`, `comment-badges`, `keep-tool`, [`scroll-marks`](/guide/full-viewer#marks-on-the-scrollbar) (off by default), [`wheel-zoom`](/guide/themes-and-layouts#with-the-mouse-or-the-touchpad) |
 | `<PdfToolbar>` | Pages, zoom, layout, undo and tools. A Find button while there is a `<PdfFindBar>`, and a Replay button while there is a `<PdfReplayBar>` | |
 | `<PdfFindBar>` | Find in the PDF: the words, "2 of 9", the arrows and the options. See [Find in the PDF](/guide/full-viewer#find-in-the-pdf). | |
 | `<PdfStyleBar>` | Colours, widths and fonts | `colors`, `floating`, `follow-selection` |

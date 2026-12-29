@@ -66,4 +66,5 @@ annotator.setLayoutMode('facing') // false if the name is wrong
 
 - With two columns, next and previous move two pages.
 - Annotations stay in their place at every zoom, because their positions are fractions of the page.
+- In `mountPages()` and `<PdfPages>`, Ctrl + mouse wheel and a touchpad pinch zoom too, around the pointer, with `source: 'user'`. `wheelZoom: false` leaves them to the browser. See [With the mouse or the touchpad](/guide/themes-and-layouts#with-the-mouse-or-the-touchpad).
 - "Fit width" needs an element [with a size](/guide/headless-show-pages#give-the-element-a-height). Without pages on the screen, the scale stays 100%.

@@ -42,6 +42,7 @@ stop() // stop listening
 | `annotation-resolved` | `{ annotation, resolved }` |
 | `annotation-reopened` | `{ annotation }` |
 | `find-change` | `{ open, query, total, current, searching, result }`. See [Find in the PDF](/guide/headless-find). |
+| `replay-change` | `{ on, step, total, playing, speed }`, when a replay starts, ends, shows another step, plays, pauses or changes speed. See [Replay a review](/guide/comments#replay-a-review). |
 
 `annotations-change` does **not** fire when [`load(src, { annotations })`](/guide/opening-pdfs#open-another-pdf) replaces the list. If your app has its own list or counter, refresh it on `document-loaded`.
 

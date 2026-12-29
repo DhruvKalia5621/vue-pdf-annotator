@@ -1187,11 +1187,12 @@ pages.unmount()
 | `keepTool` | `true` | `false`: after each drawing, back to Select with the drawing selected |
 | `commentBadges` | `true` | `false`: no badge with the number of comments on the annotations |
 | `scrollMarks` | `false` | `true`: a line next to the scrollbar for each annotation; `'comments'`: only those with a comment. See [Marks on the scrollbar](#marks-on-the-scrollbar) |
+| `wheelZoom` | `true` | Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer (`zoom-change` with `source: 'user'`). `false`: left to the browser, which zooms the whole website |
 | `parts` | | Your own menus and messages, see below |
 
 | Handle | |
 | --- | --- |
-| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool`, `scrollMarks` or `parts`. What you leave out stays; parts are changed one by one |
+| `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool`, `scrollMarks`, `wheelZoom` or `parts`. What you leave out stays; parts are changed one by one |
 | `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
 
 - **Height.** The pages fill the element and scroll in it, so it needs a height. Without one it grows to the whole PDF, every page is drawn at once and `goToPage()` cannot scroll; the console warns. A hidden element is fine: it is measured when it appears.
@@ -1246,7 +1247,7 @@ page.unmount()
 | `container` | | The element. Required, as in `mountPages()` |
 | `pageNumber` | `1` | The page to show. Not a number: a `TypeError`. A page that doesn't exist: the nearest one, and a warning |
 | `fit` | `'page'` | `'page'`: the whole page inside the element. `'width'`: as wide as the element, scrolling down. A number: that scale (`1` = 100 %). Anything else: a warning, and `'page'` |
-| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | As in `mountPages()`. Not `scrollMarks` or `parts.scrollMark`: one page has no long scrollbar (a warning) |
+| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | As in `mountPages()`. Not `scrollMarks` or `parts.scrollMark`: one page has no long scrollbar (a warning). Not `wheelZoom`: the page keeps its own size (a warning) |
 
 `update(options)` changes all of them except `container`; `unmount()` is the same as in `mountPages()`.
 

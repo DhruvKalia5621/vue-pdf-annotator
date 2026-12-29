@@ -15,6 +15,8 @@
    3. Tell the parent which page is being read (continuous layouts only).
    4. Offer scrollToPage(n), and where pages are on screen, to the parent (defineExpose).
    5. Keep the reader's position steady when zoom or layout changes.
+   6. With wheelZoom: Ctrl + wheel and a touchpad pinch zoom the pages (not the website),
+      around the spot under the pointer. The parent applies the zoom ('zoom' event).
 -->
 <script setup>
 import { ref, computed, provide, inject, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
@@ -23,8 +25,9 @@ import PdfAnnotationLayer from './PdfAnnotationLayer.vue'
 import PdfTextLayer from './PdfTextLayer.vue'
 import PdfFindLayer from './PdfFindLayer.vue'
 import { SCROLL_ROOT_KEY } from '../composables/useInView.js'
+import { WHEEL_ZOOMING_KEY } from '../composables/usePageCanvas.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
-import { PAGE_GAP } from '../constants.js'
+import { PAGE_GAP, WHEEL_NOTCH_MIN, WHEEL_ZOOM_SETTLE, WHEEL_ZOOM_STEP, ZOOM_MAX, ZOOM_MIN } from '../constants.js'
 import { TEXT_TOOL_TYPES } from '../annotations/annotationModel.js'
 import { clamp } from '../utils/clamp.js'
 
@@ -39,6 +42,8 @@ const props = defineProps({
   // Pages per row (1 or 2) and whether only one row is shown at a time.
   columns: { type: Number, default: 1 },
   paged: { type: Boolean, default: false },
+  // Ctrl + wheel and a touchpad pinch zoom the pages ('zoom' event). false: left to the browser.
+  wheelZoom: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -46,6 +51,7 @@ const emit = defineEmits([
   'resize', //       the visible area changed: payload = { width, height }
   'render-error',
   'page-rendered',
+  'zoom', //         Ctrl + wheel or a pinch: payload = the new zoom (1 = 100%)
 ])
 
 const scroller = ref(null) // the scrollable <div>
@@ -59,6 +65,9 @@ const isHighlighting = computed(() => TEXT_TOOL_TYPES.includes(annotationContext
 
 // Share the scroller with every PdfPage so they know what "visible" means.
 provide(SCROLL_ROOT_KEY, scroller)
+// true while the wheel zooms: the pages stretch, and are drawn sharp when it stops (usePageCanvas).
+const wheelZooming = ref(false)
+provide(WHEEL_ZOOMING_KEY, wheelZooming)
 
 // Pages are created only after we know the visible size, so the first render
 // already uses the right zoom (no wasted draw at the wrong zoom level).
@@ -104,11 +113,16 @@ onMounted(() => {
     isMeasured.value = true
   })
   resizeObserver.observe(scroller.value)
+  // Not passive: Ctrl + wheel must be stopped, or the browser zooms the whole website
+  scroller.value.addEventListener('wheel', onWheel, { passive: false })
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   cancelAnimationFrame(frameId)
+  scroller.value?.removeEventListener('wheel', onWheel)
+  cancelAnimationFrame(wheelFrame)
+  clearTimeout(wheelSettle)
 })
 
 // Once measured, jump to the starting page (after pages exist at the right zoom).
@@ -192,7 +206,76 @@ function scrollToPage(pageNumber) {
 }
 
 // ---------------------------------------------------------------------------
-// 6) Keep the reading position when zoom OR layout changes
+// 6) Ctrl + wheel and a touchpad pinch: zoom around the pointer
+// ---------------------------------------------------------------------------
+// The steps are added up here, unrounded (the zoom itself is rounded to 1%, and a slow pinch
+// sends steps smaller than that), and applied once per frame. Before each zoom, we note which
+// spot of which page is under the pointer; after it, we scroll that spot back under it.
+let wheelTarget = null // the zoom the steps add up to, while the wheel zooms
+let wheelPointer = null // { x, y } of the last step
+let wheelFrame = 0
+let wheelSettle = 0
+let pointerAnchor = null // { page, fx, fy, x, y }: for the scale watcher below
+
+function onWheel(event) {
+  if (!props.wheelZoom || !event.ctrlKey) return // a plain wheel scrolls, as always
+  event.preventDefault()
+  const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.value.clientHeight : 1
+  const pixels = event.deltaY * lines
+  const factor = Math.abs(pixels) >= WHEEL_NOTCH_MIN ? WHEEL_ZOOM_STEP ** (-pixels / 100) : Math.exp(-pixels / 100)
+  wheelTarget = clamp((wheelTarget ?? props.scale) * factor, ZOOM_MIN, ZOOM_MAX)
+  wheelPointer = { x: event.clientX, y: event.clientY }
+  wheelZooming.value = true
+  clearTimeout(wheelSettle)
+  wheelSettle = setTimeout(() => {
+    wheelTarget = null
+    wheelZooming.value = false // the pages are drawn sharp at the new zoom
+  }, WHEEL_ZOOM_SETTLE)
+  if (!wheelFrame) wheelFrame = requestAnimationFrame(applyWheelZoom)
+}
+
+function applyWheelZoom() {
+  wheelFrame = 0
+  if (wheelTarget === null || Math.round(wheelTarget * 100) / 100 === props.scale) return
+  pointerAnchor = anchorAt(wheelPointer.x, wheelPointer.y)
+  emit('zoom', wheelTarget)
+  // Not applied after all (another zoom came first): the anchor must not move a later one
+  nextTick(() => (pointerAnchor = null))
+}
+
+/** The page under (x, y), or the nearest one, and where on it (0 to 1, may be outside in a gap). */
+function anchorAt(x, y) {
+  const el = scroller.value
+  let pageEl = el.ownerDocument.elementFromPoint(x, y)?.closest('.pdfpv-page')
+  if (!pageEl || !el.contains(pageEl)) {
+    // In a gap, or under a menu over the pages: the row at that height, its nearest page
+    const line = el.scrollTop + (y - el.getBoundingClientRect().top)
+    let row = el.children[0]
+    for (const each of el.children) {
+      if (each.offsetTop <= line) row = each
+      else break
+    }
+    const pages = row ? [...row.querySelectorAll('.pdfpv-page')] : []
+    const off = (page) => { const r = page.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - x) }
+    pageEl = pages.sort((a, b) => off(a) - off(b))[0]
+  }
+  if (!pageEl) return null
+  const r = pageEl.getBoundingClientRect()
+  return { page: pageEl.dataset.pageNumber, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
+}
+
+/** After a zoom: scroll so that the same spot of the page is under the pointer again. */
+function keepUnderPointer({ page, fx, fy, x, y }) {
+  const el = scroller.value
+  const pageEl = el?.querySelector(`.pdfpv-page[data-page-number="${page}"]`)
+  if (!pageEl) return
+  const r = pageEl.getBoundingClientRect()
+  el.scrollLeft += r.left + fx * r.width - x
+  el.scrollTop += r.top + fy * r.height - y
+}
+
+// ---------------------------------------------------------------------------
+// 7) Keep the reading position when zoom OR layout changes
 // ---------------------------------------------------------------------------
 // Rows get taller/shorter (zoom) or are regrouped (layout). Without a fix, the
 // reader would suddenly be looking at a different part of the document. So:
@@ -201,6 +284,15 @@ function scrollToPage(pageNumber) {
 watch(
   () => [props.scale, props.columns, props.paged],
   async () => {
+    // A zoom with the wheel: the spot under the pointer stays (section 6)
+    const pointer = pointerAnchor
+    pointerAnchor = null
+    if (pointer) {
+      await nextTick()
+      keepUnderPointer(pointer)
+      return
+    }
+
     const el = scroller.value
     const row = el && findRowAtReadingLine()
     if (!row) return // nothing rendered yet (first measure): nothing to keep

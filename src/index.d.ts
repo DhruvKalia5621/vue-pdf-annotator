@@ -1468,6 +1468,8 @@ export interface PdfAnnotatorViewerProps extends PdfAnnotatorViewerListeners {
   commentBadges?: boolean
   /** A strip next to the scrollbar with one line per mark; a click goes there. Default true. 'comments': only marks with a comment. */
   scrollMarks?: ScrollMarks
+  /** Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer. Default true. false: the browser zooms the whole website. */
+  wheelZoom?: boolean
   /**
    * Find in the PDF: a Find button in the toolbar and Ctrl+F open a bar over the pages.
    * Default true. false: none, and Ctrl+F stays the browser's own Find.
@@ -1563,6 +1565,8 @@ export interface PdfPagesProps extends BlockProps {
   keepTool?: boolean
   /** A strip next to the scrollbar with one line per mark; a click goes there. Default false. 'comments': only marks with a comment. */
   scrollMarks?: ScrollMarks
+  /** Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer. Default true. false: the browser zooms the whole website. */
+  wheelZoom?: boolean
 }
 
 export interface PdfPagesSlots {
@@ -1647,6 +1651,8 @@ export interface MountPagesLook {
   keepTool?: boolean
   /** A strip next to the scrollbar with one line per mark; a click goes there. Default false. 'comments': only marks with a comment. */
   scrollMarks?: ScrollMarks
+  /** Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer. Default true. false: the browser zooms the whole website. */
+  wheelZoom?: boolean
   parts?: MountPagesParts
 }
 
@@ -1674,8 +1680,8 @@ export declare function mountPages(annotator: PdfAnnotator, options: MountPagesO
 export type RenderPageFit = 'page' | 'width' | number
 
 /** What update() can change. */
-/** One page has no scrollbar to mark: no scrollMarks, and no scrollMark part. */
-export interface RenderPageLook extends Omit<MountPagesLook, 'scrollMarks' | 'parts'> {
+/** One page has no scrollbar to mark (no scrollMarks, no scrollMark part), and keeps its own size (no wheelZoom). */
+export interface RenderPageLook extends Omit<MountPagesLook, 'scrollMarks' | 'wheelZoom' | 'parts'> {
   parts?: Omit<MountPagesParts, 'scrollMark'>
   /**
    * The page, starting at 1. Default 1. Outside the document: the nearest page, with a

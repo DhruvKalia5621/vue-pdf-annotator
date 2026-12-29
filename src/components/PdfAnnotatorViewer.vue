@@ -147,6 +147,9 @@ const props = defineProps({
   // A strip next to the scrollbar with one line per mark in the whole PDF; a click goes there.
   // false: none. 'comments': only the marks with a comment.
   scrollMarks: { type: [Boolean, String], default: true, validator: (value) => typeof value === 'boolean' || value === 'comments' },
+  // Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer.
+  // false: they are left to the browser, which zooms the whole website.
+  wheelZoom: { type: Boolean, default: true },
   // Find in the PDF: a Find button in the toolbar and Ctrl+F open a bar over the pages; the words
   // found are marked on the pages and on the strip. false: none (Ctrl+F stays the browser's).
   find: { type: Boolean, default: true },
@@ -573,6 +576,7 @@ defineExpose({
           :keep-tool="keepTool"
           :comment-badges="commentBadges"
           :scroll-marks="scrollMarks"
+          :wheel-zoom="wheelZoom"
           v-bind="colors?.length ? { colors } : {}"
         >
           <!-- Pass a slot down only when the developer gave one, so the block's defaults stay otherwise -->

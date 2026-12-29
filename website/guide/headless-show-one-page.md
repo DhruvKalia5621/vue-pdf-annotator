@@ -44,7 +44,7 @@ Choose a page, or tick **Two pages** to see two pages side by side. Draw on one:
 | `container` | | The element for the page. Always needed |
 | `pageNumber` | `1` | The page to show |
 | `fit` | `'page'` | How big the page is, see below |
-| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | The same as in [`mountPages()`](/guide/headless-show-pages#options), except `scrollMarks` |
+| `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `keepTool`, `commentBadges`, `parts` | | The same as in [`mountPages()`](/guide/headless-show-pages#options), except `scrollMarks` and `wheelZoom` |
 
 How big the page is, with `fit`:
 
@@ -110,5 +110,6 @@ Is the PDF itself the problem? Then the message is shown in your element. See [O
 - **Turned pages** fit in by their turned size.
 - **Found words:** the page marks what [`find()`](/guide/headless-find) finds on it. To follow the current match, show its page on `find-change`.
 - **No marks on the scrollbar:** one page has no long scrollbar to mark. `scrollMarks` and `parts.scrollMark` give a warning here.
+- **Its own size:** Ctrl + wheel and a touchpad pinch are left to the browser, which zooms the whole website. `wheelZoom` gives a warning here.
 - **Twice in the same element:** the new page replaces the old one.
 - In React and other frameworks, use it like [`mountPages()`](/guide/headless-show-pages#in-react). We tested `renderPage()` in plain JavaScript only.
