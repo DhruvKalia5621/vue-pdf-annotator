@@ -1,6 +1,9 @@
 // The "reviewer's desk" look: readable colours in every theme, comments and badges in their mark's
 // colour, a visible keyboard focus, and no decoration standing in for words (middle dots).
-import { BASE, launchBrowser } from '../support/setup.mjs'
+// Scrollbars and fields in the theme's colours, and long outline titles that wrap.
+import fs from 'node:fs'
+import { join } from 'node:path'
+import { BASE, ROOT, launchBrowser } from '../support/setup.mjs'
 const browser = await launchBrowser({ width: 1500, height: 1000 })
 const page = await browser.newPage()
 const problems = []
@@ -42,6 +45,10 @@ for (const theme of ['light', 'dark', 'amber']) {
   const c = await contrasts()
   const low = Object.entries(c).filter(([, r]) => r < 4.5)
   check(`${theme}: every text colour reads at 4.5:1 or more`, low.length === 0, low.length ? low : c)
+  // color-scheme tells the browser: it draws its scrollbars (and fields) dark or light to match
+  const scheme = await page.evaluate(() => getComputedStyle(document.querySelector('.pdfpv')).colorScheme)
+  const expected = theme === 'dark' ? 'dark' : 'light'
+  check(`${theme}: the browser draws its scrollbars ${expected}`, scheme === expected, scheme)
 }
 await clickText('light'); await wait(300)
 
@@ -120,6 +127,43 @@ s = await page.evaluate(() => { const el = document.activeElement; const st = ge
 check('a keyboard focus shows a 2px outline', s.tool === 'rectangle' && s.outline === 'solid' && s.width === '2px', s)
 
 await run((p) => p.clearAnnotations())
+
+// ----- Long outline titles wrap: every word readable in the 184 px panel -----
+// The Quick tour has an outline with long titles ("You can try everything here").
+const tour = fs.readFileSync(join(ROOT, 'website', 'public', 'quick-tour.pdf')).toString('base64')
+await page.evaluate(`(async () => { await ${P}.load(Uint8Array.from(atob('${tour}'), (c) => c.charCodeAt(0)), { annotations: [] }) })()`)
+await page.waitForSelector('.pdfpv-page[data-page-number="1"] canvas', { timeout: 30000 })
+await page.click('#pdfpv-tab-outline')
+await page.waitForSelector('.pdfpv-outline__title', { timeout: 10000 }); await wait(300)
+s = await page.evaluate(() => {
+  const panel = document.querySelector('.pdfpv-sidebar').getBoundingClientRect()
+  const titles = [...document.querySelectorAll('.pdfpv-outline__title')]
+  const oneLine = Math.min(...titles.map((t) => t.getBoundingClientRect().height))
+  const rows = titles.map((t) => {
+    const r = t.getBoundingClientRect()
+    const number = t.parentElement.querySelector('.pdfpv-outline__page')?.getBoundingClientRect()
+    const arrow = t.closest('.pdfpv-outline__row').querySelector('.pdfpv-outline__toggle')?.getBoundingClientRect()
+    const firstLine = r.top + oneLine / 2 // the middle of the first line
+    return {
+      text: t.textContent,
+      cut: t.scrollWidth > t.clientWidth + 1 || r.right > panel.right + 1,
+      lines: Math.round(r.height / oneLine),
+      numberOff: number ? Math.round(number.top + number.height / 2 - firstLine) : 0,
+      arrowOff: arrow ? Math.round(arrow.top + arrow.height / 2 - firstLine) : 0,
+    }
+  })
+  return {
+    count: rows.length,
+    cut: rows.filter((r) => r.cut).map((r) => r.text),
+    wrapped: rows.filter((r) => r.lines > 1).map((r) => r.text),
+    numberAway: rows.filter((r) => Math.abs(r.numberOff) > 4).map((r) => [r.text, r.numberOff]),
+    arrowAway: rows.filter((r) => Math.abs(r.arrowOff) > 4).map((r) => [r.text, r.arrowOff]),
+  }
+})
+check('the outline: no title is cut off, nothing sticks out of the panel', s.count > 10 && s.cut.length === 0, s)
+check('... long titles take more lines', s.wrapped.includes('You can try everything here'), s)
+check('... the page number and the arrow sit by the first line of the title', s.numberAway.length === 0 && s.arrowAway.length === 0, s)
+
 check('no console errors or Vue warnings', problems.length === 0, problems)
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASS')
 await browser.close()

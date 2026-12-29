@@ -25,7 +25,7 @@ There are three: `light` (the default), `dark` and `amber`.
 <PdfAnnotatorViewer src="/my-file.pdf" theme="dark" />
 ```
 
-A theme changes the interface. The PDF pages keep their own colours.
+A theme changes the interface. The PDF pages keep their own colours. With `dark`, the browser draws its scrollbars dark too.
 
 ### Follow the user's dark mode
 

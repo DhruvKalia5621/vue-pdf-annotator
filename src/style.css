@@ -16,6 +16,7 @@
 .pdfpv,
 .pdfpv-root {
   /* "The reviewer's desk": quiet chrome, the pages first; strong colour only for the marks people make */
+  color-scheme: light; /* the browser's scrollbars and fields match the theme (dark: below) */
   --pdfpv-font: system-ui, -apple-system, 'Segoe UI', sans-serif; /* 'inherit': your app's font */
   --pdfpv-bg: #e8e8e5; /* the desk behind the pages (and the thumbnails) */
   --pdfpv-surface: #ffffff; /* header, toolbar, panels, menus */
@@ -36,6 +37,7 @@
 }
 .pdfpv[data-theme='dark'],
 .pdfpv-root[data-theme='dark'] {
+  color-scheme: dark;
   --pdfpv-bg: #141517;
   --pdfpv-surface: #1d1e21;
   --pdfpv-surface-2: #26282c;
@@ -1462,7 +1464,7 @@
 }
 .pdfpv-outline__row {
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* a long title takes more lines: the arrow stays by its first line */
 }
 .pdfpv-outline__toggle,
 .pdfpv-outline__spacer {
@@ -1507,9 +1509,8 @@
   cursor: default;
 }
 .pdfpv-outline__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere; /* long titles wrap; even one very long word breaks, never cut off */
 }
 .pdfpv-outline__page {
   flex: none;
