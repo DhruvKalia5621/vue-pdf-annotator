@@ -1,3 +1,7 @@
+---
+description: "Most apps don't need this page: with Vite the PDF.js worker works by itself. When and how to use your own worker file."
+---
+
 # The PDF.js worker
 
 **Most apps don't need this page.** With Vite, the worker works by itself.

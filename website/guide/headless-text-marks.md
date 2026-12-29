@@ -1,4 +1,5 @@
 ---
+description: "Highlight, underline or strike out words, replace them or insert new ones, keep a list of corrections and add text marks from code."
 pageClass: wide-page
 aside: false
 ---

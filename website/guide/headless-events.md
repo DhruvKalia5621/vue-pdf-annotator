@@ -1,3 +1,8 @@
+---
+title: Headless events and hooks
+description: "Every event of the annotator instance, who caused each change, hooks that decide before a change happens, and how to notice a stopped change."
+---
+
 # Events and hooks
 
 **Events** tell you that something has happened. **Hooks** ask you before it happens.

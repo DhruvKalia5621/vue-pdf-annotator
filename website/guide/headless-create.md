@@ -1,3 +1,7 @@
+---
+description: "Create one annotator instance for each viewer, set its options, change them later, share it between components and clean it up."
+---
+
 # Create and clean up
 
 Create one instance for each PDF viewer on your page. It holds everything: the PDF, the page number, the annotations and the undo steps.

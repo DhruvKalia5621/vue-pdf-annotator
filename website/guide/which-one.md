@@ -1,3 +1,7 @@
+---
+description: "Four ways to use the library, from a ready-made viewer to fully headless, and how to choose by how much of the screen you build."
+---
+
 # Which one should I use?
 
 There are four ways to use the library. They differ in how much of the screen you build yourself.

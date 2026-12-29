@@ -1,3 +1,7 @@
+---
+description: "Undo and redo every change to the annotations: the methods, the keyboard shortcuts, what one step is and how many steps are kept."
+---
+
 # Undo and redo
 
 Every change to the annotations is a step. The library keeps the last 100.

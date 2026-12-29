@@ -1,3 +1,7 @@
+---
+description: "Replace the menus and messages that appear on the pages with your own HTML, a Vue component or a React component."
+---
+
 # Your own menus and messages
 
 `parts` changes what appears **on** the pages: the menus and the messages. Everything around the pages is your own HTML already.

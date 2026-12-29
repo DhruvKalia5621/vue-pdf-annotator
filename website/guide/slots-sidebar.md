@@ -1,3 +1,7 @@
+---
+description: "Replace the left panel of the viewer, with its page previews and table of contents, by one of our parts or your own list of pages."
+---
+
 # Left panel
 
 The left panel shows small previews of the pages and the table of contents. Replace it with `#sidebar`.

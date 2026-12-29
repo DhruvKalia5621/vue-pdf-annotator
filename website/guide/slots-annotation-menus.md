@@ -1,3 +1,7 @@
+---
+description: "Change the buttons of the menu next to a selected annotation, add a slider or Comment and Reply buttons, or put your own box there."
+---
+
 # Menus for annotations
 
 A small menu appears next to the selected annotation. Change its buttons, or put your own box there.

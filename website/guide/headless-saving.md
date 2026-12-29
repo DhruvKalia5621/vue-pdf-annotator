@@ -1,3 +1,7 @@
+---
+description: "Get the annotations as plain JSON, store them where you like, save automatically or one change at a time, and show what is not saved yet."
+---
+
 # Save and load
 
 The library does not change the PDF. You get the annotations as plain JSON and store them where you like.

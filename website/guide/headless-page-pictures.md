@@ -1,3 +1,7 @@
+---
+description: "Make a picture of any page with createThumbnailUrl(), for small previews, a report or an email, and show previews of all pages."
+---
+
 # Page pictures
 
 `createThumbnailUrl()` gives you a **picture** of one page: for small previews, a report or an email.

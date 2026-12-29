@@ -1,4 +1,5 @@
 ---
+description: "Use the toolbar, the pages, the comments and the other parts of the viewer one by one, in your own layout, even with two PDFs on one page."
 pageClass: wide-page
 aside: false
 ---

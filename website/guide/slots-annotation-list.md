@@ -1,3 +1,7 @@
+---
+description: "Change one row of the annotation list, its empty message or the whole right panel of the viewer with your own slots."
+---
+
 # Annotation list
 
 The list of all annotations can be a tab of the right panel. Change one row, the empty message, or the whole panel.

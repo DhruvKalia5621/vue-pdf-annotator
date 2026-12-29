@@ -1,3 +1,7 @@
+---
+description: "Put one page of a PDF into an element of yours with renderPage(), and make the buttons, the scrolling and the layout around it yourself."
+---
+
 # Show one page
 
 `renderPage()` puts one page of the PDF into an element of yours. You make the buttons, the scrolling and the layout around it.

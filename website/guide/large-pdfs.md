@@ -1,3 +1,7 @@
+---
+description: "With load on demand a large PDF is downloaded in parts, only what the pages people look at need. How to turn it on, and what your server must do."
+---
+
 # Large PDFs
 
 With **load on demand**, a large PDF is downloaded in parts: only what is needed for the pages people look at.

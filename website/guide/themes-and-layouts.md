@@ -1,4 +1,5 @@
 ---
+description: "Choose a light, dark or amber theme, a page layout and the zoom, and give the viewer the right size and panels."
 pageClass: wide-page
 aside: false
 ---

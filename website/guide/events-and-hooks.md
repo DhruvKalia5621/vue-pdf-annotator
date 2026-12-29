@@ -1,3 +1,7 @@
+---
+description: "Listen to what happens in the viewer with events, see who made each change, and use hooks to allow or stop a change before it happens."
+---
+
 # Events and hooks
 
 **Events** tell you that something happened. **Hooks** let you decide before it happens.

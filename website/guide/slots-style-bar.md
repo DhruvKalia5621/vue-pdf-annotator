@@ -1,3 +1,7 @@
+---
+description: "Replace the style bar with your own buttons for colours, line widths and fonts, or keep ours and choose which settings it shows."
+---
+
 # Style bar
 
 The style bar changes colours, lines and fonts. Replace it with your own using `#style-bar`.

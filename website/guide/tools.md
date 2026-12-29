@@ -1,3 +1,7 @@
+---
+description: "Choose which drawing tools to offer, switch them from code, change how annotations look, hide parts of the interface or make it read-only."
+---
+
 # Tools and styles
 
 ## All tools

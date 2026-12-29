@@ -1,4 +1,5 @@
 ---
+description: "Keep the full viewer and replace single parts with your own through slots: every slot, what it replaces and what it gives you."
 pageClass: wide-page
 aside: false
 ---

@@ -1,3 +1,7 @@
+---
+description: "Find words in a PDF from your own code: the methods, what each match tells you and how to build your own search box."
+---
+
 # Find in the PDF
 
 Find words in the PDF: every match is marked on the pages, and you go from one to the next.

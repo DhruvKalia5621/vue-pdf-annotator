@@ -1,3 +1,7 @@
+---
+description: "Put all pages of a PDF into an element of your page with mountPages(), with no Vue template, in plain JavaScript or in React."
+---
+
 # Show pages
 
 `mountPages()` puts all pages of the PDF into an element of your page. You write no Vue template.

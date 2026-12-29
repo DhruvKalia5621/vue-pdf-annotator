@@ -1,4 +1,5 @@
 ---
+description: "Build the whole interface yourself. The library opens the PDF, keeps the annotations and shows the pages in an element you choose."
 pageClass: wide-page
 aside: false
 ---

@@ -13,6 +13,8 @@ Run the unit tests while you work, and everything before a release.
 
 They use Node's own test runner, so there is nothing to install. Files must end in `.test.js`.
 
+`docs.test.js` reads the pages of the docs website: each needs its own title and its own description of 70 to 155 characters.
+
 ## Browser tests (`tests/browser`)
 
 They need **Node 22.12 or newer** and **Google Chrome**. If Chrome is not found, set `CHROME_PATH` to the program.

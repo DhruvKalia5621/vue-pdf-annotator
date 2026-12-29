@@ -1,3 +1,7 @@
+---
+description: "Build your own toolbar: what each tool does, how the pages turn mouse movements into annotations, and how to know what was drawn."
+---
+
 # Tools and drawing
 
 You make the toolbar. The pages turn the movements of the mouse into annotations.

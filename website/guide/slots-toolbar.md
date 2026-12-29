@@ -1,3 +1,7 @@
+---
+description: "Add your own buttons to the header of the viewer, or build your own toolbar for the pages, the zoom, the layouts and the tools."
+---
+
 # Header and toolbar
 
 Add your own buttons to the header, or build your own toolbar.

@@ -1,3 +1,7 @@
+---
+description: "Keep annotations apart from the PDF: load them, save them where you like, follow each change with events and add your own from code."
+---
+
 # Saving annotations
 
 The library does not change the PDF file. Annotations are stored separately, and you decide where.

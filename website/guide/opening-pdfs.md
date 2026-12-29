@@ -1,3 +1,7 @@
+---
+description: "Open PDFs from a link, the user's computer or your server with a login, open another one, close it, and handle protected and large PDFs."
+---
+
 # Opening PDFs
 
 You open PDFs the same way in all four ways of using the library. In the viewer you set `src`. With an instance you give `src` at the start, and call `load()` to open another PDF.

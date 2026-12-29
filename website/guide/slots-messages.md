@@ -1,3 +1,7 @@
+---
+description: "Show your own loading, empty, error and password messages in the place of the pages, in your own words or language."
+---
+
 # Loading, errors and passwords
 
 Show your own messages in the place of the pages.

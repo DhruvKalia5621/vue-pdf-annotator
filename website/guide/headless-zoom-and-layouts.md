@@ -1,3 +1,7 @@
+---
+description: "Change the zoom of the pages and how they are arranged, from your own buttons: fit width, fit page, one page, two pages and more."
+---
+
 # Zoom and layouts
 
 Change the size of the pages, and how they are arranged.

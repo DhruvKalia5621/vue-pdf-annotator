@@ -1,4 +1,5 @@
 ---
+description: "For a very special design: show a picture of each page and draw the annotations, the drawing with the mouse and the text marks yourself."
 pageClass: wide-page
 aside: false
 ---

@@ -1,3 +1,7 @@
+---
+description: "Add, change, delete, find, select and lock annotations from your own code, with a list of every annotation type."
+---
+
 # Annotations
 
 Add, change, delete, select and lock annotations from your code.

@@ -1,3 +1,7 @@
+---
+description: "Your own buttons over selected words and after a click between two words, and what to do with the marks they make."
+---
+
 # Menus for text
 
 With the tool **Select text**, the user selects words in the PDF. Then a menu offers what to do with them.

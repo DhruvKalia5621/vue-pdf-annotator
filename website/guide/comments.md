@@ -1,3 +1,7 @@
+---
+description: "Conversations on any annotation or page: replies, resolving, going through the open comments, a review summary, the activity list and replays."
+---
+
 # Comments and replies
 
 Any annotation can have a conversation: people answer, change their own replies, and mark it as resolved.

@@ -1,3 +1,7 @@
+---
+description: "Install vue-pdf-annotator, show your first PDF, save the annotations and change the basics, in four short steps."
+---
+
 # Getting started
 
 This page takes you from an empty component to a PDF you can draw on, and shows how to save what people draw.

@@ -2,6 +2,7 @@
 layout: page
 sidebar: false
 title: PDF viewer and annotations for Vue 3
+description: "Show PDFs in your Vue 3 app and let people mark them up and comment on them, with a ready-made viewer, slots, building blocks or headless."
 ---
 
 <HomePage>

@@ -1,3 +1,7 @@
+---
+description: "Change the colours, lines, opacity and fonts of one annotation or of everything drawn next, and see what each setting does."
+---
+
 # Appearance
 
 Change colours, lines, opacity and fonts, for one annotation or for everything that is drawn next.

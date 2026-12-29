@@ -1,3 +1,7 @@
+---
+description: "What the library can't do yet, and what to know before you choose it: browsers and devices, many annotations, find and the review summary."
+---
+
 # Known limits
 
 What to know before you choose this library.

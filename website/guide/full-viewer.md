@@ -1,4 +1,5 @@
 ---
+description: "One component with everything: toolbar, page previews, outline, pages and comments. All its props, its keys, and how to control it from code."
 pageClass: wide-page
 aside: false
 ---

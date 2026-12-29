@@ -1,3 +1,7 @@
+---
+description: "Open a PDF from a link, a file or bytes, show what happens while it loads, and handle passwords and errors in your own code."
+---
+
 # Open a PDF
 
 Open a PDF from a link, a file or bytes, and decide what the user sees while it loads.

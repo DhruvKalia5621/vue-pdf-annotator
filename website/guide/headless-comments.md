@@ -1,3 +1,7 @@
+---
+description: "Comment pins, page comments and replies from your own code: list them, resolve them, go through the open ones and replay a review."
+---
+
 # Comments
 
 A comment is a pin on the page with a short note. The pages show the pin and a small box to type in.
