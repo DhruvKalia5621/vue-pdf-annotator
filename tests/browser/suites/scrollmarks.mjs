@@ -14,6 +14,10 @@ async function open(path) {
   page.problems = []
   page.on('console', (m) => { if (['warn', 'error'].includes(m.type()) && !m.text().includes('404')) page.problems.push(m.text()) })
   page.on('pageerror', (e) => page.problems.push(`[pageerror] ${e.message}`))
+  // Chrome reports "ResizeObserver loop…" as an error event on the window, not in the console
+  page.loops = []
+  await page.exposeFunction('__loop', (text) => page.loops.push(text))
+  await page.evaluateOnNewDocument(() => addEventListener('error', (e) => { if (String(e.message).includes('ResizeObserver')) window.__loop(e.message) }))
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
   await wait(600)
   return page
@@ -510,6 +514,53 @@ const tipText = (page) => page.evaluate(() => document.querySelector('.pdfpv-scr
   await page.evaluate(() => c.destroy())
 
   page.problems = page.problems.filter((t) => !/Warning:|password/i.test(t))
+  check('no warnings or errors', page.problems.length === 0, page.problems)
+  await page.close()
+}
+
+// ===================== No "ResizeObserver loop" message =====================
+// The strip must not watch the pages area afresh while the browser hands out sizes (when rows come):
+// that notice waits for the next frame, and Chrome reports a "ResizeObserver loop".
+{
+  const page = await open('/')
+  /** Zoom, two layouts and back, on the annotator that `p` names (in the page). */
+  const steps = async (p) => {
+    for (const step of ['setZoom(1.5)', "setLayoutMode('facing')", "setLayoutMode('continuous')", "setZoom('fit-width')"]) { await page.evaluate(`${p}.${step}`); await wait(700) }
+  }
+  await steps(`document.querySelector('#app').__vue_app__._instance.refs.viewer.instance`)
+  check('the full viewer: no "ResizeObserver loop" message on load, zoom or a layout change', page.loops.length === 0, page.loops)
+
+  // <PdfPages scroll-marks>, then mountPages() with scrollMarks, in the same page
+  await page.evaluate(async () => {
+    document.querySelector('#app').__vue_app__.unmount()
+    const vueUrl = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/deps/vue.js'))
+    const { createApp, h } = await import(vueUrl)
+    window.lib = await import(`${window.__SRC}index.js`)
+    window.__box = () => {
+      document.querySelector('#host')?.remove()
+      const host = document.createElement('div')
+      host.id = 'host'
+      host.style.cssText = 'height: 700px; display: flex; flex-direction: column'
+      document.body.append(host)
+      return host
+    }
+    window.__a = lib.createPdfAnnotator({ src: '/sample.pdf' })
+    window.__app = createApp({ render: () => h(lib.PdfPages, { annotator: window.__a, scrollMarks: true }) })
+    window.__app.mount(window.__box())
+  })
+  const loaded = () => page.waitForSelector('#host .pdfpv-page[data-page-number="1"] .pdfpv-annot-layer').then(() => wait(500))
+  await loaded(); await page.evaluate(`(${ADD_MARKS})(window.__a)`); await steps('window.__a')
+  check('<PdfPages scroll-marks>: no "ResizeObserver loop" message', page.loops.length === 0, page.loops)
+  page.loops.length = 0
+  await page.evaluate(() => {
+    window.__app.unmount(); window.__a.destroy()
+    window.__a = lib.createPdfAnnotator({ src: '/sample.pdf' })
+    lib.mountPages(window.__a, { container: window.__box(), scrollMarks: true })
+  })
+  await loaded(); await page.evaluate(`(${ADD_MARKS})(window.__a)`); await steps('window.__a')
+  check('mountPages() with scrollMarks: no "ResizeObserver loop" message', page.loops.length === 0, page.loops)
+  check('… and the strip is there, with all its lines', (await page.evaluate(`(${STRIPS})()`))[0]?.lines.length === ORDER.length)
+  await page.evaluate(() => window.__a.destroy())
   check('no warnings or errors', page.problems.length === 0, page.problems)
   await page.close()
 }

@@ -102,10 +102,15 @@ function observe(area) {
   if (!area) return
   if (typeof ResizeObserver === 'function') {
     resizeObserver = new ResizeObserver(schedule)
+    resizeObserver.observe(area)
+    // Rows come and go: watch only the new ones. Watching the area afresh while the browser hands out
+    // sizes (rows come then) leaves its notice for the next frame, and Chrome reports a "ResizeObserver loop".
+    let rows = new Set()
     const watchRows = () => {
-      resizeObserver.disconnect()
-      resizeObserver.observe(area)
-      for (const row of area.children) resizeObserver.observe(row)
+      const now = new Set(area.children)
+      for (const row of rows) if (!now.has(row)) resizeObserver.unobserve(row)
+      for (const row of now) if (!rows.has(row)) resizeObserver.observe(row)
+      rows = now
     }
     watchRows()
     mutationObserver = new MutationObserver(() => {
