@@ -1,0 +1,11 @@
+# How Netlify builds and serves the website. Netlify reads this file on every build.
+
+[build]
+  # Builds the website (the guides and live demos) from website/
+  command = "npm run docs:build"
+  # The folder that goes online
+  publish = "website/.vitepress/dist"
+
+[build.environment]
+  # The newest Node 22, as the README asks for
+  NODE_VERSION = "22"
