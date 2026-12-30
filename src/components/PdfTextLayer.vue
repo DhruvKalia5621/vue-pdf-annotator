@@ -105,6 +105,9 @@ let finishFrame = 0
 
 function onPointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) return
+  // The last click is not decided yet (the second press of a fast double click): decide once, at the end.
+  // Deciding now would take the word this press selects, and its release would look like a single click.
+  cancelAnimationFrame(finishFrame)
   // Read the spot now: while selecting, endOfContent covers the gaps between words.
   press = { x: event.clientX, y: event.clientY, spot: textSpotAt(event.clientX, event.clientY) }
   rootRef.value.classList.add('selecting')

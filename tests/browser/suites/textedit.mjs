@@ -112,6 +112,15 @@ await page.mouse.click(word.x + word.w / 2, word.y + word.h / 2, { count: 2 }); 
 s = await dom()
 check('double click: the word is selected (4 buttons), no caret', s.actions.length === 4 && s.drafts === 0 && s.pending > 0, s)
 await page.keyboard.press('Escape'); await wait()
+// The same with a screen frame between the second press and its release, as on a busy computer: the first
+// click must not be decided after the second press (it would take the word, and the release look like one click)
+await useTool('text-select')
+await page.mouse.move(word.x + word.w / 2, word.y + word.h / 2)
+await page.mouse.down({ clickCount: 1 }); await page.mouse.up({ clickCount: 1 })
+await page.mouse.down({ clickCount: 2 }); await wait(50); await page.mouse.up({ clickCount: 2 }); await wait(400)
+s = await dom()
+check('double click with a frame between the second press and release: still the word, no caret', s.actions.length === 4 && s.drafts === 0 && s.pending > 0, s)
+await page.keyboard.press('Escape'); await wait()
 
 // ===== Code-only tools =====
 await useTool('replace')
