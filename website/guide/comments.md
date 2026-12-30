@@ -68,7 +68,7 @@ Some comments are about a whole page, not one spot on it. The box at the bottom 
 <PdfAnnotatorViewer src="/my-file.pdf" :page-comments="false" />  <!-- no box -->
 ```
 
-| | A page comment |
+| Topic | A page comment |
 | --- | --- |
 | In the panel | The name of who wrote it, "Page 3" and the comment, with a grey bar (it has no mark). A click goes to that page. |
 | On the page | Nothing: no pin, no badge |
@@ -89,7 +89,7 @@ Two arrows at the end of the Open / Resolved / All row go to the next or the pre
 <PdfAnnotatorViewer src="/my-file.pdf" :comment-arrows="false" />  <!-- none: N is a plain key -->
 ```
 
-| | What happens |
+| Topic | What happens |
 | --- | --- |
 | The down arrow, or **N** | The next open comment, in page order: it is selected, its card comes into view and the pages scroll to it. After the last one, the first. |
 | The up arrow, or **Shift + N** | The one before. Before the first one, the last. |
@@ -111,7 +111,7 @@ The **People** button at the top of the Comments panel shows only the comments o
 <PdfAnnotatorViewer src="/my-file.pdf" :person-filter="false" />            <!-- no People button -->
 ```
 
-| In its menu | |
+| In its menu | Shows |
 | --- | --- |
 | **Everyone** | Every comment. This is where it starts. |
 | **You (Ana)** | The comments you started, first in the list |
@@ -176,7 +176,7 @@ The **Activity** tab lists every step of the review, day by day, with its time:
 | An answer | **You** answered on page 2, with the answer under it |
 | A resolve | **Ben** resolved a comment on page 2 |
 
-| | What happens |
+| Topic | What happens |
 | --- | --- |
 | The order | Oldest first, under the name of each day. Steps at the same time keep page order. |
 | A mark and its first comment | One step, when whoever made the mark wrote the comment within 10 minutes (the comment box after drawing) |
@@ -243,7 +243,7 @@ A bar opens at the bottom of the pages, at step 1, paused.
 
 A conversation starts with a comment pin and its note, or with the first comment on any other annotation.
 
-| | Answer | Change or delete a reply | Resolve or reopen |
+| Case | Answer | Change or delete a reply | Resolve or reopen |
 | --- | --- | --- | --- |
 | Normally | Yes | Only your own | Yes |
 | A read-only viewer | No | No | No |

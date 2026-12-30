@@ -64,6 +64,17 @@
 .vp-code-group div[class*='language-'] { border-radius: 0 0 6px 6px; }
 :focus-visible { outline-color: var(--vp-c-brand-1); }
 
+/* Easy to read: the "vue" or "js" on a code block, and code in a tip box in the dark theme. */
+:root { --vp-code-lang-color: var(--vp-c-text-2); }
+.dark .custom-block.tip code { color: var(--vp-c-brand-2); }
+
+/* The tabs above a group of code blocks are hidden radio buttons: show the focus on the tab's name. */
+.vp-code-group .tabs input:focus-visible + label {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -6px;
+  border-radius: 6px;
+}
+
 /* Pages with a live demo: more room, because the viewer needs it. */
 @media (min-width: 960px) {
   .wide-page .VPDoc:not(.has-aside) .content,

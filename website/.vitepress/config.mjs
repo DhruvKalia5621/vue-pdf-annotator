@@ -18,6 +18,15 @@ const fromRoot = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.ur
 const slugify = (text) =>
   text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
 
+/** The one light colour of github-light-default that is too faint on our code background: its comments. */
+const darkerLightComments = {
+  name: 'darker-light-comments',
+  span(node) {
+    const style = node.properties.style
+    if (typeof style === 'string') node.properties.style = style.replace(/--shiki-light:#6E7781\b/i, '--shiki-light:#59636E')
+  },
+}
+
 export default defineConfig({
   // The real path of website/. On Windows a terminal may say "c:\" where Vite says
   // "C:\"; VitePress compares the two and the build would fail.
@@ -28,7 +37,13 @@ export default defineConfig({
   description: 'A Vue 3 library for viewing PDFs and marking them up.',
   cleanUrls: true,
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
-  markdown: { anchor: { slugify } },
+  markdown: {
+    anchor: { slugify },
+    // GitHub's code colours that are easy to read: each one passes 4.5:1 on our code background
+    // (tests/browser/suites/docslight.mjs and docsdark.mjs check it).
+    theme: { light: 'github-light-default', dark: 'github-dark-default' },
+    codeTransformers: [darkerLightComments],
+  },
 
   themeConfig: {
     logo: '/logo.svg',
@@ -108,6 +123,7 @@ export default defineConfig({
       { text: 'Reference', items: [{ text: 'Full API', link: '/api' }] },
     ],
     outline: [2, 3],
+    // The search button is checked by axe, which reads its text as "SearchK": see ACCEPTED in tests/browser/support/docs.mjs.
     search: { provider: 'local' },
   },
 

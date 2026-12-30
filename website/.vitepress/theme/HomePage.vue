@@ -41,7 +41,7 @@ const reasons = [
 </script>
 
 <template>
-  <div class="home">
+  <main class="home">
     <section class="hero wrap">
       <div>
         <h1>Let people <span class="marked">mark up PDFs</span> in&nbsp;your Vue app</h1>
@@ -135,7 +135,7 @@ const reasons = [
         <p class="small">Made for computers first. Touch screens are not tested yet: see <a :href="withBase('/guide/limits')">Known limits</a>.</p>
       </div>
     </section>
-  </div>
+  </main>
 </template>
 
 <style scoped>

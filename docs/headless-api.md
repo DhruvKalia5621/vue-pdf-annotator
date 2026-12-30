@@ -224,13 +224,13 @@ createPdfAnnotator({ src: 'https://cdn.example.com/catalogue.pdf', loadOnDemand:
 
 Measured with a 100-page, 9.3 MB PDF (only page 1 viewed, then a jump to page 60):
 
-| | Default | `loadOnDemand` |
+| Measured | Default | `loadOnDemand` |
 | --- | --- | --- |
 | First page shown | ~0.5 s | ~0.5 s |
 | Reading page 1 only, after 15 s | 9.5 MB (the whole file) | **0.2 MB** |
 | After jumping to page 60 | already there | fetched then (a short wait), **0.3 MB** in all |
 
-| Good to know | |
+| Good to know | Details |
 | --- | --- |
 | The server must support range requests | It answers `Accept-Ranges: bytes` with a `Content-Length`, and does not gzip the PDF. Without range support, PDF.js downloads the whole file (as without the option): nothing breaks. |
 | Another domain | Its CORS must expose `Accept-Ranges`, `Content-Range` and `Content-Length`. |
@@ -417,7 +417,7 @@ annotator.on('annotation-created', (annotation, { cause }) => {
 
 **Rules:**
 
-| | |
+| Rule | Details |
 | --- | --- |
 | Recorded | Changes by the user and by your code (`add`, `update`, `delete`, `clear`) |
 | Not recorded | `setAnnotations()` and v-model: that is "the data", and it **clears** the history. `load()` clears it too. |
@@ -745,7 +745,7 @@ Your own buttons in the same menu:
 
 Two annotations that say exactly what to change. They do **not** change the PDF file: they are instructions for whoever edits the document.
 
-| | Replace text | Insert text |
+| Topic | Replace text | Insert text |
 | --- | --- | --- |
 | Meaning | "put this instead" | "add this here" |
 | With **Select text** | select words, click **Replace**, type | click between two words, click **Insert text**, type |
@@ -842,7 +842,7 @@ const { title, pageCount, counts, rows } = annotator.getReviewSummary()
 const csv = annotator.getReviewSummary({ format: 'csv' })
 ```
 
-| | |
+| Topic | Details |
 | --- | --- |
 | An open comment | Any annotation with a conversation (`resolved: null`): a pin, a page comment, a mark with replies |
 | Where `nextOpenComment()` starts | From the selected annotation's place (it need not be open itself), or from the top of the page being read when nothing is selected |
@@ -852,7 +852,7 @@ const csv = annotator.getReviewSummary({ format: 'csv' })
 
 **`getReviewSummary()`** gives `{ title, pageCount, counts: { comments, open, resolved, textChanges }, rows }`. One row for each comment and, unless `textChanges: false`, each replacement, insertion and strikeout:
 
-| Row field | |
+| Row field | Meaning |
 | --- | --- |
 | `id`, `type`, `pageNumber` | The annotation |
 | `mark` | `'Highlight “Thursday at 10:30”'`, `'Replacement “recieve” → “receive”'`, `'Insertion “the” before “end”'`, `'Comment'`, `'Rectangle'`... |
@@ -871,7 +871,7 @@ The title is the `title` option, else the viewer's `title` prop, else the PDF's 
 
 **`getActivity()`** gives what happened, oldest first: `[{ number, kind, at, author, annotationId, replyId, type, pageNumber, text }]`, copies (`[]` after `destroy()`). The steps come from the times the annotations keep, so moving, restyling, editing words, reopening and deleting are not in it (a reopened conversation loses its resolve step).
 
-| Step field | |
+| Step field | Meaning |
 | --- | --- |
 | `number` | From `1` |
 | `kind`, `at` | `'made'` (the annotation's `createdAt`), `'reply'` (the reply's `createdAt`) or `'resolve'` (`resolved.at`) |
@@ -890,7 +890,7 @@ A mark's first reply is part of its `'made'` step when its author is the mark's 
 
 The pages (and the strip of every `<PdfPages>` of the instance) show the annotations as they were after a step of `getActivity()`: only those made by then, with the replies written by then, and `resolved: null` until its step. Each shows as it is now (its place, colour and words). `state.replay` is `{ on, step, total, playing, speed }`: `step` from `1` (`0` while off), `total` the number of steps (also while off), `speed` `1`, `2` or `4` (default `1`, kept for the next replay). `replay-change` sends the same, once per change.
 
-| Method | |
+| Method | What it does |
 | --- | --- |
 | `startReplay()` | Step 1, paused; the pages go to its mark. `Promise<boolean>`: `false` with nothing to replay; `true` when it is already on. |
 | `replayTo(n)` | Step `n`, rounded and kept between 1 and the last; starts the replay when it is off. Playing goes on from there. Not a number: a warning, nothing changes, `false`. |
@@ -1177,7 +1177,7 @@ pages.update({ theme: 'dark' })
 pages.unmount()
 ```
 
-| Option | Default | |
+| Option | Default | What it does |
 | --- | --- | --- |
 | `container` | | The element. Required. What is already in it stays. Missing or not an element: a `TypeError` that says what to do |
 | `theme` | `'light'` | `'light'`, `'dark'`, `'amber'` |
@@ -1190,7 +1190,7 @@ pages.unmount()
 | `wheelZoom` | `true` | Ctrl + mouse wheel and a touchpad pinch zoom the pages, around the pointer (`zoom-change` with `source: 'user'`). `false`: left to the browser, which zooms the whole website |
 | `parts` | | Your own menus and messages, see below |
 
-| Handle | |
+| Handle | What it does |
 | --- | --- |
 | `update(options)` | Change `theme`, `colors`, `selectionMenu`, `commentAfterDraw`, `commentBadges`, `keepTool`, `scrollMarks`, `wheelZoom` or `parts`. What you leave out stays; parts are changed one by one |
 | `unmount()` | Remove the pages. The annotator stays and can be mounted again. Safe to call twice |
@@ -1242,7 +1242,7 @@ page.update({ fit: 'width' })
 page.unmount()
 ```
 
-| Option | Default | |
+| Option | Default | What it does |
 | --- | --- | --- |
 | `container` | | The element. Required, as in `mountPages()` |
 | `pageNumber` | `1` | The page to show. Not a number: a `TypeError`. A page that doesn't exist: the nearest one, and a warning |

@@ -117,7 +117,7 @@ back.onclick = () => annotator.previousOpenComment()
 annotator.on('state-change', () => (left.textContent = `${annotator.state.openComments} open`))
 ```
 
-| | What it does |
+| Code | What it does |
 | --- | --- |
 | `nextOpenComment()` | Selects the next open comment in page order and scrolls the pages to it. After the last one, the first. Promise of a copy of it, or `null` when none is open. |
 | `previousOpenComment()` | The same, backwards |
@@ -182,7 +182,7 @@ for (const step of annotator.getActivity()) {
 | `replyId` | The reply of a `'reply'` step, or the first comment that came with a mark. Otherwise `null`. |
 | `text` | What was said: the words of a comment pin or page comment, the reply, or that first comment. Otherwise `null`. |
 
-| Rule | |
+| Rule | What happens |
 | --- | --- |
 | A mark and its first comment | One `'made'` step, when whoever made the mark wrote the comment within 10 minutes |
 | At the same time | On one mark: made, its replies, then the resolve. On different marks: page order. |
@@ -219,7 +219,7 @@ await annotator.playReplay()    // one step about every second, to the last
 
 The `replay-change` event sends the same object, once per change.
 
-| While a replay is on | |
+| While a replay is on | What happens |
 | --- | --- |
 | The pages and the strip | Only the marks made by then, with the replies written by then. `resolved` is `null` until its step. |
 | The user | Can only look: no drawing, selecting, answering or undo. `selectAnnotation(id)` gives `false`. |

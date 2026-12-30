@@ -26,7 +26,7 @@ It is off by default, and it is read once: when the viewer or the instance is cr
 
 Without it, the first page also shows quickly, but the rest of the file keeps downloading in the background. We measured a PDF of 100 pages and 9.3 MB:
 
-| | Normal | Load on demand |
+| Measured | Normal | Load on demand |
 | --- | --- | --- |
 | First page shown | About 0.5 seconds | About 0.5 seconds |
 | Downloaded after reading only page 1 | The whole file | **0.2 MB** |

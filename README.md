@@ -101,7 +101,7 @@ You need Node 22.12 or newer. The browser tests also need Google Chrome.
 | --- | --- |
 | `npm run dev` | Opens the playground |
 | `npm run test:unit` | Quick tests, a few seconds |
-| `npm test` | All tests, about 16 minutes |
+| `npm test` | All tests, about 20 minutes |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Builds the library into `dist/` |
 

@@ -1,9 +1,10 @@
-// The default VitePress theme, with our own home page, a footer and the live demos.
+// The default VitePress theme, with our own home page, 404 page, a footer and the live demos.
 import { h } from 'vue'
 import { defineClientComponent, useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import HomePage from './HomePage.vue'
 import SiteFooter from './SiteFooter.vue'
+import NotFoundPage from './NotFoundPage.vue'
 import DemoScreen from './DemoScreen.vue'
 import './custom.css'
 
@@ -32,7 +33,7 @@ export default {
       return () =>
         frontmatter.value.demo
           ? h(DemoScreen, { key: frontmatter.value.demo.component, ...frontmatter.value.demo })
-          : h(DefaultTheme.Layout, null, { 'layout-bottom': () => h(SiteFooter) })
+          : h(DefaultTheme.Layout, null, { 'layout-bottom': () => h(SiteFooter), 'not-found': () => h(NotFoundPage) })
     },
   },
 }

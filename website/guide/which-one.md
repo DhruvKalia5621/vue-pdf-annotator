@@ -6,7 +6,7 @@ description: "Four ways to use the library, from a ready-made viewer to fully he
 
 There are four ways to use the library. They differ in how much of the screen you build yourself.
 
-| | Layout | Interface parts | Your work | Live demo |
+| Way | Layout | Interface parts | Your work | Live demo |
 | --- | --- | --- | --- | --- |
 | **Full viewer** | Ours | Ours | Very little | [Try it](/guide/full-viewer) |
 | **Viewer + slots** | Ours | Ours, with some of yours | Little | [Try it](/guide/slots) |
@@ -24,7 +24,7 @@ There are four ways to use the library. They differ in how much of the screen yo
 
 ## What each one includes
 
-| | Full viewer | Slots | Building blocks | Headless |
+| Feature | Full viewer | Slots | Building blocks | Headless |
 | --- | --- | --- | --- | --- |
 | PDF pages | Yes | Yes | Yes, with `<PdfPages>` | Yes, with `mountPages()` |
 | Drawing with the mouse | Yes | Yes | Yes, with `<PdfPages>` | Yes, with `mountPages()` |

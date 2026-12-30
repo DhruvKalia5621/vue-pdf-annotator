@@ -62,6 +62,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.0",
+    "axe-core": "4.14.1",
     "puppeteer-core": "^26.3.0",
     "typescript": "~5.9",
     "vite": "^7.0.0",

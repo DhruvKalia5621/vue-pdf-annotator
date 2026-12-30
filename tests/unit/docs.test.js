@@ -1,6 +1,6 @@
 // The pages of the docs website (website/**/*.md): each has its own title and its own
-// description, which is what search engines and shared links show for it. The built pages
-// are checked in the browser too (suite docslight: the description really is in the HTML).
+// description, which is what search engines and shared links show for it, and every table names
+// its columns. The built pages are checked in the browser too (suites docslight and docsdark).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -97,4 +97,29 @@ test('every page has a title, and no two pages share one', () => {
     seen.set(title, name)
   }
   assert.deepEqual(same, [])
+})
+
+/** The pages and the files they take in with <!--@include: ...--> (docs/headless-api.md). */
+function withIncludes(files, seen = new Set()) {
+  for (const file of files) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    const includes = [...readFileSync(file, 'utf8').matchAll(/<!--@include:\s*(.+?)\s*-->/g)]
+    withIncludes(includes.map((include) => join(dirname(file), include[1])), seen)
+  }
+  return [...seen]
+}
+
+test('every table names each of its columns (screen readers say the name with each cell)', () => {
+  const unnamed = []
+  for (const file of withIncludes(pageFiles())) {
+    // Code blocks become empty lines, so that the line numbers stay right
+    const lines = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, (code) => code.replace(/[^\n]/g, '')).split(/\r?\n/)
+    lines.forEach((line, i) => {
+      const isHeader = /^\|/.test(line) && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '') && !/^\|/.test(lines[i - 1] ?? '')
+      const cells = line.trim().replace(/^\||\|$/g, '').split('|')
+      if (isHeader && cells.some((cell) => !cell.trim())) unnamed.push(`${relative(join(WEBSITE, '..'), file).replaceAll('\\', '/')}:${i + 1}  ${line.trim()}`)
+    })
+  }
+  assert.deepEqual(unnamed, [])
 })

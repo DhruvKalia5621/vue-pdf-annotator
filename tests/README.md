@@ -2,9 +2,9 @@
 
 | Command | What it runs | Time |
 | --- | --- | --- |
-| `npm test` | everything | about 16 minutes |
+| `npm test` | everything | about 20 minutes |
 | `npm run test:unit` | the rules, without a browser | a few seconds |
-| `npm run test:browser` | the real viewer in Chrome: clicks, drags, typing | about 16 minutes |
+| `npm run test:browser` | the real viewer in Chrome: clicks, drags, typing; and the docs website | about 20 minutes |
 | `npm run test:browser -- comment tools` | only these browser suites | under a minute |
 
 Run the unit tests while you work, and everything before a release.
@@ -13,13 +13,18 @@ Run the unit tests while you work, and everything before a release.
 
 They use Node's own test runner, so there is nothing to install. Files must end in `.test.js`.
 
-`docs.test.js` reads the pages of the docs website: each needs its own title and its own description of 70 to 155 characters.
+`docs.test.js` reads the pages of the docs website: each needs its own title and its own description of 70 to 155 characters, and every table must name each of its columns.
 
 ## Browser tests (`tests/browser`)
 
 They need **Node 22.12 or newer** and **Google Chrome**. If Chrome is not found, set `CHROME_PATH` to the program.
 
 - `run.mjs` starts everything that is needed (the playground on port 5199, a file server on port 5299) and stops it again. Both ports must be free.
+- The suites whose names start with `docs` test the docs website. For them `run.mjs` first builds it and serves it on port 5198, which must be free too.
+  - `docslight` and `docsdark` check every page with [axe-core](https://github.com/dequelabs/axe-core) against WCAG 2.2, levels A and AA, in the light and in the dark theme. They also check the 404 page, each page's description, and that no page has script errors.
+  - `docskeys` uses only the keyboard: the skip link, a visible focus on every Tab stop of the home page, search with Ctrl+K, and the zoom menu of the full viewer demo.
+  - A problem we accept is listed with its reason in `ACCEPTED`, in `support/docs.mjs`.
+  - Everything axe finds, its "best practice" advice included, is written to `docs-a11y-light.json` and `docs-a11y-dark.json` in `node_modules/.cache/vue-pdf-annotator-tests`.
 - `mount` tests `mountPages()` on `playground/mount.html`, a page in plain JavaScript.
 - `suites/` has one file per subject. The name of the file is the name of the suite. A new file is picked up by itself.
 - A suite prints a line starting with `PASS` or `FAIL` for each check. It fails when a check fails, when it crashes, when it takes longer than 3 minutes, or when it checks nothing.
