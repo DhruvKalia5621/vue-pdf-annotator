@@ -117,6 +117,7 @@ export async function axeSuite({ dark }) {
   }
   const report = []
   const descriptions = new Map()
+  const unsized = {}
   for (const docsPage of docsPages()) {
     const response = await openPage(page, docsPage)
     const { wcag, best } = await axeCheck(page, docsPage.url)
@@ -128,11 +129,15 @@ export async function axeSuite({ dark }) {
     )
     if (docsPage.name === '404') check('the 404 page answers 404', response.status() === 404, response.status())
     else descriptions.set(docsPage.url, await page.$eval('meta[name="description"]', (meta) => meta.content))
+    // A picture without a size makes the page jump when it arrives
+    const pictures = await page.$$eval('img', (images) => images.filter((img) => !(img.hasAttribute('width') && img.hasAttribute('height'))).map((img) => img.getAttribute('src')))
+    if (pictures.length) unsized[docsPage.url] = pictures
   }
   writeFileSync(join(FIXTURES, `docs-a11y-${theme}.json`), JSON.stringify(report, null, 1))
   if (!dark) {
     const values = [...descriptions.values()]
     check('every page has its own description in its HTML', values.every(Boolean) && new Set(values).size === values.length, Object.fromEntries(descriptions))
+    check('every picture has a width and height, so the page does not jump when it arrives', Object.keys(unsized).length === 0, unsized)
   }
   check(`no script errors on any page (${theme})`, errors.length === 0, errors)
   await browser.close()

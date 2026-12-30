@@ -46,7 +46,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: { src: '/logo.svg', width: 24, height: 24 }, // its size, so the title does not move when it arrives
     nav: [
       { text: 'Getting started', link: '/getting-started' },
       { text: 'Demos', link: '/guide/which-one' },

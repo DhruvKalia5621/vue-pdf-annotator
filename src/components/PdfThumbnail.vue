@@ -89,7 +89,8 @@ onBeforeUnmount(() => {
     @click="$emit('select', pageNumber)"
   >
     <span class="pdfpv-thumb__frame" :style="{ width: frameSize.width + 'px', height: frameSize.height + 'px' }">
-      <img v-if="image" class="pdfpv-thumb__img" :src="image.url" alt="" draggable="false" />
+      <!-- Its size in the tag too, as the page should know it before the picture arrives -->
+      <img v-if="image" class="pdfpv-thumb__img" :src="image.url" :width="image.width" :height="image.height" alt="" draggable="false" />
     </span>
     <span class="pdfpv-thumb__label">{{ pageNumber }}</span>
   </button>

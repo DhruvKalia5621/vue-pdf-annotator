@@ -24,6 +24,8 @@ const P = 'document.querySelector("#app").__vue_app__._instance.refs.viewer.inst
 const thumbs = await page.$$eval('.pdfpv-sidebar .pdfpv-thumb img', (imgs) => imgs.map((i) => ({ src: i.src, ok: i.complete && i.naturalWidth > 0 })))
 check('sidebar thumbnails are <img> from blob URLs', thumbs.length >= 3 && thumbs.every((t) => t.src.startsWith('blob:') && t.ok), JSON.stringify(thumbs.slice(0, 2)))
 check('no <canvas> left in the sidebar', (await page.$$('.pdfpv-sidebar canvas')).length === 0)
+const sizes = await page.$$eval('.pdfpv-sidebar .pdfpv-thumb img', (imgs) => imgs.map((i) => { const r = i.getBoundingClientRect(); return [i.getAttribute('width'), i.getAttribute('height'), Math.round(r.width), Math.round(r.height)] }))
+check('each thumbnail has its width and height in its tag, the size it is shown at (no jump when it arrives)', sizes.length >= 3 && sizes.every(([w, h, shownW, shownH]) => w === String(shownW) && h === String(shownH)), JSON.stringify(sizes.slice(0, 2)))
 await page.evaluate(`window.__ev = []; ${P}.on('page-change', (p, m) => window.__ev.push(p + ':' + m.source))`)
 await page.click('.pdfpv-sidebar .pdfpv-thumb[data-thumb="3"]'); await wait(300)
 check('clicking thumbnail 3 goes to page 3 (source user)', (await page.evaluate('window.__ev')).includes('3:user'), JSON.stringify(await page.evaluate('window.__ev')))

@@ -121,7 +121,7 @@ function arrowHead([from, to], size) {
 
     <div class="desk">
       <div v-if="page" class="page" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="path = []">
-        <img :src="page.url" alt="" draggable="false" />
+        <img :src="page.url" :width="page.width" :height="page.height" alt="" draggable="false" />
         <svg :viewBox="`0 0 ${page.width} ${page.height}`">
           <g
             v-for="a in state.annotations"
@@ -318,6 +318,7 @@ input:focus-visible {
 .page img {
   display: block;
   width: 100%;
+  height: auto; /* the width and height in the tag give its shape, not its size */
 }
 .page svg {
   position: absolute;
