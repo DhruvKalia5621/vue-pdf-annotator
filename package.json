@@ -4,6 +4,7 @@
   "private": true,
   "description": "A Vue 3 PDF viewer and proofing (annotation) library.",
   "license": "MIT",
+  "homepage": "https://vue-pdf-annotator.netlify.app",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

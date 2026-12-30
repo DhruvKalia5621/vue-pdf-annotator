@@ -2,13 +2,15 @@
 
 Show PDFs in your Vue 3 app, and let people mark them up: highlight, correct, draw and comment.
 
+**Guides and live demos:** [vue-pdf-annotator.netlify.app](https://vue-pdf-annotator.netlify.app)
+
 ![The viewer: a brochure with a highlight, a spelling correction and comment pins, with comment badges in the margin. Page thumbnails on the left; on the right the comments, each with a bar in the colour of its mark.](docs/images/viewer.png)
 
 - **You choose how much to build.** Use the ready-made viewer, or go fully headless and make your own design.
 - **You decide where the annotations go.** They are plain JSON, and the library does not send them anywhere.
 - **You stay in control.** Your code can check, change or stop each change before it happens.
 
-> **Not published yet.** The package is not on npm yet. Until then, [try it from this repository](#try-it).
+> **Not published yet.** The package is not on npm yet. Until then, [try it](#try-it) on the website or from this repository.
 
 ## Install
 
@@ -79,19 +81,21 @@ Read-only mode only changes the interface. Your server must check who may change
 
 ## Documentation
 
-- [Full API](docs/headless-api.md)
-- Guides and live demos: run `npm run docs:dev` in this repository
+- [Guides and live demos](https://vue-pdf-annotator.netlify.app)
+- [Full API](https://vue-pdf-annotator.netlify.app/api)
 
 ## Try it
 
-Download this repository, open a terminal in its folder, and run:
+Open the [live demos](https://vue-pdf-annotator.netlify.app/demo/full-viewer) on the website. You can also open a PDF of your own there: it stays in your browser.
+
+Or download this repository, open a terminal in its folder, and run:
 
 ```bash
 npm install
 npm run docs:dev
 ```
 
-Open the address it shows. You can also open a PDF of your own there: it stays in your browser.
+Open the address it shows. The website, with all its demos, then runs on your computer.
 
 ## Work on the library
 
