@@ -1,5 +1,6 @@
-// What the docs suites share: the pages of the docs website, opening one in a theme,
-// and the accessibility check with axe-core. (run.mjs builds the website and serves it.)
+// What the docs suites share: the pages of the docs website, opening one in a theme, the
+// accessibility check with axe-core, and the check with a host's badge in the corner.
+// (run.mjs builds the website and serves it.)
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative } from 'node:path'
@@ -140,6 +141,95 @@ export async function axeSuite({ dark }) {
     check('every picture has a width and height, so the page does not jump when it arrives', Object.keys(unsized).length === 0, unsized)
   }
   check(`no script errors on any page (${theme})`, errors.length === 0, errors)
+  await browser.close()
+  process.exit(failures ? 1 : 0)
+}
+
+/**
+ * The suites docsbadge and docsbadgephone: the website on a host that puts its own badge in the
+ * bottom-right corner of every page, as Netlify's free plan does ("Powered by Netlify": an iframe
+ * with the id nl-badge-frame, on body). On every page, scrolled to the end, no link, button, field
+ * or text stays under the badge. Without a badge, the full-screen demos reach as far down as before.
+ */
+export async function badgeSuite({ phone }) {
+  const size = phone ? 'phone' : 'computer'
+  const { browser, page } = await openBrowser({
+    viewport: phone ? { width: 390, height: 844, isMobile: true, deviceScaleFactor: 2 } : { width: 1280, height: 800 },
+  })
+  let failures = 0
+  const check = (label, ok, extra = '') => {
+    if (!ok) failures++
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : '  -> ' + JSON.stringify(extra)}`)
+  }
+
+  // A stand-in for the badge: the part of Netlify's that catches clicks, as measured on the live
+  // site on 30 December 2026 (at most 186 x 52 pixels, 9 pixels from the right and 10 from the bottom).
+  const addBadge = () =>
+    page.evaluate(() => {
+      const badge = document.createElement('iframe')
+      badge.id = 'nl-badge-frame'
+      badge.title = 'Powered by Netlify'
+      badge.style.cssText = 'position: fixed; right: 9px; bottom: 10px; width: 186px; height: 52px; border: 0; z-index: 2147483645'
+      document.body.appendChild(badge)
+    })
+
+  // Scroll the page, and every box that scrolls under the badge, to its end; then list what is under the badge.
+  const underBadge = () =>
+    page.evaluate(async () => {
+      const badge = document.getElementById('nl-badge-frame')
+      const area = badge.getBoundingClientRect()
+      const overlaps = (el) => {
+        const box = el.getBoundingClientRect()
+        return box.left < area.right && box.right > area.left && box.top < area.bottom && box.bottom > area.top
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight)
+      for (const el of document.querySelectorAll('*')) {
+        if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1 && overlaps(el)) el.scrollTop = el.scrollHeight
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      badge.style.visibility = 'hidden'
+      const found = new Set()
+      const name = (text) => `"${text.trim().replace(/\s+/g, ' ').slice(0, 40)}"`
+      for (let x = area.left + 1; x < area.right; x += 5) {
+        for (let y = area.top + 1; y < area.bottom; y += 5) {
+          const el = document.elementFromPoint(x, y)
+          if (!el) continue
+          const control = el.closest('a, button, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])')
+          if (control) {
+            found.add(`${control.tagName.toLowerCase()} ${name(control.getAttribute('aria-label') || control.getAttribute('placeholder') || control.textContent || '')}`)
+            continue
+          }
+          // Text that shows there: its own element is what shows (text that a box cuts off only lies there)
+          const text = document.caretRangeFromPoint(x, y)?.startContainer
+          if (text?.nodeType !== Node.TEXT_NODE || !text.textContent.trim() || !text.parentElement.contains(el)) continue
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          if ([...range.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) found.add(`text ${name(text.textContent)}`)
+        }
+      }
+      badge.style.visibility = ''
+      return [...found]
+    })
+
+  // How far above the bottom of the screen a full-screen demo ends, scrolled to its end.
+  const demoGap = () =>
+    page.evaluate(async () => {
+      const main = document.querySelector('.demo-screen main')
+      main.scrollTop = main.scrollHeight
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      return Math.round(innerHeight - main.lastElementChild.getBoundingClientRect().bottom)
+    })
+
+  for (const docsPage of docsPages()) {
+    await openPage(page, docsPage)
+    if (docsPage.url.startsWith('/demo/')) {
+      const gap = await demoGap()
+      check(`${docsPage.url} (${size}), no badge: the demo reaches 20 pixels from the bottom, as before`, gap === 20, gap)
+    }
+    await addBadge()
+    const covered = await underBadge()
+    check(`${docsPage.url} (${size}), with a badge: nothing stays under it`, covered.length === 0, covered)
+  }
   await browser.close()
   process.exit(failures ? 1 : 0)
 }

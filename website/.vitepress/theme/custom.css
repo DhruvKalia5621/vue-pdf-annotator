@@ -112,3 +112,16 @@
   margin-bottom: -8px;
   text-align: right;
 }
+
+/*
+  Room for a host's badge in the bottom-right corner. On Netlify's free plan, every page of the
+  live site shows "Powered by Netlify" there (an iframe with the id nl-badge-frame, on body), and
+  it catches clicks. Only while it is there: the full-screen demos end above it, and the list
+  "On this page" scrolls until its last link is above it. (Checked by the docsbadge suites.)
+*/
+body:has(> #nl-badge-frame) .demo-screen main {
+  padding-bottom: 72px;
+}
+body:has(> #nl-badge-frame) .VPDoc .aside-content {
+  padding-bottom: 80px;
+}
