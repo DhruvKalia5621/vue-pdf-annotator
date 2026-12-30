@@ -14,7 +14,7 @@ const ways = [
   { id: 'full', title: 'Full viewer', link: '/guide/full-viewer', text: 'A complete viewer in one component.', good: 'a working viewer quickly' },
   { id: 'slots', title: 'Viewer + slots', link: '/guide/slots', text: 'The same viewer, with your own parts in it.', good: 'your own toolbar, panel or message' },
   { id: 'blocks', title: 'Building blocks', link: '/guide/building-blocks', text: 'Pages, toolbar, thumbnails and lists as separate parts.', good: 'your own layout' },
-  { id: 'headless', title: 'Headless', link: '/guide/headless', text: 'The pages in any element, and everything around them is yours.', good: 'your own design, also without Vue templates' },
+  { id: 'headless', title: 'Headless', link: '/guide/headless', text: 'The pages in any element, and everything around them is yours.', good: 'your own design, also in React or Angular' },
 ]
 
 const features = [

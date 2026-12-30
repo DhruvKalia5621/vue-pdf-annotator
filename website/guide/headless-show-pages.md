@@ -1,5 +1,5 @@
 ---
-description: "Put all pages of a PDF into an element of your page with mountPages(), with no Vue template, in plain JavaScript or in React."
+description: "Put all pages of a PDF into an element of your page with mountPages(), with no Vue template, in plain JavaScript, React or Angular."
 ---
 
 # Show pages
@@ -105,7 +105,101 @@ export default {
 ```
 :::
 
-Other frameworks work in the same way: call `mountPages()` when the element exists, and `destroy()` at the end. We tested React 19, not the others. In a Vue app, use [`<PdfPages>`](/guide/building-blocks) instead.
+## In Angular
+
+Make the annotator in `ngAfterViewInit()`, when the element exists, and destroy it in `ngOnDestroy()`:
+
+::: code-group
+
+```ts [pdf-viewer.ts]
+import { AfterViewInit, Component, ElementRef, OnDestroy, input, viewChild } from '@angular/core'
+import { configurePdfWorker, createPdfAnnotator, type PdfAnnotator } from 'vue-pdf-annotator/core'
+import { mountPages } from 'vue-pdf-annotator'
+
+// Where angular.json puts the PDF.js worker. Set here, not in main.ts:
+// there it would put PDF.js in the first download
+configurePdfWorker({ workerSrc: '/pdf.worker.min.mjs' })
+
+@Component({
+  selector: 'pdf-viewer',
+  template: `<div #pages style="height: 600px"></div>`,
+})
+export class PdfViewer implements AfterViewInit, OnDestroy {
+  readonly src = input.required<string>()
+  private readonly pages = viewChild.required<ElementRef<HTMLElement>>('pages')
+  private annotator?: PdfAnnotator
+
+  ngAfterViewInit() {
+    this.annotator = createPdfAnnotator({ src: this.src() })
+    mountPages(this.annotator, { container: this.pages().nativeElement })
+  }
+
+  ngOnDestroy() {
+    this.annotator?.destroy()
+  }
+}
+```
+
+```ts [app.ts]
+import { Component } from '@angular/core'
+import { PdfViewer } from './pdf-viewer'
+
+@Component({
+  selector: 'app-root',
+  imports: [PdfViewer],
+  template: `
+    @defer {
+      <pdf-viewer src="/my-file.pdf" />
+    } @placeholder {
+      <p>Loading the viewer…</p>
+    }
+  `,
+})
+export class App {}
+```
+
+```json [angular.json]
+{
+  "projects": {
+    "my-app": {
+      "architect": {
+        "build": {
+          "options": {
+            "styles": ["vue-pdf-annotator/style.css", "src/styles.css"],
+            "assets": [
+              { "glob": "**/*", "input": "public" },
+              { "glob": "pdf.worker.min.mjs", "input": "node_modules/pdfjs-dist/build", "output": "/" }
+            ],
+            "define": {
+              "__VUE_OPTIONS_API__": "true",
+              "__VUE_PROD_DEVTOOLS__": "false",
+              "__VUE_PROD_HYDRATION_MISMATCH_DETAILS__": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+:::
+
+Install `vue` too: `npm install vue-pdf-annotator vue`. What `angular.json` adds:
+
+| Entry | Why |
+| --- | --- |
+| `styles` | Our styles. Write the package name: the file is not at `node_modules/vue-pdf-annotator/style.css` |
+| `assets` | Copies the PDF.js worker into your app, from the `pdfjs-dist` installed with the library. Angular does not do it by itself: without it, the pages don't show in a production build |
+| `define` | Stops the message from Vue about "feature flags" |
+
+With `@defer`, the viewer comes in a file of its own, after the page. Without it, the first download is over 1 MB, and a new Angular app stops its production build there.
+
+The viewer opens `src` once. To open another PDF, call [`load()`](/guide/headless-open#open-the-next-pdf). You can also use an [Angular component as a menu](/guide/headless-parts#an-angular-component).
+
+We tested Angular 21.2 with npm, with and without zone.js, in development and in a production build. Angular 22 is not tested yet, and server-side rendering is [not possible yet](/guide/limits#not-possible-yet).
+
+Other frameworks work in the same way: call `mountPages()` when the element exists, and `destroy()` at the end. We tested React 19 and Angular 21, not the others. In a Vue app, use [`<PdfPages>`](/guide/building-blocks) instead.
 
 ## When it goes wrong
 

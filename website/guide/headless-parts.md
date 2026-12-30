@@ -1,5 +1,5 @@
 ---
-description: "Replace the menus and messages that appear on the pages with your own HTML, a Vue component or a React component."
+description: "Replace the menus and messages that appear on the pages with your own HTML, or with a Vue, React or Angular component."
 ---
 
 # Your own menus and messages
@@ -158,6 +158,50 @@ function selectionMenu(box, data) {
 ```
 
 Use it as `parts: { selectionMenu }`.
+
+## An Angular component
+
+```ts
+import { Component, input } from '@angular/core'
+import type { SelectionMenuSlotProps } from 'vue-pdf-annotator/core'
+
+@Component({
+  selector: 'annotation-menu',
+  template: `<button (click)="data().remove()">Delete this {{ data().annotation.type }}</button>`,
+})
+export class AnnotationMenu {
+  readonly data = input.required<SelectionMenuSlotProps>()
+}
+```
+
+Add this to the class of your viewer component, from [In Angular](/guide/headless-show-pages#in-angular):
+
+```ts
+import { ApplicationRef, EnvironmentInjector, createComponent, inject } from '@angular/core'
+import type { SelectionMenuSlotProps } from 'vue-pdf-annotator/core'
+import { AnnotationMenu } from './annotation-menu'
+
+export class PdfViewer implements AfterViewInit, OnDestroy {
+  // … as in "In Angular", and:
+  private readonly appRef = inject(ApplicationRef)
+  private readonly injector = inject(EnvironmentInjector)
+
+  private readonly selectionMenu = (box: HTMLElement, data: SelectionMenuSlotProps) => {
+    const menu = createComponent(AnnotationMenu, {
+      environmentInjector: this.injector,
+      hostElement: box.appendChild(document.createElement('div')),
+    })
+    menu.setInput('data', data)
+    this.appRef.attachView(menu.hostView)
+    return {
+      update: (newData: SelectionMenuSlotProps) => menu.setInput('data', newData),
+      cleanup: () => menu.destroy(),
+    }
+  }
+}
+```
+
+Use it as `parts: { selectionMenu: this.selectionMenu }` in `mountPages()`.
 
 ## Change them later
 

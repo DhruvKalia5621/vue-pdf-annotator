@@ -131,5 +131,5 @@ When you build your app, the parts you don't import, such as our toolbar, are le
 ## Good to know
 
 - **The `vue` package must be installed,** also when your app does not use Vue. `mountPages()` runs a small Vue app inside your element.
-- **React:** there is an [example](/guide/headless-show-pages#in-react), tested with React 19. Svelte and others should work in the same way, because `mountPages()` only needs an HTML element, but we have not tested them.
+- **React and Angular:** there are examples for [React](/guide/headless-show-pages#in-react), tested with React 19, and [Angular](/guide/headless-show-pages#in-angular), tested with Angular 21. Svelte and others should work in the same way, because `mountPages()` only needs an HTML element, but we have not tested them.
 - The complete list of options, state, methods and events is in the [API](/api).

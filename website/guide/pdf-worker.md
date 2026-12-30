@@ -17,6 +17,7 @@ Your build tool finds this file in the installed `pdfjs-dist` package and adds i
 | Your situation | Do you need it? |
 | --- | --- |
 | A normal app made with Vite | No |
+| An Angular app | Yes: see [In Angular](/guide/headless-show-pages#in-angular) |
 | Strict security rules (CSP) that allow files from your own site, such as `default-src 'self'` | No |
 | Your build tool does not add the worker file to your app | Yes |
 | The file must come from a folder or a server you choose | Yes |
