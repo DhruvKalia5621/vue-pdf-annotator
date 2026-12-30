@@ -30,6 +30,7 @@ mountPages(annotator, {
 | **A text** | It is shown as it is. HTML in it does not work, so it is safe |
 | **A function** `(box, data)` | You put your own elements in `box` |
 | **A Vue component** | It is shown there and gets the data as props |
+| `''` (an empty text) | Nothing: no message, no menu |
 | `null` | Our own part |
 
 ## All parts
@@ -170,5 +171,6 @@ pages.update({ parts: { selectionMenu: null } }) // our menu again
 - `box` itself has no size and no colour. Give a background or a border to an element **inside** it.
 - If your function throws an error, you see it in the console, and the pages keep working.
 - With both `selectionMenu` and `selectionPopover`, only `selectionPopover` is used.
+- An empty text (`''`) shows nothing there: no message, or no menu. `null` brings ours back.
 - If you replace only `textSelectionMenu`, a click between two words offers nothing. Add `textInsertMenu` too.
 - The small box for typing a comment can't be replaced yet.

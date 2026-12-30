@@ -450,14 +450,16 @@ const documentTitle = computed(() => internal.documentTitle.value)
 
     <div class="pdfpv-annotations__body">
       <div v-if="!cards.length" class="pdfpv-empty">
-        <slot name="empty" :filter="filter" :read-only="readOnly" :person="emptyPerson">
+        <!-- A slot you give replaces ours even when it shows nothing (src/utils/slots.js) -->
+        <slot v-if="$slots.empty" name="empty" :filter="filter" :read-only="readOnly" :person="emptyPerson" />
+        <template v-else>
           <span class="pdfpv-empty__badge"><PdfIcon name="message" :size="22" /></span>
           <p class="pdfpv-empty__title">{{ emptyTitle }}</p>
           <button v-if="whose" type="button" class="pdfpv-empty__everyone" data-action="everyone" @click="showEveryone">Show everyone</button>
           <p v-else-if="filter !== 'resolved'" class="pdfpv-empty__hint">
             {{ readOnly ? 'This document is read-only.' : pageComments ? 'Write one below about this page, place a comment pin, or select an annotation and press Comment.' : 'Place a comment pin, or select an annotation and press Comment.' }}
           </p>
-        </slot>
+        </template>
       </div>
 
       <ul v-else ref="listRef" class="pdfpv-threads">

@@ -95,6 +95,7 @@ import { useBlockTheme, useAnnotator, TOP_INSET_KEY, SINGLE_PAGE_KEY } from '../
 import { clamp } from '../utils/clamp.js'
 import { ANNOTATIONS_KEY } from '../annotations/annotationStore.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
+import { slotShows } from '../utils/slots.js'
 
 const props = defineProps({
   // The instance to show. Optional when a parent called provideAnnotator().
@@ -792,17 +793,18 @@ defineExpose({
     @wheel.passive="internal.userMovedDuringReplay()"
     @touchmove.passive="internal.userMovedDuringReplay()"
   >
+    <!-- A slot you give replaces ours even when it shows nothing (src/utils/slots.js): never <slot>ours</slot> -->
     <div v-if="state.passwordPrompt" class="pdfpv__status">
-      <slot name="password-prompt" v-bind="passwordProps">
-        <PdfPasswordPrompt :incorrect="passwordProps.incorrect" :submit="passwordProps.submit" :cancel="passwordProps.cancel" />
-      </slot>
+      <slot v-if="slots['password-prompt']" name="password-prompt" v-bind="passwordProps" />
+      <PdfPasswordPrompt v-else :incorrect="passwordProps.incorrect" :submit="passwordProps.submit" :cancel="passwordProps.cancel" />
     </div>
 
     <div v-else-if="state.isLoading || (pdfDocument && !isSizeReady)" class="pdfpv__status" role="status">
-      <slot name="loading">
+      <slot v-if="slots.loading" name="loading" />
+      <template v-else>
         <span class="pdfpv-spinner" aria-hidden="true" />
         Loading PDF…
-      </slot>
+      </template>
     </div>
 
     <div
@@ -811,21 +813,20 @@ defineExpose({
       :class="{ 'pdfpv__status--locked': state.passwordCancelled }"
       role="alert"
     >
-      <slot name="error" v-bind="errorProps">
-        <template v-if="state.passwordCancelled">
-          <span class="pdfpv-password__icon" aria-hidden="true"><PdfIcon name="lock" :size="20" /></span>
-          <span>{{ state.errorMessage }}</span>
-          <button
-            type="button"
-            class="pdfpv-password__btn pdfpv-password__btn--primary"
-            data-password-action="retry"
-            @click="errorProps.retryPassword()"
-          >
-            Enter password
-          </button>
-        </template>
-        <template v-else>{{ state.errorMessage }}</template>
-      </slot>
+      <slot v-if="slots.error" name="error" v-bind="errorProps" />
+      <template v-else-if="state.passwordCancelled">
+        <span class="pdfpv-password__icon" aria-hidden="true"><PdfIcon name="lock" :size="20" /></span>
+        <span>{{ state.errorMessage }}</span>
+        <button
+          type="button"
+          class="pdfpv-password__btn pdfpv-password__btn--primary"
+          data-password-action="retry"
+          @click="errorProps.retryPassword()"
+        >
+          Enter password
+        </button>
+      </template>
+      <template v-else>{{ state.errorMessage }}</template>
     </div>
 
     <PdfSinglePageView
@@ -860,7 +861,8 @@ defineExpose({
     />
 
     <div v-else class="pdfpv__status">
-      <slot name="empty">No PDF selected.</slot>
+      <slot v-if="slots.empty" name="empty" />
+      <template v-else>No PDF selected.</template>
     </div>
 
     <!-- Next to the scrollbar: one line per mark in the whole PDF -->
@@ -892,43 +894,61 @@ defineExpose({
         @save="saveNote"
         @cancel="cancelNote"
       />
-      <div v-else-if="showText && insertMenuProps" class="pdfpv-selmenu" role="toolbar" aria-label="Between words">
-        <slot name="text-insert-menu" v-bind="insertMenuProps">
-          <button type="button" class="pdfpv-selmenu__btn" data-text-action="insert" @click="insertMenuProps.insert()">
+      <!-- Your menu slot that shows nothing: no menu at all (not our box, empty) -->
+      <template v-else-if="showText && insertMenuProps">
+        <div
+          v-if="!slots['text-insert-menu'] || slotShows(slots['text-insert-menu'], insertMenuProps)"
+          class="pdfpv-selmenu"
+          role="toolbar"
+          aria-label="Between words"
+        >
+          <slot v-if="slots['text-insert-menu']" name="text-insert-menu" v-bind="insertMenuProps" />
+          <button v-else type="button" class="pdfpv-selmenu__btn" data-text-action="insert" @click="insertMenuProps.insert()">
             <PdfIcon name="text-insert" :size="16" />
             <span>Insert text</span>
           </button>
-        </slot>
-      </div>
-      <div v-else-if="showText" class="pdfpv-selmenu" role="toolbar" aria-label="Selected text">
-        <slot name="text-selection-menu" v-bind="textMenuProps">
+        </div>
+      </template>
+      <template v-else-if="showText">
+        <div
+          v-if="!slots['text-selection-menu'] || slotShows(slots['text-selection-menu'], textMenuProps)"
+          class="pdfpv-selmenu"
+          role="toolbar"
+          aria-label="Selected text"
+        >
+          <slot v-if="slots['text-selection-menu']" name="text-selection-menu" v-bind="textMenuProps" />
           <PdfTextSelectionMenu
+            v-else
             :highlight="textMenuProps.highlight"
             :underline="textMenuProps.underline"
             :strikeout="textMenuProps.strikeout"
             :replace="textMenuProps.replace"
             :colors="markColors"
           />
-        </slot>
-      </div>
-      <slot v-else name="selection-popover" v-bind="menuProps">
-        <div class="pdfpv-selmenu" role="toolbar" aria-label="Selected annotation">
-          <slot name="selection-menu" v-bind="menuProps">
-            <PdfSelectionMenu
-              :annotation="menuProps.annotation"
-              :locked="menuProps.locked"
-              :colors="colors"
-              :update="menuProps.update"
-              :remove="menuProps.remove"
-              :preview="menuProps.preview"
-              :edit-note="menuProps.editNote"
-              :can-reply="menuProps.canReply"
-              :reply="menuProps.reply"
-              :comment="menuProps.comment"
-            />
-          </slot>
         </div>
-      </slot>
+      </template>
+      <slot v-else-if="slots['selection-popover']" name="selection-popover" v-bind="menuProps" />
+      <div
+        v-else-if="!slots['selection-menu'] || slotShows(slots['selection-menu'], menuProps)"
+        class="pdfpv-selmenu"
+        role="toolbar"
+        aria-label="Selected annotation"
+      >
+        <slot v-if="slots['selection-menu']" name="selection-menu" v-bind="menuProps" />
+        <PdfSelectionMenu
+          v-else
+          :annotation="menuProps.annotation"
+          :locked="menuProps.locked"
+          :colors="colors"
+          :update="menuProps.update"
+          :remove="menuProps.remove"
+          :preview="menuProps.preview"
+          :edit-note="menuProps.editNote"
+          :can-reply="menuProps.canReply"
+          :reply="menuProps.reply"
+          :comment="menuProps.comment"
+        />
+      </div>
     </div>
   </div>
 </template>

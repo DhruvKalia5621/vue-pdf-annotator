@@ -127,5 +127,6 @@ When you use `<PdfAnnotationList>` yourself, its slots have shorter names: `#ite
 - `#annotation-item` and `#empty-annotations` belong to **our** list. Without the Annotations tab, or with `#annotation-panel`, they are not used. In the first case the console says so.
 - **`remove()` acts like the user:** it respects locks, and events say `source: 'user'`. `annotator.deleteAnnotation()` acts like your code: a lock does not stop it, so check `isAnnotationLocked()`.
 - Our list is sorted by page. `state.annotations` is in the order of drawing.
+- A row that shows nothing is left out. So `v-if` in `#annotation-item` can hide some annotations from the list, for example `v-if="annotation.type !== 'comment'"`.
 - Give your own panel a width.
 - Closed at the start: `:default-show-annotations-sidebar="false"`.

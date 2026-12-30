@@ -30,6 +30,7 @@ import { useBlockTheme, useAnnotator } from '../core/context.js'
 import { ANNOTATION_LABELS, ANNOTATION_ICONS, answerCount, openingComment } from '../annotations/annotationModel.js'
 import { handleAnnotationKey } from '../utils/annotationKeys.js'
 import { annotationSnippet } from '../utils/snippet.js'
+import { slotShows } from '../utils/slots.js'
 
 const props = defineProps({
   annotator: { type: Object, default: null },
@@ -101,58 +102,63 @@ const onKeydown = (event) => handleAnnotationKey(event, internal)
     </div>
 
     <div class="pdfpv-annotations__body">
+      <!-- A slot you give replaces ours even when it shows nothing (src/utils/slots.js): never <slot>ours</slot> -->
       <div v-if="!annotations.length" class="pdfpv-empty">
-        <slot name="empty" :read-only="readOnly">
+        <slot v-if="$slots.empty" name="empty" :read-only="readOnly" />
+        <template v-else>
           <PdfIcon name="message" :size="28" />
           <p class="pdfpv-empty__title">No annotations yet</p>
           <p class="pdfpv-empty__hint">
             {{ readOnly ? 'This document is read-only.' : 'Pick a tool in the toolbar and draw on a page.' }}
           </p>
-        </slot>
+        </template>
       </div>
 
       <ul v-else class="pdfpv-annot-list">
-        <li
-          v-for="annotation in sortedAnnotations"
-          :key="annotation.id"
-          class="pdfpv-annot-item"
-          :class="{ 'is-selected': annotation.id === selectedId }"
-        >
-          <slot name="item" v-bind="itemProps(annotation)">
-            <button
-              type="button"
-              class="pdfpv-annot-item__main"
-              :aria-current="annotation.id === selectedId ? 'true' : undefined"
-              @click="select(annotation)"
-            >
-              <span class="pdfpv-annot-item__icon" :style="{ color: annotation.appearance.strokeColor }">
-                <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="16" />
-              </span>
-              <span class="pdfpv-annot-item__text">
-                <strong>{{ ANNOTATION_LABELS[annotation.type] }}</strong>
-                <span>Page {{ annotation.pageNumber }}<template v-if="annotation.author?.name">, by {{ annotation.author.name }}</template></span>
-                <span v-if="snippet(annotation)" class="pdfpv-annot-item__snippet" :title="snippet(annotation)">{{ snippet(annotation) }}</span>
-                <span v-if="annotation.replies.length" class="pdfpv-annot-item__replies" data-reply-count>
-                  <PdfIcon name="message" :size="12" />
-                  {{ conversationLabel(annotation) }}<template v-if="annotation.resolved">, resolved</template>
+        <template v-for="annotation in sortedAnnotations" :key="annotation.id">
+          <!-- Your row that shows nothing: no row (not our <li>, empty) -->
+          <li
+            v-if="!$slots.item || slotShows($slots.item, itemProps(annotation))"
+            class="pdfpv-annot-item"
+            :class="{ 'is-selected': annotation.id === selectedId }"
+          >
+            <slot v-if="$slots.item" name="item" v-bind="itemProps(annotation)" />
+            <template v-else>
+              <button
+                type="button"
+                class="pdfpv-annot-item__main"
+                :aria-current="annotation.id === selectedId ? 'true' : undefined"
+                @click="select(annotation)"
+              >
+                <span class="pdfpv-annot-item__icon" :style="{ color: annotation.appearance.strokeColor }">
+                  <PdfIcon :name="ANNOTATION_ICONS[annotation.type]" :size="16" />
                 </span>
-              </span>
-            </button>
+                <span class="pdfpv-annot-item__text">
+                  <strong>{{ ANNOTATION_LABELS[annotation.type] }}</strong>
+                  <span>Page {{ annotation.pageNumber }}<template v-if="annotation.author?.name">, by {{ annotation.author.name }}</template></span>
+                  <span v-if="snippet(annotation)" class="pdfpv-annot-item__snippet" :title="snippet(annotation)">{{ snippet(annotation) }}</span>
+                  <span v-if="annotation.replies.length" class="pdfpv-annot-item__replies" data-reply-count>
+                    <PdfIcon name="message" :size="12" />
+                    {{ conversationLabel(annotation) }}<template v-if="annotation.resolved">, resolved</template>
+                  </span>
+                </span>
+              </button>
 
-            <PdfIcon v-if="annotation.readOnly" name="lock" :size="14" class="pdfpv-annot-item__lock" title="Locked" />
+              <PdfIcon v-if="annotation.readOnly" name="lock" :size="14" class="pdfpv-annot-item__lock" title="Locked" />
 
-            <button
-              type="button"
-              class="pdfpv-iconbtn"
-              :title="isLocked(annotation) ? 'Locked: cannot be deleted' : 'Delete annotation'"
-              aria-label="Delete annotation"
-              :disabled="isLocked(annotation)"
-              @click="remove(annotation.id)"
-            >
-              <PdfIcon name="trash" :size="16" />
-            </button>
-          </slot>
-        </li>
+              <button
+                type="button"
+                class="pdfpv-iconbtn"
+                :title="isLocked(annotation) ? 'Locked: cannot be deleted' : 'Delete annotation'"
+                aria-label="Delete annotation"
+                :disabled="isLocked(annotation)"
+                @click="remove(annotation.id)"
+              >
+                <PdfIcon name="trash" :size="16" />
+              </button>
+            </template>
+          </li>
+        </template>
       </ul>
     </div>
   </aside>

@@ -1207,6 +1207,7 @@ pages.unmount()
 | A text | Shown as text, never as HTML |
 | A Vue component | Gets the data as props (only those it declares). `useAnnotator()` works; plugins of your own app do not |
 | A function `(box, data)` | Puts elements in `box`. May return `{ update(data), cleanup() }` |
+| `''` (an empty text) | Nothing: no message, no menu |
 | `null` | Our own part |
 
 ```js
@@ -1311,6 +1312,7 @@ Keep the full viewer and replace **one part** of it. Leave a slot out and the bu
 | `#replay-bar` | the replay bar, shown while a replay is on (needs the `replay` prop, default `true`) | `{ annotator, state }`, see [Replay a review](#replay-a-review) |
 
 - `annotator` is the instance and `state` is `annotator.state`, so your content can show anything and call any method.
+- A slot you give always replaces ours, even when it shows nothing (a `v-if` that is false): then nothing shows there. A menu slot that shows nothing shows no menu, and an `#annotation-item` that shows nothing leaves its row out. The same holds for the slots of the building blocks.
 - `annotation` in `#annotation-item` is read-only. Use `select()` and `remove()`, or the instance's methods. `remove()` follows the same rules as the trash button (lock rules and before-hooks apply).
 - The header buttons still show and hide a replaced `#sidebar` / `#annotation-panel`.
 - To build your own panel quickly, put a building block in the slot: `<template #sidebar><PdfThumbnails :width="100" /></template>`. Blocks inside the viewer find its instance and theme by themselves.

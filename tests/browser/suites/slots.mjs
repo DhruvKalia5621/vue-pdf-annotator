@@ -1,5 +1,6 @@
 // The slots of the full viewer.
-import { BASE, launchBrowser } from '../support/setup.mjs'
+import { readFileSync } from 'node:fs'
+import { BASE, LOCKED_PDF, launchBrowser } from '../support/setup.mjs'
 const browser = await launchBrowser({ width: 1400, height: 1000 })
 const page = await browser.newPage()
 const problems = []
@@ -19,7 +20,8 @@ await page.evaluate(async () => {
   window.__h = { createApp, h, ref, PdfAnnotatorViewer }
   window.__mount = (slots, props = {}) => {
     if (window.__app) window.__app.unmount()
-    const host = document.createElement('div')
+    window.__host?.remove() // (else each viewer would sit 900 px lower than the one before)
+    const host = (window.__host = document.createElement('div'))
     host.style.height = '900px'
     document.body.append(host)
     const viewer = ref(null)
@@ -131,6 +133,123 @@ check('header toggles hide the slotted panels', hidden.every((d) => d === 'none'
 await page.evaluate(() => window.__mount({})); await wait(1200)
 check('without slots: built-in toolbar, sidebar and comments; no annotation list by default', (await page.$$('.pdfpv-toolbar')).length === 1 && (await page.$$('.pdfpv-sidebar')).length === 1 && (await page.$$('.pdfpv-annotations:not(.pdfpv-comments)')).length === 0 && (await page.$$('.pdfpv-comments')).length === 1 && (await page.$$('[data-panel-tab]')).length === 0)
 check('without slots: no slot wrappers', (await page.$$('.pdfpv-slot-panel')).length === 0)
+
+// ---- 6. A slot that shows nothing (as a false v-if does): ours does not come back ----
+// Vue shows a slot's own content when the slot given renders nothing; the viewer must not.
+await page.evaluate(() => {
+  const { h, ref } = window.__h
+  window.__on = ref(false)
+  const names = ['toolbar', 'style-bar', 'find-bar', 'replay-bar', 'selection-menu', 'text-selection-menu', 'text-insert-menu', 'annotation-item', 'empty-annotations']
+  // Each shows its name while __on is true, and nothing (null) while it is false
+  window.__mount(Object.fromEntries(names.map((name) => [name, () => (window.__on.value ? h('span', { class: 'mine', 'data-mine': name }, name) : null)])), { panelTabs: ['annotations', 'comments'], commentAfterDraw: false })
+}); await wait(1200)
+const ours = () => page.evaluate(() => ({
+  toolbar: !!document.querySelector('.pdfpv-toolbar'),
+  styleBar: !!document.querySelector('.pdfpv-stylebar'),
+  findBar: !!document.querySelector('.pdfpv-findbar'),
+  replayBar: !!document.querySelector('.pdfpv-replaybar'),
+  menuBox: !!document.querySelector('.pdfpv-selmenu'),
+  rows: document.querySelectorAll('li.pdfpv-annot-item').length,
+  emptyList: document.querySelector('.pdfpv-annotations:not(.pdfpv-comments) .pdfpv-empty')?.textContent.trim() ?? null,
+  mine: [...document.querySelectorAll('.mine')].map((e) => e.dataset.mine),
+}))
+let s = await ours()
+check('empty #toolbar: no toolbar at all, not ours', !s.toolbar && s.mine.length === 0, JSON.stringify(s))
+check('empty #empty-annotations: not our "No annotations yet"', s.emptyList === '', JSON.stringify(s.emptyList))
+await page.evaluate(`${P}.setTool('rectangle')`); await wait(300)
+check('empty #style-bar: not our style bar', !(await ours()).styleBar)
+await page.evaluate(`${P}.setTool('select')`)
+await page.evaluate(`${P}.openFind()`); await wait(300)
+check('empty #find-bar: not our find bar', !(await ours()).findBar)
+await page.evaluate(`${P}.closeFind()`)
+const rectId = await page.evaluate(`(async () => {
+  const a = await ${P}.addAnnotation({ type: 'rectangle', pageNumber: 1, geometry: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 }, author: { id: '1', name: 'Ana' } })
+  await ${P}.addAnnotation({ type: 'comment', pageNumber: 1, geometry: { x: 0.6, y: 0.2 }, content: { text: 'Look' }, author: { id: '1', name: 'Ana' } })
+  return a.id
+})()`); await wait(300)
+check('empty #annotation-item: no rows, not ours', (await ours()).rows === 0, (await ours()).rows)
+await page.evaluate(`${P}.startReplay()`); await wait(500)
+check('empty #replay-bar: not our replay bar', !(await ours()).replayBar && (await page.evaluate(`${P}.state.replay.on`)))
+await page.evaluate(`${P}.stopReplay()`); await wait(300)
+await page.evaluate(`${P}.selectAnnotation(${JSON.stringify(rectId)})`); await wait(400)
+check('empty #selection-menu: no menu box, not our buttons', !(await ours()).menuBox && (await page.evaluate(`${P}.state.selectedId`)) === rectId)
+await page.keyboard.press('Escape'); await wait(200)
+await page.evaluate(`${P}.setTool('text-select')`)
+await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span'); await wait(300)
+// Two words side by side on one line of page 1: drag over the first; then click on the space after it
+const findWords = () => page.evaluate(() => {
+  for (const span of document.querySelectorAll('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span')) {
+    const text = span.firstChild?.textContent ?? ''
+    const space = text.indexOf(' ', 2)
+    if (span.getBoundingClientRect().width < 40 || space < 0 || !/\S/.test(text.slice(space + 1))) continue
+    const at = (from, to) => { const r = document.createRange(); r.setStart(span.firstChild, from); r.setEnd(span.firstChild, to); return r.getBoundingClientRect().toJSON() }
+    return { word: at(0, space), gap: at(space, space + 1) }
+  }
+  return null
+})
+let words = await findWords()
+// (Esc with nothing selected goes back to the Select tool: choose Select text each time)
+const textTool = async () => { await page.evaluate(`${P}.setTool('text-select')`); await page.waitForSelector('.pdfpv-page[data-page-number="1"] .pdfpv-text-layer span'); await wait(200) }
+const dragWord = async () => {
+  await textTool()
+  await page.mouse.move(words.word.x + 1, words.word.y + words.word.height / 2); await page.mouse.down()
+  await page.mouse.move(words.word.right - 1, words.word.y + words.word.height / 2, { steps: 8 }); await page.mouse.up(); await wait(500)
+}
+const clickGap = async () => { await textTool(); await page.mouse.click(words.gap.x + words.gap.width / 2, words.gap.y + words.gap.height / 2); await wait(500) }
+await dragWord()
+// (the words stay marked while their menu would be open)
+s = { ...(await ours()), marked: await page.evaluate(() => document.querySelectorAll('.pdfpv-text-pending rect').length) }
+check('empty #text-selection-menu: no menu box, not our buttons', !s.menuBox && s.marked > 0, JSON.stringify(s))
+await page.keyboard.press('Escape'); await wait(200)
+await clickGap()
+check('empty #text-insert-menu: no menu box, not our "Insert text"', !(await ours()).menuBox && !(await page.$('[data-text-action="insert"]')))
+await page.keyboard.press('Escape'); await wait(200)
+// When the slots show something again, each shows in its place (the menu box comes back for it)
+await page.evaluate(() => { window.__on.value = true }); await wait(300)
+words = await findWords() // (your toolbar has another height: the pages moved)
+await dragWord()
+check('... while it shows something, the same drag shows your text menu', (await ours()).mine.includes('text-selection-menu'), JSON.stringify((await ours()).mine))
+await page.keyboard.press('Escape'); await wait(200)
+await clickGap()
+check('... and the same click your "between words" menu', (await ours()).mine.includes('text-insert-menu'), JSON.stringify((await ours()).mine))
+await page.keyboard.press('Escape'); await wait(200)
+await page.evaluate(`${P}.setTool('select')`)
+await page.evaluate(`${P}.selectAnnotation(${JSON.stringify(rectId)})`); await wait(400)
+s = await ours()
+check('when they show something: toolbar, rows and the menu are yours', ['toolbar', 'annotation-item', 'selection-menu'].every((n) => s.mine.includes(n)) && s.menuBox && s.rows === 2 && !s.toolbar, JSON.stringify(s))
+await page.keyboard.press('Escape'); await wait(200)
+
+// The messages: loading, the password box, error, no PDF
+await page.evaluate((b64) => {
+  const { h } = window.__h
+  window.__locked = () => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  window.__mount({ loading: () => null, 'password-prompt': () => null, error: () => null, empty: () => null }, { src: '' })
+}, readFileSync(LOCKED_PDF).toString('base64')); await wait(600)
+const status = () => page.evaluate(() => [...document.querySelectorAll('.pdfpv-pages .pdfpv__status')].map((e) => e.textContent.trim()).join('|'))
+check('empty #empty: not our "No PDF selected."', (await status()) === '', await status())
+await page.evaluate(() => {
+  window.__said = []
+  new MutationObserver(() => { const t = document.querySelector('.pdfpv-pages')?.textContent ?? ''; if (t.includes('Loading PDF')) window.__said.push('loading') }).observe(document.body, { subtree: true, childList: true, characterData: true })
+})
+await page.evaluate(`${P}.load('/sample.pdf')`); await wait(1200)
+check('empty #loading: not our "Loading PDF…" while it opens', (await page.evaluate(() => window.__said.length)) === 0 && (await page.$$('.pdfpv-page')).length > 0)
+await page.evaluate(`${P}.load('/does-not-exist.pdf')`); await wait(800)
+check('empty #error: not our error message', (await status()) === '' && !!(await page.evaluate(`${P}.state.errorMessage`)), await status())
+await page.evaluate(`void ${P}.load(window.__locked())`); await wait(800) // (it waits for a password)
+check('empty #password-prompt: not our password box', (await status()) === '' && !(await page.$('.pdfpv-password')) && (await page.evaluate(`${P}.state.passwordPrompt`)) !== null, await status())
+
+// A building block: <PdfComments> with an #empty that shows nothing
+await page.evaluate(async () => {
+  const { createApp, h } = window.__h
+  const { createPdfAnnotator, PdfComments } = await import(`${window.__SRC}index.js`)
+  if (window.__app) window.__app.unmount()
+  window.__host?.remove()
+  const host = (window.__host = document.createElement('div')); document.body.append(host)
+  const annotator = createPdfAnnotator({ src: '/sample.pdf' })
+  window.__app = createApp({ render: () => h(PdfComments, { annotator }, { empty: () => null }) })
+  window.__app.mount(host)
+}); await wait(800)
+check('<PdfComments> with an empty #empty: not our "No comments" message', (await page.$eval('.pdfpv-comments .pdfpv-empty', (e) => e.textContent.trim()).catch(() => 'no box')) === '')
 
 check('no console errors / warnings', problems.length === 0, problems.join('\n'))
 console.log(`\n${failures} failure(s)`)

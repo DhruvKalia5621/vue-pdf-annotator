@@ -36,6 +36,8 @@ Write a `<template>` with the name of the part. Most slots give you data and fun
 - **`annotator`** has the methods: `setTool()`, `goToPage()`, `zoomIn()`, `undo()` and more.
 - **`state`** has the current values: `currentPage`, `activeTool`, `annotations` and more.
 
+Your slot always replaces our part, even when it shows nothing, for example while its `v-if` is false. Then nothing shows there: ours does not come back. A menu slot that shows nothing shows no menu at all.
+
 ## Everything in detail
 
 | Page | Slots |

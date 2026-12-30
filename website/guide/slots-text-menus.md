@@ -103,6 +103,7 @@ annotator.setToolStyle('underline', { strokeColor: '#16a34a' })
 ## Good to know
 
 - **If you replace only `#text-selection-menu`, a click between words offers nothing.** Add `#text-insert-menu` too when users should insert text.
+- A slot that shows nothing, for example while its `v-if` is false, shows no menu, not ours either.
 - It works on real text only. A scanned page is a picture, so nothing can be selected.
 - A selection over two pages makes two marks, and each is one undo step.
 - Replace and insert don't change the PDF. They show what should be changed.

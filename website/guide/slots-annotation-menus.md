@@ -118,6 +118,7 @@ With `#selection-popover` nothing of our menu is left. This one shows who made t
 - `update()` and `remove()` act like the user: locks are respected, [hooks](/guide/events-and-hooks) run, and events say `source: 'user'`.
 - Your slot is also shown when the viewer is read-only, so that you can show information. Use `locked` to turn buttons off.
 - If you give both slots, only `#selection-popover` is used.
+- A slot that shows nothing shows no menu, not ours either. With `v-if="annotation.type === 'rectangle'"` only rectangles get a menu.
 - Our menu changes the colours and style of the selected annotation, so our style bar over the pages is for what is drawn next, and for a selected annotation only until it has a comment. With either slot, or with no menu, the style bar always changes the selected annotation too.
 - The menu hides while the user drags, draws or types.
 - Typing in your own box is safe: the Delete key does not delete the annotation.

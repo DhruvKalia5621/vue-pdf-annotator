@@ -534,9 +534,9 @@ defineExpose({
       <template #actions><slot name="header-actions" /></template>
     </PdfHeader>
 
-    <slot name="toolbar" :annotator="instance" :state="state">
-      <PdfToolbar />
-    </slot>
+    <!-- A slot you give replaces ours even when it shows nothing (src/utils/slots.js): never <slot>ours</slot> -->
+    <slot v-if="$slots.toolbar" name="toolbar" :annotator="instance" :state="state" />
+    <PdfToolbar v-else />
 
     <div class="pdfpv__main" :style="replayRoom ? { '--pdfpv-replay-room': `${replayRoom}px` } : undefined">
       <!-- v-show keeps panels alive (scroll position, tab, loaded thumbnails) while hidden -->
@@ -549,15 +549,15 @@ defineExpose({
       <div class="pdfpv__center">
         <!-- Hidden while read-only: there is nothing the user could change. Ours shows only when there is something to style -->
         <div v-if="showStyleBar && !internal.viewOnly.value" ref="floatBarRef" class="pdfpv__floatbar">
-          <slot name="style-bar" :annotator="instance" :state="state">
-            <!-- One job each: while our menu next to the selected annotation styles it, this bar is
-                 only for what is drawn next (see barFollowsSelection) -->
-            <PdfStyleBar
-              floating
-              :follow-selection="barFollowsSelection"
-              v-bind="colors?.length ? { colors } : {}"
-            />
-          </slot>
+          <slot v-if="$slots['style-bar']" name="style-bar" :annotator="instance" :state="state" />
+          <!-- One job each: while our menu next to the selected annotation styles it, this bar is
+               only for what is drawn next (see barFollowsSelection) -->
+          <PdfStyleBar
+            v-else
+            floating
+            :follow-selection="barFollowsSelection"
+            v-bind="colors?.length ? { colors } : {}"
+          />
         </div>
         <!-- Find in the PDF: at the top right, next to the strip (below the style bar when it is in the way) -->
         <div
@@ -567,9 +567,8 @@ defineExpose({
           :class="{ 'is-lowered': findBarLowered }"
           :style="findBarLowered ? { top: `${topInset + 8}px` } : undefined"
         >
-          <slot name="find-bar" :annotator="instance" :state="state">
-            <PdfFindBar />
-          </slot>
+          <slot v-if="$slots['find-bar']" name="find-bar" :annotator="instance" :state="state" />
+          <PdfFindBar v-else />
         </div>
         <PdfPages
           class="pdfpv__stage"
@@ -594,9 +593,8 @@ defineExpose({
         </PdfPages>
         <!-- Replay a review: at the bottom of the pages, while it is on -->
         <div v-if="replay && state.replay.on" ref="replayBarRef" class="pdfpv__replaybar">
-          <slot name="replay-bar" :annotator="instance" :state="state">
-            <PdfReplayBar />
-          </slot>
+          <slot v-if="$slots['replay-bar']" name="replay-bar" :annotator="instance" :state="state" />
+          <PdfReplayBar v-else />
         </div>
       </div>
 

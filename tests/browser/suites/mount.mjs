@@ -204,6 +204,18 @@ async function drag(page, x1, y1, x2, y2) { await page.mouse.move(x1, y1); await
   check('error: a function', (await page.$eval('.pdfpv__status', (e) => e.innerText)).startsWith('Sorry: '))
   await page.close()
 
+  // ----- An empty text: nothing there, and ours does not come back -----
+  page = await empty()
+  await page.evaluate(() => { window.a = mk({ src: '' }); window.m = lib.mountPages(a, { container: div, parts: { empty: '' } }) })
+  await wait(150)
+  const status = await page.$eval('.pdfpv__status', (e) => e.innerText)
+  check("empty: '' shows no message", status.trim() === '', status)
+  await page.evaluate(() => { m.unmount(); a.destroy(); window.a = mk({ annotations: [box('one')] }); lib.mountPages(a, { container: div, parts: { selectionMenu: '' } }) }); await shown(page)
+  await page.evaluate(() => a.selectAnnotation('one')); await wait(300)
+  check("selectionMenu: '' shows no menu", !(await page.$('.pdfpv-selmenu')) && (await page.evaluate(() => a.state.selectedId)) === 'one', await page.evaluate(() => a.state.selectedId))
+  check("empty texts: no warnings or errors", !page.problems.length, page.problems)
+  await page.close()
+
   // ----- Password -----
   page = await empty()
   const bytes = [...readFileSync(LOCKED_PDF)]
