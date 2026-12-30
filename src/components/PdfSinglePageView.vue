@@ -113,6 +113,7 @@ defineExpose({
     :class="{ 'is-auto-height': autoHeight }"
     :data-fit="mode"
     tabindex="0"
+    role="region"
     aria-label="Document page"
   >
     <div v-if="scale && pageSize" class="pdfpv-row" data-row="0" :data-first-page="pageNumber">

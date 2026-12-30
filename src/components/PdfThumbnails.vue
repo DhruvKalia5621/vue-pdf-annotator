@@ -59,7 +59,7 @@ watch(
 </script>
 
 <template>
-  <div ref="rootRef" class="pdfpv-thumbs-panel" v-bind="themeAttrs" aria-label="Page thumbnails">
+  <div ref="rootRef" class="pdfpv-thumbs-panel" v-bind="themeAttrs" role="group" aria-label="Page thumbnails">
     <div v-if="pdfDocument" :key="documentKey" class="pdfpv-thumbs">
       <PdfThumbnail
         v-for="n in state.totalPages"

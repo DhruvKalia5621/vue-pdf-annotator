@@ -143,7 +143,7 @@ const focusPages = (page, root = '') => page.evaluate((r) => document.querySelec
   s = await panel()
   check('the Resolved tab shown: the panel goes back to Open', (await selected()) === 'c5' && s.filter === 'open' && s.cardShown, s)
 
-  await page.click('.pdfpv-header [aria-label="Toggle comments panel"]'); await wait(400)
+  await page.click('.pdfpv-header [aria-label^="Toggle comments panel"]'); await wait(400)
   check('(the panel is closed)', !(await panel()).visible)
   await focusPages(page); await page.keyboard.press('n'); await wait(900)
   s = await panel()

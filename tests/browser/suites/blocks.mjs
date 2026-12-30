@@ -38,6 +38,12 @@ await pickZoom('fit-width')
 await page.click('#pdfpv-tab-outline'); await wait(200)
 check('outline tab shows the outline block', await page.$eval('.pdfpv-outline-panel', (e) => e.offsetParent !== null))
 await page.click('#pdfpv-tab-thumbnails'); await wait(200)
+// A label needs a role that allows one: screen readers ignore it on a plain box (axe: aria-prohibited-attr)
+const roles = await page.evaluate(() => Object.fromEntries(['.pdfpv-scroll', '.pdfpv-thumbs-panel', '.pdfpv-outline-panel'].map((s) => {
+  const el = document.querySelector(s)
+  return [s, el && `${el.getAttribute('role')} "${el.getAttribute('aria-label')}"`]
+})))
+check('the pages, thumbnails and outline have a role for their label', roles['.pdfpv-scroll'] === 'region "Document pages"' && roles['.pdfpv-thumbs-panel'] === 'group "Page thumbnails"' && roles['.pdfpv-outline-panel'] === 'group "Document outline"', roles)
 
 // Delete key: exactly one delete (hook counts calls) from pages and from list
 await page.evaluate(`window.__del = 0; ${P}.addHook('before-delete', () => { window.__del++ })`)

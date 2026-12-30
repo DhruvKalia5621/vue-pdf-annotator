@@ -51,7 +51,7 @@ defineEmits(['toggle-sidebar', 'toggle-annotations'])
       class="pdfpv-iconbtn"
       :class="{ 'has-count': annotationCount > 0 }"
       :title="`Toggle ${panelName} panel`"
-      :aria-label="`Toggle ${panelName} panel`"
+      :aria-label="annotationCount > 0 ? `Toggle ${panelName} panel, ${annotationCount}` : `Toggle ${panelName} panel`"
       :aria-pressed="annotationsOpen"
       @click="$emit('toggle-annotations')"
     >

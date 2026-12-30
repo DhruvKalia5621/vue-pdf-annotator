@@ -252,7 +252,7 @@ check('... the Comments panel is back', s.comments && s.title === null, s)
 check('the data never changed: no v-model update, the undo step is still there', (await page.evaluate(() => window.__vmodel)) === 0 && (await run(`(p) => p.state.canUndo && p.getAnnotation('b1').appearance.strokeColor === '#2563eb'`)))
 
 // The panel was closed: it opens for the replay, then closes again
-await page.click('#host .pdfpv-header [aria-label="Toggle comments panel"]'); await wait(300)
+await page.click('#host .pdfpv-header [aria-label^="Toggle comments panel"]'); await wait(300)
 await page.click('#host .pdfpv-toolbar [data-action="replay"]'); await wait(700)
 s = await panel()
 check('the panel was closed: it opens for the replay', s.open && s.title === 'Replay', s)
@@ -319,7 +319,7 @@ check('... both side panels are open, and end above it: nothing covers its butto
 await run(`(p) => p.stopReplay()`); await wait(300)
 open = await sidePanels()
 check('... after the replay, the panels go down to the bottom again', open.every((bottom) => bottom !== null && bottom > s.top + 50), open)
-const toggleRight = () => page.evaluate(() => [...document.querySelectorAll('#host button[aria-label^="Toggle"]')].find((b) => b.getAttribute('aria-label').endsWith(' panel')).click())
+const toggleRight = () => page.evaluate(() => [...document.querySelectorAll('#host button[aria-label^="Toggle"]')].find((b) => / panel(, \d+)?$/.test(b.getAttribute('aria-label'))).click())
 await toggleRight(); await wait(300)
 await page.click('#host .pdfpv-toolbar [data-action="replay"]'); await wait(900)
 check('a replay started on a narrow viewer keeps the closed panel closed', (await sidePanels())[1] === null && (await bar()) !== null, await sidePanels())

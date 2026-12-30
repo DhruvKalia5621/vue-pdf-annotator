@@ -58,6 +58,8 @@ const inside = (r, box, slack = 1) => r.x >= box.x - slack && r.y >= box.y - sla
   check('renderPage() is exported and returns update() and unmount()', s.type === 'function' && JSON.stringify(s.methods) === '["unmount","update"]', s)
   await drawn(page, '#one')
   check('only that page is in the box, drawn on a canvas', JSON.stringify(await shownPages(page, '#one')) === '[3]')
+  s = await page.$eval('#one .pdfpv-scroll', (e) => `${e.getAttribute('role')} "${e.getAttribute('aria-label')}"`)
+  check('its scroll area is a region, "Document page" (a label needs a role that allows one)', s === 'region "Document page"', s)
   let box = await rectOf(page, '#one')
   let p = await rectOf(page, '#one .pdfpv-page')
   check("fit 'page' (the default): the whole page is inside the box", inside(p, box), { p, box })

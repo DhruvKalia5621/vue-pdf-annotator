@@ -61,12 +61,16 @@ const LIST = `(root) => {
 const steps = (list) => list?.days.flatMap((day) => day.steps) ?? []
 const TABS = `(root) => {
   const r = root ? document.querySelector(root) : document
-  const toggle = r.querySelector('.pdfpv-header [aria-label^="Toggle"][aria-label$="panel"]:not([aria-label*="thumbnails"])')
+  const toggle = r.querySelector('.pdfpv-header [aria-label^="Toggle"][aria-label*=" panel"]:not([aria-label*="thumbnails"])')
   return {
     tabs: [...r.querySelectorAll('.pdfpv-rightpanel .pdfpv-tab')].map((t) => t.textContent.replace(/\\s+/g, ' ').trim()),
     toggle: toggle?.getAttribute('aria-label') ?? null,
     badge: toggle?.querySelector('.pdfpv-badge')?.textContent.trim() ?? null,
-    panel: r.querySelector('.pdfpv-rightpanel')?.getAttribute('aria-label') ?? null,
+    // What screen readers call the panel: the box itself when it holds tabs, else the list shown in it
+    panel: ((box) => box && (box.getAttribute('role') === 'none'
+      ? [...box.querySelectorAll(':scope > aside')].find((list) => list.offsetParent)?.getAttribute('aria-label') ?? null
+      : box.getAttribute('aria-label')))(r.querySelector('.pdfpv-rightpanel')),
+    boxIsLandmark: r.querySelector('.pdfpv-rightpanel')?.getAttribute('role') !== 'none',
     comments: Boolean(r.querySelector('.pdfpv-comments')?.offsetParent),
   }
 }`
@@ -113,8 +117,8 @@ const clickStep = (n) => page.click(`#host .pdfpv-activity__step[data-step="${n}
 await page.evaluate(() => window.__viewer({ annotations: window.__review(), panelTabs: ['comments', 'activity'] })); await loaded()
 s = await tabs()
 check('two tabs: Comments with its count, Activity without one', JSON.stringify(s.tabs) === JSON.stringify(['Comments 5', 'Activity']), s.tabs)
-check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel' && s.badge === '5', s)
-check('the panel is named "Comments and activity"', s.panel === 'Comments and activity', s.panel)
+check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel, 5' && s.badge === '5', s)
+check('the panel is named "Comments and activity"', s.panel === 'Comments and activity' && s.boxIsLandmark, s.panel)
 check('the Comments tab is open first; the Activity list is hidden', s.comments && (await list())?.shown === false, s)
 
 await page.click('#host [data-panel-tab="activity"]'); await wait(300)
@@ -176,6 +180,7 @@ check('panel-tabs left out: no Activity list, no tabs', (await list()) === null 
 await page.evaluate(() => window.__viewer({ annotations: window.__review(), panelTabs: ['activity'] })); await loaded()
 s = await tabs()
 check("panel-tabs ['activity']: only the list, no tabs; the header button names it, with no count", s.tabs.length === 0 && !s.comments && s.toggle === 'Toggle activity panel' && s.badge === null && s.panel === 'Activity', s)
+check('... the box around the one list is no landmark of its own, so "Activity" is said once', !s.boxIsLandmark, s)
 s = await list()
 check('... with its title "Activity" and its 15 steps', s?.shown && s.title === 'Activity' && steps(s).length === 15, s && [s.title, steps(s).length])
 

@@ -328,7 +328,7 @@ defineExpose({
 
 <template>
   <div ref="scroller" class="pdfpv-scroll" :class="{ 'is-paged': paged }"
-    :style="{ '--pdfpv-page-gap': PAGE_GAP + 'px' }" tabindex="0" aria-label="Document pages"
+    :style="{ '--pdfpv-page-gap': PAGE_GAP + 'px' }" tabindex="0" role="region" aria-label="Document pages"
     @scroll.passive="onScroll">
     <template v-if="isMeasured">
       <!-- One row element per row; each holds 1 or 2 pages -->

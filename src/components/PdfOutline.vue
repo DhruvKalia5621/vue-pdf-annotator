@@ -36,7 +36,7 @@ function select(pageNumber) {
 </script>
 
 <template>
-  <div class="pdfpv-outline-panel" v-bind="themeAttrs" aria-label="Document outline">
+  <div class="pdfpv-outline-panel" v-bind="themeAttrs" role="group" aria-label="Document outline">
     <p v-if="isLoading" class="pdfpv-sidebar__note">Loading outline…</p>
     <p v-else-if="!outline.length" class="pdfpv-sidebar__note">This document has no outline.</p>
     <ul v-else class="pdfpv-outline__list pdfpv-outline__list--root">

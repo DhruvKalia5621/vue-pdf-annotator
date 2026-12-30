@@ -67,7 +67,7 @@ await wait(300)
 // ----- By default: only the comments -----
 let s = await panel()
 check('by default: no tabs, no annotation list, the comments with their header', s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
-check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel' && s.badge === '2', [s.toggle, s.badge])
+check('the header button is named after the comments and counts the open ones', s.toggle === 'Toggle comments panel, 2' && s.badge === '2', [s.toggle, s.badge])
 
 // ----- The two tabs (panel-tabs: ['annotations', 'comments']) -----
 // Added while the viewer is open: the Comments tab stays open, as it is still there.
@@ -80,7 +80,7 @@ await wait()
 s = await panel()
 check('two tabs with counts; the Annotations tab opens', JSON.stringify(s.tabs) === JSON.stringify(['annotations* 3', 'comments 2']), s.tabs)
 check('the list shows; the comments are mounted but hidden', s.listShown && !s.commentsShown, s)
-check('header button names the panel and counts annotations', s.toggle === 'Toggle annotations panel' && s.badge === '3', [s.toggle, s.badge])
+check('header button names the panel and counts annotations', s.toggle === 'Toggle annotations panel, 3' && s.badge === '3', [s.toggle, s.badge])
 s = await page.evaluate(() => document.querySelector('.pdfpv-annot-item [data-reply-count]')?.textContent.replace(/\s+/g, ' ').trim())
 check('the annotation list says "1 reply" on the row with a reply', s === '1 reply', s)
 
@@ -224,7 +224,7 @@ await clickButton('Annotations tab')
 await wait(400)
 s = await panel()
 check("panel-tabs ['comments']: no tabs, no annotation list, the comments with their header", s.tabs.length === 0 && !s.listMounted && s.commentsShown && s.commentsHeader, s)
-check('the header button counts the open conversations', s.toggle === 'Toggle comments panel' && s.badge === '3', [s.toggle, s.badge])
+check('the header button counts the open conversations', s.toggle === 'Toggle comments panel, 3' && s.badge === '3', [s.toggle, s.badge])
 await run((p) => p.selectAnnotation('box'))
 await wait(300)
 s = await panel()

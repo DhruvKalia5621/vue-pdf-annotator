@@ -161,7 +161,7 @@ const choose = (page, value, root = '') => page.evaluate(async (value, root) => 
 
   // ----- The panel closed: the choice stays -----
   await choose(page, 'person:9'); await wait(300)
-  await page.click('.pdfpv-header [aria-label="Toggle comments panel"]'); await wait(400)
+  await page.click('.pdfpv-header [aria-label^="Toggle comments panel"]'); await wait(400)
   check('(the panel is closed)', !(await panel()).visible)
   await focusPages(page); await page.keyboard.press('n'); await wait(900)
   s = await panel()

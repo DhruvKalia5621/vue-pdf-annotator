@@ -474,9 +474,11 @@ const panelName = computed(() => {
   return tabLabels[countedTab.value ?? panelTabs.value[0]].toLowerCase()
 })
 const panelBadge = computed(() => (countedTab.value ? tabCounts.value[countedTab.value] : 0))
-// What screen readers call the panel: "Comments and activity"
+// The right panel shows tabs when it has more than one list, except in a replay (only its list).
+const showTabs = computed(() => panelTabs.value.length > 1 && !replaying.value)
+// What screen readers call the panel with tabs: "Comments and activity". Without tabs the box is
+// no landmark of its own: the one list in it is one, and says its name ("Comments", "Replay").
 const panelLabel = computed(() => {
-  if (replaying.value) return 'Replay'
   const names = panelTabs.value.map((tab, i) => (i ? tabLabels[tab].toLowerCase() : tabLabels[tab]))
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
 })
@@ -606,10 +608,11 @@ defineExpose({
         v-show="showAnnotations"
         ref="rightPanelRef"
         class="pdfpv-rightpanel"
-        :class="{ 'has-tabs': panelTabs.length > 1 && !replaying }"
-        :aria-label="panelLabel"
+        :class="{ 'has-tabs': showTabs }"
+        :role="showTabs ? undefined : 'none'"
+        :aria-label="showTabs ? panelLabel : undefined"
       >
-        <div v-if="panelTabs.length > 1 && !replaying" class="pdfpv-tabs" role="tablist">
+        <div v-if="showTabs" class="pdfpv-tabs" role="tablist">
           <button
             v-for="tab in panelTabs"
             :key="tab"
