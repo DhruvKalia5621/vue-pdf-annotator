@@ -8,10 +8,6 @@ This page takes you from an empty component to a PDF you can draw on, and shows 
 
 ## 1. Install
 
-::: warning Not published yet
-The package is not on npm yet, so this command does not work today. It will after the first release.
-:::
-
 ```bash
 npm install vue-pdf-annotator
 ```

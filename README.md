@@ -10,8 +10,6 @@ Show PDFs in your Vue 3 app, and let people mark them up: highlight, correct, dr
 - **You decide where the annotations go.** They are plain JSON, and the library does not send them anywhere.
 - **You stay in control.** Your code can check, change or stop each change before it happens.
 
-> **Not published yet.** The package is not on npm yet. Until then, [try it](#try-it) on the website or from this repository.
-
 ## Install
 
 ```bash

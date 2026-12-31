@@ -1,7 +1,6 @@
 {
   "name": "vue-pdf-annotator",
   "version": "0.1.0",
-  "private": true,
   "description": "A Vue 3 PDF viewer and proofing (annotation) library.",
   "license": "MIT",
   "homepage": "https://vue-pdf-annotator.netlify.app",
