@@ -52,6 +52,7 @@ export default defineConfig({
       { text: 'Demos', link: '/guide/which-one' },
       { text: 'API', link: '/api' },
     ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/DhruvKalia5621/vue-pdf-annotator', ariaLabel: 'The code on GitHub' }],
     sidebar: [
       {
         text: 'Start here',

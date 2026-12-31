@@ -1,4 +1,4 @@
-<!-- The footer of every page. (GitHub and the license are added when the project goes public.) -->
+<!-- The footer of every page: what the library is, its license and code, and the same links as the menu on the left. -->
 <script setup>
 import { useData, withBase } from 'vitepress'
 import { useSidebar } from 'vitepress/theme'
@@ -7,6 +7,8 @@ const { theme } = useData()
 const { hasSidebar } = useSidebar()
 // The same groups and links as the menu on the left, so they can not drift apart.
 const groups = theme.value.sidebar
+// The same address as the GitHub icon in the top bar
+const github = theme.value.socialLinks.find((social) => social.icon === 'github').link
 </script>
 
 <template>
@@ -15,6 +17,10 @@ const groups = theme.value.sidebar
       <div class="about">
         <p class="name"><img :src="withBase('/logo.svg')" alt="" width="28" height="28" /> vue-pdf-annotator</p>
         <p>A Vue 3 library for viewing PDFs and marking them up. Built on PDF.js.</p>
+        <p class="open">
+          Open source under the <a :href="`${github}/blob/main/LICENSE`">MIT License</a>.
+          <a :href="github">The code on GitHub</a>
+        </p>
       </div>
       <nav v-for="group in groups" :key="group.text" :aria-label="group.text">
         <p class="title">{{ group.text }}</p>
@@ -30,6 +36,9 @@ const groups = theme.value.sidebar
 .about { max-width: 280px; }
 .name { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; font-weight: 650; color: var(--vp-c-text-1); }
 .title { margin-bottom: 8px; font-weight: 650; color: var(--vp-c-text-1); }
+.open { margin-top: 10px; }
+.open a { color: var(--vp-c-brand-1); text-decoration: underline; text-underline-offset: 2px; }
+.open a + a { display: block; width: fit-content; margin-top: 4px; }
 nav a { display: block; padding: 4px 0; }
 nav a:hover { color: var(--vp-c-brand-1); }
 @media (min-width: 960px) {

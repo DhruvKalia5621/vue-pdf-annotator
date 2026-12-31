@@ -5,6 +5,13 @@
   "description": "A Vue 3 PDF viewer and proofing (annotation) library.",
   "license": "MIT",
   "homepage": "https://vue-pdf-annotator.netlify.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DhruvKalia5621/vue-pdf-annotator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DhruvKalia5621/vue-pdf-annotator/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

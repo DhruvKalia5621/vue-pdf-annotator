@@ -4,7 +4,7 @@ Show PDFs in your Vue 3 app, and let people mark them up: highlight, correct, dr
 
 **Guides and live demos:** [vue-pdf-annotator.netlify.app](https://vue-pdf-annotator.netlify.app)
 
-![The viewer: a brochure with a highlight, a spelling correction and comment pins, with comment badges in the margin. Page thumbnails on the left; on the right the comments, each with a bar in the colour of its mark.](docs/images/viewer.png)
+![The viewer: a brochure with a highlight, a spelling correction and comment pins, with comment badges in the margin. Page thumbnails on the left; on the right the comments, each with a bar in the colour of its mark.](https://raw.githubusercontent.com/DhruvKalia5621/vue-pdf-annotator/main/docs/images/viewer.png)
 
 - **You choose how much to build.** Use the ready-made viewer, or go fully headless and make your own design.
 - **You decide where the annotations go.** They are plain JSON, and the library does not send them anywhere.
@@ -88,7 +88,7 @@ Read-only mode only changes the interface. Your server must check who may change
 
 Open the [live demos](https://vue-pdf-annotator.netlify.app/demo/full-viewer) on the website. You can also open a PDF of your own there: it stays in your browser.
 
-Or download this repository, open a terminal in its folder, and run:
+Or download [this repository](https://github.com/DhruvKalia5621/vue-pdf-annotator), open a terminal in its folder, and run:
 
 ```bash
 npm install
@@ -109,10 +109,10 @@ You need Node 22.12 or newer. The browser tests also need Google Chrome.
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Builds the library into `dist/` |
 
-More about the tests: [tests/README.md](tests/README.md).
+More about the tests: [tests/README.md](https://github.com/DhruvKalia5621/vue-pdf-annotator/blob/main/tests/README.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/DhruvKalia5621/vue-pdf-annotator/blob/main/LICENSE)
 
 Built on [PDF.js](https://mozilla.github.io/pdf.js/) and [Vue](https://vuejs.org/).
