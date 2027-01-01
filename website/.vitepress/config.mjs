@@ -39,7 +39,12 @@ export default defineConfig({
   title: 'vue-pdf-annotator',
   description: 'A Vue 3 library for viewing PDFs and marking them up.',
   cleanUrls: true,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
+    // Shows Google Search Console that the site is ours (the owner's "HTML tag"). It must stay, or
+    // Search Console stops trusting it. (tests/browser/suites/docssitemap.mjs checks it.)
+    ['meta', { name: 'google-site-verification', content: 'cu74Nz18eUTlQVKVDKGsCP7uVzm2UTod3JrpU6RKY-U' }],
+  ],
   // sitemap.xml lists every page with its full address, for search engines; website/public/robots.txt
   // points to it (tests/browser/suites/docssitemap.mjs checks both).
   sitemap: { hostname: homepage },

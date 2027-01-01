@@ -1,5 +1,6 @@
-// The files that tell search engines about the docs website: sitemap.xml lists every page once,
-// with its full address on the live site (the homepage in package.json), and robots.txt points to it.
+// What search engines read on the docs website: sitemap.xml lists every page once, with its full
+// address on the live site (the homepage in package.json), robots.txt points to it, and the home
+// page has the tag that shows Google Search Console the site is ours.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { docsPages } from '../support/docs.mjs'
@@ -39,5 +40,11 @@ check('/robots.txt is there, as text', robots.status === 200 && robots.type.star
 const lines = robots.text.split(/\r?\n/).map((line) => line.trim())
 check(`/robots.txt points to the sitemap: "Sitemap: ${HOME}/sitemap.xml"`, lines.includes(`Sitemap: ${HOME}/sitemap.xml`), robots.text)
 check('/robots.txt lets search engines read every page (no Disallow)', !lines.some((line) => /^Disallow:\s*\S/i.test(line)), robots.text)
+
+// Google Search Console's HTML tag (from the owner's Search Console, 2027-01-01)
+const GOOGLE = 'cu74Nz18eUTlQVKVDKGsCP7uVzm2UTod3JrpU6RKY-U'
+const home = await get('/')
+const tags = [...home.text.matchAll(/<meta\s+name="google-site-verification"\s+content="([^"]*)"/g)].map((match) => match[1])
+check(`the home page has Google's verification tag, once, with content="${GOOGLE}"`, tags.length === 1 && tags[0] === GOOGLE, tags)
 
 process.exit(failures ? 1 : 0)

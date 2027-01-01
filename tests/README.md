@@ -24,7 +24,7 @@ They need **Node 22.12 or newer** and **Google Chrome**. If Chrome is not found,
   - `docslight` and `docsdark` check every page with [axe-core](https://github.com/dequelabs/axe-core) against WCAG 2.2, levels A and AA, in the light and in the dark theme. They also check the 404 page, each page's description, and that no page has script errors.
   - `docskeys` uses only the keyboard: the skip link, a visible focus on every Tab stop of the home page, search with Ctrl+K, and the zoom menu of the full viewer demo.
   - `docsbadge` (on a computer) and `docsbadgephone` (on a phone) put a stand-in for Netlify's "Powered by Netlify" badge in the bottom-right corner of every page, the way the free plan shows it on the live site. Scrolled to the end, nothing may stay under it. Without a badge, the full-screen demos reach as far down as before.
-  - `docssitemap` checks what search engines read: `sitemap.xml` lists every page once, with its full address on the live site (the `homepage` in `package.json`), and `robots.txt` points to it.
+  - `docssitemap` checks what search engines read: `sitemap.xml` lists every page once, with its full address on the live site (the `homepage` in `package.json`), and `robots.txt` points to it. It also checks the home page for the tag that verifies the site in Google Search Console.
   - A problem we accept is listed with its reason in `ACCEPTED`, in `support/docs.mjs`.
   - Everything axe finds, its "best practice" advice included, is written to `docs-a11y-light.json` and `docs-a11y-dark.json` in `node_modules/.cache/vue-pdf-annotator-tests`.
 - `mount` tests `mountPages()` on `playground/mount.html`, a page in plain JavaScript.
