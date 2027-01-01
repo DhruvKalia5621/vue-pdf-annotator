@@ -8,11 +8,14 @@
 // name points to src/, so the demos always show the current code.
 // (The demos open '/quick-tour.pdf', so the site must be at the root of its address.)
 // ---------------------------------------------------------------------------
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, postcssIsolateStyles } from 'vitepress'
 
 const fromRoot = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
+
+/** The live website's address: the homepage in package.json. */
+const homepage = JSON.parse(readFileSync(fromRoot('package.json'), 'utf8')).homepage
 
 /** Heading ids like GitHub's, so links inside docs/headless-api.md work in both places. */
 const slugify = (text) =>
@@ -37,6 +40,9 @@ export default defineConfig({
   description: 'A Vue 3 library for viewing PDFs and marking them up.',
   cleanUrls: true,
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
+  // sitemap.xml lists every page with its full address, for search engines; website/public/robots.txt
+  // points to it (tests/browser/suites/docssitemap.mjs checks both).
+  sitemap: { hostname: homepage },
   markdown: {
     anchor: { slugify },
     // GitHub's code colours that are easy to read: each one passes 4.5:1 on our code background

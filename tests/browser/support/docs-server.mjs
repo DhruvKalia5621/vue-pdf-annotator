@@ -18,6 +18,8 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.wasm': 'application/wasm',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
 }
 
 /** The file for an address, or null. Never a file outside the folder. */

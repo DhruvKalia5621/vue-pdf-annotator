@@ -1,0 +1,6 @@
+# For search engines: every page may be read, and the sitemap lists them all.
+# The address must be the homepage in package.json (tests/browser/suites/docssitemap.mjs checks it).
+User-agent: *
+Allow: /
+
+Sitemap: https://vue-pdf-annotator.netlify.app/sitemap.xml
