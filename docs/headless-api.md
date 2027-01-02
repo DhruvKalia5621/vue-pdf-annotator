@@ -63,7 +63,7 @@ configurePdfWorker({ workerSrc: '/assets/pdf.worker.min.mjs' })   // once, at ap
 - Wrong version: `error` fires with `worker-mismatch`. Setting the right file then works.
 - File not found or blocked: `load-failed`. PDF.js keeps failing until the page is reloaded, also with the right file.
 
-**Working on the library itself:** `npm run build` writes the package to `dist/`, and `npm pack` makes the exact file npm would publish (`vue-pdf-annotator-0.1.0.tgz`). It can be installed in any app with `npm install path/to/vue-pdf-annotator-0.1.0.tgz`. The package is still marked `"private": true`, so it cannot be published by accident. Remove that line when you decide to publish.
+**Working on the library itself:** `npm run build` writes the package to `dist/`, and `npm pack` makes the exact file npm would publish (`vue-pdf-annotator-0.1.0.tgz`). It can be installed in any app with `npm install path/to/vue-pdf-annotator-0.1.0.tgz`.
 
 ---
 
