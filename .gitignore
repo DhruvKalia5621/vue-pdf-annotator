@@ -29,3 +29,6 @@ public/large-sample.pdf
 
 # Website build files (website/.vitepress/dist is covered by dist/ above)
 website/.vitepress/cache/
+
+# The plugin's code examples, copied for the type check (scripts/plugin-examples.mjs)
+types-test/plugin-examples/

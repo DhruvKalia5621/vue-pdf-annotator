@@ -18,6 +18,8 @@
     }
   },
   "include": ["./**/*.ts", "./**/*.vue", "../src/index.d.ts", "../src/core.d.ts"],
+  // The plugin's examples have a tsconfig of their own (scripts/plugin-examples.mjs makes it)
+  "exclude": ["./plugin-examples"],
   "vueCompilerOptions": {
     "strictTemplates": true
   }

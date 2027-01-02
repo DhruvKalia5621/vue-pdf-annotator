@@ -1,0 +1,12 @@
+{
+  "name": "vue-pdf-annotator",
+  "description": "The Claude Code plugin of vue-pdf-annotator, a Vue 3 PDF viewer with annotations",
+  "owner": { "name": "dhruv_devo" },
+  "plugins": [
+    {
+      "name": "vue-pdf-annotator",
+      "source": "./plugin",
+      "description": "Helps Claude add and use vue-pdf-annotator: the right one of its four ways, working code, saving the annotations, and its limits"
+    }
+  ]
+}

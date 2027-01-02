@@ -1,0 +1,10 @@
+{
+  "name": "vue-pdf-annotator",
+  "version": "0.1.0",
+  "description": "Helps Claude add and use vue-pdf-annotator, a Vue 3 PDF viewer where people highlight, correct, draw and comment: the right one of its four ways, working code, saving the annotations, and its limits.",
+  "author": { "name": "dhruv_devo" },
+  "homepage": "https://vue-pdf-annotator.netlify.app",
+  "repository": "https://github.com/DhruvKalia5621/vue-pdf-annotator",
+  "license": "MIT",
+  "keywords": ["vue", "vue3", "pdf", "pdf-viewer", "pdfjs", "annotation"]
+}
