@@ -2,7 +2,7 @@
 
 A Claude Code plugin for [vue-pdf-annotator](https://github.com/DhruvKalia5621/vue-pdf-annotator), a Vue 3 library that shows PDFs and lets people highlight, correct, draw and comment on them.
 
-With it, Claude knows the library: which of its four ways fits, code that works the first time, how to save the annotations, and what it can't do yet.
+With it, Claude knows the library: which of its four ways fits, working code, how to save the annotations, and what it can't do yet.
 
 ## Install
 

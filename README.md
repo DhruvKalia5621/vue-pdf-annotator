@@ -82,6 +82,19 @@ Read-only mode only changes the interface. Your server must check who may change
 - [Guides and live demos](https://vue-pdf-annotator.netlify.app)
 - [Full API](https://vue-pdf-annotator.netlify.app/api)
 
+## Use with Claude Code
+
+If you build your app with [Claude Code](https://claude.com/product/claude-code), add the plugin for this library. Claude then knows its four ways, how to save the annotations and what it can't do yet. In Claude Code, type:
+
+```
+/plugin marketplace add DhruvKalia5621/vue-pdf-annotator
+/plugin install vue-pdf-annotator@vue-pdf-annotator
+```
+
+**In VS Code** you can also use the Plugins window: type `/plugins`, add `DhruvKalia5621/vue-pdf-annotator` on the **Marketplaces** tab, then install **vue-pdf-annotator** on the **Plugins** tab. There you can also choose to install it for one project only.
+
+Then ask for a PDF viewer, or type `/vue-pdf-annotator:add-viewer` to add a working one to your app. More: [Use with Claude Code](https://vue-pdf-annotator.netlify.app/guide/claude-code).
+
 ## Try it
 
 Open the [live demos](https://vue-pdf-annotator.netlify.app/demo/full-viewer) on the website. You can also open a PDF of your own there: it stays in your browser.

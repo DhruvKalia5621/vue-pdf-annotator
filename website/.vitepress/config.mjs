@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Getting started', link: '/getting-started' },
           { text: 'Which one should I use?', link: '/guide/which-one' },
           { text: 'Known limits', link: '/guide/limits' },
+          { text: 'Use with Claude Code', link: '/guide/claude-code' },
         ],
       },
       {

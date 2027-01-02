@@ -189,3 +189,23 @@ test('add-viewer names the four ways, and follows the main skill', () => {
   const must = ['Full viewer', 'Viewer + slots', 'Building blocks', 'Headless', '$ARGUMENTS', '${CLAUDE_PLUGIN_ROOT}/skills/vue-pdf-annotator/SKILL.md']
   assert.deepEqual(must.filter((text) => !body.includes(text)), [])
 })
+
+// Where people learn about the plugin: the README (GitHub and npm), the plugin's own README and the
+// website's page. Each gives the install commands with the names of marketplace.json, so a rename
+// can't leave a command behind that no longer works. The README and the page also name the Plugins
+// window (/plugins), which is what people who use Claude Code in VS Code see.
+test('the README, the plugin README and the website page give the right install commands', () => {
+  const market = json('.claude-plugin/marketplace.json')
+  const plugin = market.plugins[0].name
+  const repo = pkg.repository.url.replace(/^git\+https:\/\/github\.com\//, '').replace(/\.git$/, '')
+  const add = `/plugin marketplace add ${repo}`
+  const install = `/plugin install ${plugin}@${market.name}`
+  const page = 'website/guide/claude-code.md'
+  const vscode = [`\`/plugins\``, `\`${repo}\` on the **Marketplaces** tab`, `**${plugin}** on the **Plugins** tab`]
+  const places = { 'README.md': [add, install, ...vscode, `/${plugin}:add-viewer`, `${pkg.homepage}/guide/claude-code`], 'plugin/README.md': [add, install], [page]: [add, install, ...vscode, `/${plugin}:add-viewer`, `/plugin marketplace update ${market.name}`] }
+  const ways = frontmatterValue(skill('add-viewer').frontmatter, 'argument-hint').replace(/[[\]]/g, '').split('|').map((way) => `\`${way.trim()}\``)
+  places[page].push(...ways) // the page says what each way of add-viewer adds
+  const missing = Object.entries(places).flatMap(([path, must]) => (existsSync(join(ROOT, path)) ? must.filter((text) => !read(path).includes(text)).map((text) => `${path}: ${text}`) : [`${path}: the file is missing`]))
+  assert.deepEqual(missing, [])
+  assert.match(read('website/.vitepress/config.mjs'), /link: '\/guide\/claude-code'/, 'the page is in the menu')
+})

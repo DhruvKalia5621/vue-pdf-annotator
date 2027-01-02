@@ -15,7 +15,7 @@ They use Node's own test runner, so there is nothing to install. Files must end 
 
 `docs.test.js` reads the pages of the docs website: each needs its own title and its own description of 70 to 155 characters, and every table must name each of its columns.
 
-`plugin.test.js` reads the Claude Code plugin (`plugin/` and `.claude-plugin/marketplace.json`): its names and version match `package.json`, each skill has a valid header and fits Claude Code's limits, `api.md` is the same as `docs/headless-api.md`, and every function, component, prop and event the skills name exists in the types. Two more checks of the plugin:
+`plugin.test.js` reads the Claude Code plugin (`plugin/` and `.claude-plugin/marketplace.json`): its names and version match `package.json`, each skill has a valid header and fits Claude Code's limits, `api.md` is the same as `docs/headless-api.md`, every function, component, prop and event the skills name exists in the types, and the README, the plugin's README and the website's page "Use with Claude Code" give the install commands with the right names (the README and the page also the Plugins window of VS Code). Two more checks of the plugin:
 
 - `npm run typecheck` also compiles the code examples of the skills (`scripts/plugin-examples.mjs` copies them into `types-test/plugin-examples`).
 - `npm run plugin:validate` runs Claude Code's own check (`claude plugin validate --strict`). It needs Claude Code on the computer: the `claude` command, `CLAUDE_BIN`, or the copy in the VS Code extension.
